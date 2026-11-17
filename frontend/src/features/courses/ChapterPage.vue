@@ -174,6 +174,7 @@ async function openAssistant(id: string): Promise<void> {
           <section v-if="query.data.value.chapter.assignments.length" id="lesson-assistant" class="lesson-support-section">
             <h2 ref="assistantHeading" tabindex="-1">AI 学习助手</h2>
             <template v-if="assistance">
+              <p class="lesson-assignment-title">{{ assistance.title }}</p>
               <p><RouterLink :to="{ name: 'student-tutoring', params: { id: assistance.id } }">打开完整辅导页</RouterLink></p>
               <div class="sr-tutoring lesson-inline-tutor">
                 <TutoringPanel :key="assistance.id" :assignment-id="assistance.id" :offering-id="query.data.value.offering.id" embedded />
@@ -317,6 +318,7 @@ async function openAssistant(id: string): Promise<void> {
 }
 .lesson-index a:hover { background: var(--sunken); }
 .lesson-index a[aria-current="page"] { color: var(--accent); background: var(--accent-subtle); }
+.lesson-index a[aria-current="page"] :is(.chapter-index-number, small) { color: var(--accent); }
 .chapter-index-number { color: var(--muted); font-size: var(--fs-meta); font-variant-numeric: tabular-nums; }
 .lesson-index strong, .lesson-exercises strong { display: block; font-size: var(--fs-meta); font-weight: 600; }
 .lesson-index small, .lesson-exercises small { display: block; color: var(--muted); font-size: var(--fs-micro); }
@@ -343,8 +345,25 @@ async function openAssistant(id: string): Promise<void> {
 .lesson-tutor-link[aria-pressed="true"] { font-weight: 650; }
 .lesson-points { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 .lesson-points li { padding: var(--space-1) var(--space-2); background: var(--sunken); border-radius: var(--radius-control); color: var(--muted); font-size: var(--fs-micro); }
+.lesson-support-section .lesson-assignment-title { color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
 .lesson-inline-tutor { margin-top: var(--space-2); }
-.sr-chapter .lesson-inline-tutor :deep(.tutor-grid) { grid-template-columns: minmax(0, 1fr); }
+.sr-chapter .lesson-inline-tutor :deep(.tutor-grid) { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.sr-chapter .lesson-inline-tutor :deep(.chat-col) { gap: var(--space-2); }
+.sr-chapter .lesson-inline-tutor :deep(.chat) { min-height: 0; max-height: min(280px, 42dvh); }
+.sr-chapter .lesson-inline-tutor :deep(.chat-empty-text) { padding: var(--space-2) 0; text-align: start; font-size: var(--fs-meta); }
+.sr-chapter .lesson-inline-tutor :deep(.chat-empty) { padding: var(--space-2) 0; }
+.sr-chapter .lesson-inline-tutor :deep(.composer) { padding: var(--space-3); }
+.lesson-inline-tutor :deep(.quick-asks) { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.lesson-inline-tutor :deep(.quick-ask) {
+  min-height: var(--min-touch);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius-control);
+  color: var(--ink);
+  background: var(--surface);
+  font-size: var(--fs-micro);
+}
+.lesson-inline-tutor :deep(.quick-ask:hover:not(:disabled)) { background: var(--accent-subtle); color: var(--accent); }
 
 @container (min-width: 720px) {
   .lesson-layout { grid-template-columns: 186px minmax(0, 1fr); }
