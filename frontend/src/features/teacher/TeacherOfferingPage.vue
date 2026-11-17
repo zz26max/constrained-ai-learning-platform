@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { coursesApi, statsApi } from '../../api'
 import type { components } from '../../api/generated/schema'
 import ApiState from '../../components/ApiState.vue'
+import AppIcon from '../../components/AppIcon.vue'
 import { usePageQuery } from '../courses/use-page-query'
 import { useCourseActions } from '../courses/use-course-actions'
 import TeacherChaptersPanel from './TeacherChaptersPanel.vue'
@@ -20,13 +21,20 @@ const tab = ref<'chapters' | 'knowledge' | 'members' | 'invites' | 'notices' | '
 const archiveDialog = ref<HTMLDialogElement | null>(null)
 const confirmArchive = ref(false)
 const { pending, error: actionError, message, clearNotice, run } = useCourseActions()
-const { data, status, error, load } = usePageQuery<components['schemas']['OfferingDTO']>(async signal => (await api.getOffering(id.value, { signal })).data)
+const { data, status, error, load, clear } = usePageQuery<components['schemas']['OfferingDTO']>(async signal => (await api.getOffering(id.value, { signal })).data)
 const readOnly = computed(() => data.value?.status !== 'active' || pending.value || status.value !== 'success')
 
 // 统计卡片独立请求：失败只影响卡片区，不影响工作台其余部分。
 const stats = usePageQuery(async signal => (await statsApi().getOfferingStats(id.value, { signal })).data)
 
-watch(id, () => { tab.value = 'chapters'; closeArchive(); void load(); void stats.load() }, { immediate: true })
+watch(id, () => {
+  tab.value = 'chapters'
+  closeArchive()
+  clear()
+  stats.clear()
+  void load()
+  void stats.load()
+}, { immediate: true })
 
 async function openArchive(): Promise<void> {
   if (readOnly.value) return
@@ -50,7 +58,7 @@ onBeforeUnmount(closeArchive)
 
 <template>
   <div class="workspace-page teacher-page">
-    <RouterLink class="teacher-back" to="/teacher">返回授课教学班</RouterLink>
+    <RouterLink class="teacher-back" to="/teacher">返回教学工作台</RouterLink>
     <header class="workspace-heading">
       <div><h1 tabindex="-1">{{ data?.title ?? '教学班工作台' }}</h1><p v-if="data">{{ data.groupName }} · {{ data.termLabel }} · {{ data.teachers.map(teacher => teacher.displayName).join('、') }}</p><p v-else>管理当前教学班的课程内容与成员。</p></div>
       <div class="workspace-heading-actions">
@@ -58,16 +66,18 @@ onBeforeUnmount(closeArchive)
         <button type="button" class="button secondary" :disabled="readOnly" @click="openArchive">归档教学班</button>
       </div>
     </header>
-    <section class="stat-cards" aria-label="班级统计">
-      <RouterLink class="button" :to="{ name: 'teacher-assignments', params: { offeringId: id } }">作业管理与批阅</RouterLink>
+    <section class="stat-cards class-stats" aria-labelledby="class-stats-title">
+      <header class="class-stats-heading">
+        <h2 id="class-stats-title">班级统计</h2>
+        <RouterLink class="button primary" :to="{ name: 'teacher-assignments', params: { offeringId: id } }">作业管理与批阅 <AppIcon name="arrowRight" :size="15" /></RouterLink>
+      </header>
       <ApiState :status="stats.status.value" :error="stats.error.value" @retry="stats.load" />
-      <ul v-if="stats.data.value && stats.status.value !== 'error'" class="stat-card-list">
-        <li class="stat-card"><span class="muted">学生</span><strong>{{ stats.data.value.studentCount }}</strong></li>
-        <li class="stat-card"><span class="muted">进行中作业</span><strong>{{ stats.data.value.activeAssignmentCount }}</strong></li>
-        <li class="stat-card">
+      <ul v-if="stats.status.value === 'success' && stats.data.value" class="stat-card-list">
+        <li class="stat-card" :class="{ 'stat-card-active': stats.data.value.pendingReviewCount > 0 }">
           <span class="muted">待批阅</span><strong>{{ stats.data.value.pendingReviewCount }}</strong>
-          <RouterLink v-if="stats.data.value.pendingReviewCount > 0" :to="{ name: 'teacher-assignments', params: { offeringId: id } }">去批阅</RouterLink>
         </li>
+        <li class="stat-card"><span class="muted">进行中作业</span><strong>{{ stats.data.value.activeAssignmentCount }}</strong></li>
+        <li class="stat-card"><span class="muted">学生</span><strong>{{ stats.data.value.studentCount }}</strong></li>
       </ul>
     </section>
     <ApiState :status="status" :error="error" @retry="load" />
@@ -100,3 +110,17 @@ onBeforeUnmount(closeArchive)
     </dialog>
   </div>
 </template>
+
+<style scoped>
+.class-stats-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+.class-stats-heading h2 { margin: 0; font-size: var(--fs-h3); }
+.class-stats .stat-card-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 144px), 1fr)); }
+.stat-card-active strong { color: var(--accent); }
+</style>
