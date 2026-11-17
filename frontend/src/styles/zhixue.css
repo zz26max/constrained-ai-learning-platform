@@ -160,6 +160,26 @@ button,input,select,textarea {font:inherit} button {cursor:pointer} a {color:var
   outline: 3px solid var(--focus-ring);
   outline-offset: 3px;
 }
+@media (min-width: 1200px) {
+  .immersive-chapter { --shell-sidebar-width: 64px; }
+  .immersive-chapter .workspace-sidebar { padding-inline: var(--space-2); }
+  .immersive-chapter .workspace-sidebar nav .nav-item,
+  .immersive-chapter .workspace-brand { justify-content: center; padding-inline: 0; }
+  .immersive-chapter :is(.workspace-brand strong, .nav-label, .workspace-user > div) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .immersive-chapter .workspace-user {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    padding-inline: 0;
+  }
+  .immersive-chapter .workspace-user .button { font-size: var(--fs-micro); }
+  .immersive-chapter .app-main.business-main > .sr-chapter { max-width: 1440px; }
+}
 .app-main.business-main {padding:34px 38px;display:block;flex:1;min-width:0}.workspace-page {max-width:1400px;margin:auto;width:100%;min-width:0}.workspace-page h1 {font-size:var(--fs-h1);font-weight:650;line-height:1.35;overflow-wrap:anywhere}.workspace-page h2 {font-size:18px}.workspace-heading {margin-bottom:26px}.workspace-heading p {font-size:14px;line-height:1.7;max-width:75ch}.workspace-page .button {font-size:14px;white-space:normal;line-height:1.45}
 .workspace-page input,.workspace-page select,.workspace-page textarea {border-color:var(--line-control)}.workspace-page input[type=checkbox] {min-height:auto;accent-color:var(--blue)}.workspace-page .surface {border:1px solid var(--line);border-radius:var(--radius-panel);background:var(--surface);min-width:0}.workspace-page pre {max-width:100%;overflow:auto;white-space:pre;background:var(--sunken);border:1px solid var(--line);border-radius:var(--radius-control);padding:12px 14px;font-family:var(--font-mono);font-size:13px;line-height:1.6;margin:8px 0 14px}
 .workspace-footer {display:flex;justify-content:space-between;gap:16px;margin:10px 38px 0;padding:20px 0 26px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}

@@ -85,32 +85,6 @@
 .student-release .sr-course-home .toc-empty h2 {font-size:15px;margin:0 0 4px}
 .student-release .sr-course-home .toc-empty p {font-size:14px;color:var(--sr-muted)}
 
-/* ===== 章节：正文 + 右侧资料/作业/知识点 ===== */
-.student-release .sr-chapter .page-head {margin:0 0 20px}
-.student-release .sr-chapter .read-grid {display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:48px;align-items:start;padding:0}
-.student-release .sr-chapter .reader {min-width:0;max-width:680px}
-.student-release .sr-chapter .res {margin:0 0 44px;scroll-margin-top:calc(var(--shell-topbar-height) + var(--space-4))}
-.student-release .sr-chapter .res:last-of-type {margin-bottom:32px}
-.student-release .sr-chapter .res-head {display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:12px}
-.student-release .sr-chapter .res-head h2 {font-size:20px;font-weight:600;line-height:1.4;margin:0;scroll-margin-top:calc(var(--shell-topbar-height) + var(--space-4))}
-.student-release .sr-chapter .res-head a {font-size:13px;color:var(--sr-brand);white-space:nowrap}
-.student-release .sr-chapter .chapter-empty {padding:36px 20px;text-align:center;border:1px dashed var(--sr-line-strong);border-radius:var(--sr-r-m);font-size:14px;color:var(--sr-muted)}
-.student-release .sr-chapter .read-progress {padding-top:20px;border-top:1px solid var(--sr-line)}
-.student-release .sr-chapter .read-progress .bar {width:100%;height:4px;border-radius:2px;background:var(--sr-line);overflow:hidden}
-.student-release .sr-chapter .read-progress .bar i {display:block;height:100%;background:var(--sr-brand)}
-.student-release .sr-chapter .read-progress>.meta {margin-top:8px;font-size:13px;color:var(--sr-muted)}
-.student-release .sr-chapter .side {display:grid;gap:24px;min-width:0}
-.student-release .sr-chapter .sec>h2 {font-size:13px;font-weight:600;letter-spacing:.3px;color:var(--sr-muted);margin:0 0 6px}
-.student-release .sr-chapter .mini-toc {list-style:none;margin:0;padding:8px 0 0;display:grid;gap:2px;font-size:14px}
-.student-release .sr-chapter .mini-toc button {display:block;padding:6px 0;color:var(--sr-brand);background:none;border:0;font:inherit;text-align:start;cursor:pointer}
-.student-release .sr-chapter .mini-toc button:hover {text-decoration:underline}
-.student-release .sr-chapter .rows {display:grid}
-.student-release .sr-chapter .row {display:flex;align-items:center;gap:14px;padding:12px 0;color:var(--sr-ink)}
-.student-release .sr-chapter .row:first-child {padding-top:6px}
-.student-release .sr-chapter .row b {display:block;font-size:14px;font-weight:600}
-.student-release .sr-chapter .row .meta {display:block;font-size:12px;color:var(--sr-muted)}
-.student-release .sr-chapter .kp-line {display:flex;flex-wrap:wrap;gap:8px;padding-top:8px}
-.student-release .sr-chapter .read-state {font-size:12px}
 /* 通用控件：自定义下拉按场景定宽 */
 .student-release :is(.sr-courses,.sr-tasks,.sr-records,.sr-calendar) label {display:grid;gap:6px;font-size:13px;color:var(--sr-muted)}
 .student-release :is(.sr-home,.sr-courses,.sr-course-home,.sr-chapter,.sr-tasks,.sr-records,.sr-calendar) .button {min-height:44px;border-radius:var(--sr-r-s);font-size:14px;font-weight:600;padding:0 16px;box-shadow:none}
@@ -720,8 +694,6 @@
   .student-release .sr-workspace .ws-problem {flex:0 0 auto;max-height:none;overflow:visible}
   .student-release .sr-workspace .ws-work-inner {flex-direction:column}
   .student-release .sr-workspace .ws-tutor-inline {flex:0 0 auto;max-height:400px;border-left:0;border-top:1px solid var(--sr-line)}
-  .student-release .sr-chapter .read-grid {grid-template-columns:minmax(0,1fr);gap:32px}
-  .student-release .sr-chapter .reader {max-width:none}
   .student-release .sr-records .records-grid {grid-template-columns:minmax(0,1fr);gap:36px}
   .student-release .sr-calendar .vx-time-grid {grid-template-columns:minmax(0,1fr);gap:28px}
 }
@@ -730,8 +702,6 @@
 @media (max-width:760px) {
   .student-release :is(.sr-home,.sr-courses,.sr-course-home,.sr-chapter,.sr-tasks,.sr-records,.sr-calendar,.sr-messages,.sr-help-list,.sr-help-detail,.sr-help-create,.sr-workspace,.sr-tutoring) h1 {font-size:25px}
   .student-release .sr-course-home .toc-row[data-state=in_progress] {padding:16px;margin:0 -16px}
-  .student-release .sr-chapter .res-head {align-items:flex-start;flex-direction:column;gap:4px}
-  .student-release .sr-chapter .res:last-of-type {margin-bottom:0}
   .student-release .sr-tasks .task-toolbar>.ui-select {flex:1 1 100%;width:auto}
   .student-release .sr-tasks .task-table-row {grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"main main" "due action" "state action";gap:8px 12px;padding:16px 0}
   .student-release .sr-tasks .task-table-row>.button {justify-self:end;align-self:end}

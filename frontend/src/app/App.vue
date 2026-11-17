@@ -32,6 +32,7 @@ const nav = computed(() => role.value === 'teacher' ? teacherNav : role.value ==
 const location = computed(() => route.path.includes('/teacher/assignments') || route.path.includes('/teacher/submissions') ? '作业与批阅' : nav.value.find(item => item.active())?.label ?? '账号信息')
 /** 学生页面的展示样式和消息入口。 */
 const studentShell = computed(() => Boolean(props.studentVisual) && auth.phase === 'authenticated' && role.value === 'student')
+const immersiveChapter = computed(() => studentShell.value && route.name === 'chapter' && !dualRole.value)
 const navigation = ref<HTMLElement | null>(null)
 const termLabel = computed(() => auth.config?.terms.find(t => t.id === auth.config?.currentTermId)?.label)
 const unreadMessages = computed(() => notifications.unread)
@@ -66,7 +67,7 @@ async function logout() {
 function skipToMain() { document.getElementById('main-content')?.focus() }
 </script>
 <template>
-  <div class="app-shell" :class="{'student-space':auth.phase==='authenticated' && role==='student','student-release':studentShell}">
+  <div class="app-shell" :class="{'student-space':auth.phase==='authenticated' && role==='student','student-release':studentShell,'immersive-chapter':immersiveChapter}">
     <a class="skip-link" href="#" @click.prevent="skipToMain">跳到主要内容</a>
     <header v-if="API_MODE === 'mock'" class="mock-banner" role="status">模拟模式 · 全部数据为虚构，不访问真实接口</header>
     <div :class="{'authenticated-layout':auth.phase === 'authenticated'}">
@@ -78,7 +79,13 @@ function skipToMain() { document.getElementById('main-content')?.focus() }
         </RouterLink>
         <label v-if="dualRole" class="role-select">工作空间<select :value="role" @change="router.push(($event.target as HTMLSelectElement).value === 'teacher' ? '/teacher' : '/student/home')"><option value="student">学生工作空间</option><option value="teacher">教师工作空间</option></select></label>
         <p v-else class="sidebar-role">{{roleLabel}}工作空间</p>
-        <nav aria-label="主导航"><RouterLink v-for="item in nav" :key="item.label" :to="item.to" custom v-slot="{href,navigate}"><a :href="href" class="nav-item" :class="{'is-active':item.active()}" :aria-current="item.active() ? 'page' : undefined" @click="navigate"><AppIcon :name="item.icon" />{{ item.label }}</a></RouterLink></nav>
+        <nav aria-label="主导航">
+          <RouterLink v-for="item in nav" :key="item.label" :to="item.to" custom v-slot="{href,navigate}">
+            <a :href="href" class="nav-item" :class="{'is-active':item.active()}" :aria-current="item.active() ? 'page' : undefined" :title="immersiveChapter ? item.label : undefined" @click="navigate">
+              <AppIcon :name="item.icon" /><span class="nav-label">{{ item.label }}</span>
+            </a>
+          </RouterLink>
+        </nav>
         <div class="workspace-user"><span class="user-avatar">{{ auth.identity?.displayName.slice(0,1) }}</span><div><strong>{{ auth.identity?.displayName }}</strong><small>{{roleLabel}}</small></div><button class="button secondary" :disabled="loggingOut" @click="logout">退出</button><p v-if="auth.logoutFailure" role="alert">{{ auth.logoutFailure }}</p></div>
       </aside>
       <div class="workspace-body">
