@@ -60,34 +60,6 @@
 
 /* ===== 我的课程：无框行，标题与进度先读 ===== */
 .student-release .sr-courses .page-head {margin:0 0 20px}
-.student-release .sr-courses .course-filters {display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 20px;margin:0 0 8px}
-.student-release .sr-courses .course-filters>.ui-select:first-child {width:min(260px,100%)}
-.student-release .sr-courses .course-filters>.ui-select:nth-child(2) {width:150px}
-.student-release .sr-courses .course-count {margin-left:auto;align-self:center;font-size:13px;color:var(--sr-muted)}
-.student-release .sr-courses .course-list {list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:0}
-.student-release .sr-courses .course {display:grid;grid-template-columns:minmax(0,1.35fr) 160px minmax(0,1.15fr) 96px;gap:28px;align-items:center;padding:22px 0;color:var(--sr-ink);min-width:0}
-.student-release .sr-courses .course:hover .course-copy h2 a {color:var(--sr-brand)}
-.student-release .sr-courses .course-main {display:flex;align-items:center;gap:14px;min-width:0}
-.student-release .sr-courses .mark {width:40px;height:40px;flex:none;display:grid;place-items:center;border:1px solid var(--sr-line);border-radius:var(--sr-r-s);background:var(--sr-sunken);color:var(--sr-muted);font:600 12px/1 Consolas,'Cascadia Code',monospace;letter-spacing:.5px}
-.student-release .sr-courses .course-copy {min-width:0}
-.student-release .sr-courses .course-copy h2 {font-size:15px;font-weight:600;line-height:1.45;overflow-wrap:anywhere}
-.student-release .sr-courses .course-copy h2 a {color:var(--sr-ink)}
-.student-release .sr-courses .course-copy .meta {display:block;margin-top:3px;font-size:13px;color:var(--sr-muted);overflow-wrap:anywhere}
-.student-release .sr-courses .course-copy .tag {margin-left:6px}
-.student-release .sr-courses .course-prog {display:grid;gap:6px;min-width:0}
-.student-release .sr-courses .bar {width:100%;height:4px;border-radius:2px;background:var(--sr-line);overflow:hidden}
-.student-release .sr-courses .bar i {display:block;height:100%;background:var(--sr-brand)}
-.student-release .sr-courses .course-prog .meta {font-size:13px;color:var(--sr-muted);font-variant-numeric:tabular-nums}
-.student-release .sr-courses .course-now {display:grid;gap:4px;min-width:0}
-.student-release .sr-courses .course-chapter {font-size:14px;color:var(--sr-ink);overflow-wrap:anywhere}
-.student-release .sr-courses .course-state {font-size:13px;color:var(--sr-muted);overflow-wrap:anywhere}
-.student-release .sr-courses .course-state a {color:var(--sr-brand)}
-.student-release .sr-courses .course-go {justify-self:end;display:inline-flex;align-items:center;min-height:44px;padding:0 2px;color:var(--sr-brand);font-size:14px;font-weight:600;white-space:nowrap}
-.student-release .sr-courses .course-go:hover {text-decoration:underline;text-underline-offset:3px}
-.student-release .sr-courses .course-empty {padding:36px 20px;text-align:center;border:1px dashed var(--sr-line-strong);border-radius:var(--sr-r-m)}
-.student-release .sr-courses .course-empty h2 {font-size:15px;margin:0 0 4px}
-.student-release .sr-courses .course-empty p {font-size:14px;color:var(--sr-muted)}
-.student-release .sr-courses .pagination {margin-top:20px}
 
 /* ===== 课程主页：页头 + 下划线页签 + 扁平日录 ===== */
 .student-release .sr-course-home .page-head {margin:0 0 8px}
@@ -748,11 +720,6 @@
   .student-release .sr-workspace .ws-problem {flex:0 0 auto;max-height:none;overflow:visible}
   .student-release .sr-workspace .ws-work-inner {flex-direction:column}
   .student-release .sr-workspace .ws-tutor-inline {flex:0 0 auto;max-height:400px;border-left:0;border-top:1px solid var(--sr-line)}
-  .student-release .sr-courses .course {grid-template-columns:minmax(0,1fr) 150px auto;gap:16px 24px}
-  .student-release .sr-courses .course-main {grid-column:1;grid-row:1}
-  .student-release .sr-courses .course-prog {grid-column:2;grid-row:1}
-  .student-release .sr-courses .course-go {grid-column:3;grid-row:1}
-  .student-release .sr-courses .course-now {grid-column:1/-1;grid-row:2}
   .student-release .sr-chapter .read-grid {grid-template-columns:minmax(0,1fr);gap:32px}
   .student-release .sr-chapter .reader {max-width:none}
   .student-release .sr-records .records-grid {grid-template-columns:minmax(0,1fr);gap:36px}
@@ -762,11 +729,6 @@
 /* ===== ≤760px：手机 ===== */
 @media (max-width:760px) {
   .student-release :is(.sr-home,.sr-courses,.sr-course-home,.sr-chapter,.sr-tasks,.sr-records,.sr-calendar,.sr-messages,.sr-help-list,.sr-help-detail,.sr-help-create,.sr-workspace,.sr-tutoring) h1 {font-size:25px}
-  .student-release .sr-courses .course-filters>.ui-select {flex:1 1 100%;width:auto}
-  .student-release .sr-courses .course-count {margin-left:0;flex-basis:100%}
-  .student-release .sr-courses .course {grid-template-columns:minmax(0,1fr);gap:10px;padding:18px 0}
-  .student-release .sr-courses .course-main,.student-release .sr-courses .course-prog,.student-release .sr-courses .course-now,.student-release .sr-courses .course-go {grid-column:1;grid-row:auto}
-  .student-release .sr-courses .course-go {justify-self:start}
   .student-release .sr-course-home .toc-row[data-state=in_progress] {padding:16px;margin:0 -16px}
   .student-release .sr-chapter .res-head {align-items:flex-start;flex-direction:column;gap:4px}
   .student-release .sr-chapter .res:last-of-type {margin-bottom:0}

@@ -7,7 +7,7 @@ import { createAppRouter } from '../src/app/router'
 import { registerAuthApi, registerAssignmentsApi, registerCoursesApi, registerDashboardApi, registerTutoringApi } from '../src/api'
 import { AuthApi } from '../src/api/auth'
 import { AssignmentsApi } from '../src/api/assignments'
-import { CoursesApi } from '../src/api/courses'
+import { CoursesApi, type CoursePage } from '../src/api/courses'
 import { DashboardApi } from '../src/api/dashboard'
 import { TutoringApi } from '../src/api/tutoring'
 import { ApiClient } from '../src/api/client'
@@ -77,8 +77,14 @@ const dashboardFixture = {
   recentFeedback: null, recentNotice: null,
 }
 
-const courseFixture = {
-  items: [{ offeringId: OFFERING, title: '课程 A', groupName: '1 班', status: 'active', currentChapter: null, teachers: [{ id: uuid(9), displayName: '授课教师' }], lastStudiedAt: null }],
+const courseFixture: CoursePage = {
+  items: [{
+    offeringId: OFFERING, courseId: uuid(110), title: '课程 A', mark: 'WEB',
+    groupName: '1 班', termId: DEMO_CONFIG.currentTermId!, termLabel: '2026 秋', status: 'active',
+    currentChapter: null, teachers: [{ id: uuid(9), displayName: '授课教师' }], lastStudiedAt: null,
+    progress: { unit: 'chapter', total: 0, completed: 0, percent: 0, notConfigured: true, asOf: dashboardFixture.serverTime },
+    pendingAssignmentCount: 0, unreadFeedbackCount: 0,
+  }],
   page: 1, pageSize: 100, total: 1,
 }
 
@@ -181,7 +187,7 @@ describe('个人自学首页', () => {
       switch (request.operationId) {
         case 'getDashboard': return okEnvelope(dashboardFixture)
         case 'listMyCourses': return okEnvelope({
-          ...courseFixture, items: [{ ...courseFixture.items[0], teachers: [], currentChapter: { id: CHAPTER } }],
+          ...courseFixture, items: [{ ...courseFixture.items[0], teachers: [], currentChapter: { id: CHAPTER, number: 1, title: 'HTML 文档结构' } }],
         })
         case 'listMyAssignments': return okEnvelope({ ...taskList([first, sql, follow], '练习'), items: tasks })
         case 'listChapters': return okEnvelope({ offeringId: OFFERING, items: [] })

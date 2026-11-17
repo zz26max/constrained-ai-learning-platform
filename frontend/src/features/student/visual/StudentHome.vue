@@ -14,14 +14,18 @@ import type { AssignmentDetailDTO } from '../../../api/assignments'
 import { formatTime } from '../../../features/courses/format'
 
 import ApiState from '../../../components/ApiState.vue'
+import ActionNotice from '../../../components/ActionNotice.vue'
+import AppIcon from '../../../components/AppIcon.vue'
+import CourseProgress from '../../../components/CourseProgress.vue'
 import UiButton from '../../../components/ui/UiButton.vue'
 import { usePageQuery } from '../../../features/courses/use-page-query'
 import { chapterOverview } from '../../../features/dashboard/bplus-presentation'
 import { useAuthStore } from '../../../stores/auth'
+import CourseCover from './CourseCover.vue'
 
 const auth = useAuthStore()
 const home = useStudentHome({ includeSelfStudy: false })
-const { query, tasksQuery, nextTask, recentTasks, TYPE_LABELS, excerpt } = home
+const { query, tasksQuery, target, nextTask, recentTasks, recentCourse, TYPE_LABELS, excerpt } = home
 const selfStudyCourse = computed(() => tasksQuery.data.value?.classes.find(isSelfStudyCourse))
 const hasClassroom = computed(() => tasksQuery.data.value?.classes.some(course => !isSelfStudyCourse(course)))
 const checksEnabled = computed(() => auth.config?.features.serverChecks === true)
@@ -55,7 +59,13 @@ function refreshOnReturn() {
 }
 onMounted(() => document.addEventListener('visibilitychange', refreshOnReturn))
 onUnmounted(() => document.removeEventListener('visibilitychange', refreshOnReturn))
-const selectedCourse = computed(() => selfStudyCourse.value ?? tasksQuery.data.value?.classes[0])
+const selectedCourse = computed(() => selfStudyCourse.value ?? recentCourse.value ?? tasksQuery.data.value?.classes[0])
+const recentCourses = computed(() => (tasksQuery.data.value?.classes ?? [])
+  .filter(course => course.status === 'active')
+  .slice(0, 4))
+const focusCourse = computed(() => nextTask.value ? courseById(nextTask.value.offeringId) : selectedCourse.value)
+const hasLearningUpdates = computed(() => !selfStudyCourse.value || hasClassroom.value ||
+  Boolean(query.data.value?.recentFeedback || query.data.value?.recentNotice))
 const chaptersQuery = usePageQuery(async signal => {
   const id = selectedCourse.value?.offeringId
   if (!id) throw new Error('没有可读取章节的课程')
@@ -68,13 +78,22 @@ watch(() => selectedCourse.value?.offeringId, () => {
 }, { immediate: true })
 const chapterProgress = computed(() => chapterOverview(chaptersQuery.data.value?.items ?? []))
 const chaptersFailed = computed(() => chaptersQuery.status.value === 'error')
-const bplusCourseAction = computed<{ label: string; to: RouteLocationRaw }>(() => {
-  const c = selectedCourse.value
-  const fallback = { label: '查看课程', to: c ? { name: 'course', params: { offeringId: c.offeringId } } : { name: 'courses' } }
-  if (!c || c.status === 'archived' || chaptersQuery.status.value !== 'success') return fallback
+const resumeChapter = computed(() => {
+  const course = selectedCourse.value
+  if (!course || course.status === 'archived' || chaptersQuery.status.value !== 'success' ||
+    chaptersQuery.data.value?.offeringId !== course.offeringId) return undefined
   const progress = chapterProgress.value
-  const chapter = progress.next ?? (progress.allRead ? (progress.chapters.find(ch => ch.id === c.currentChapter?.id) ?? progress.chapters[0]) : undefined)
-  return chapter ? { label: chapterEntry(chapter).label, to: { name: 'chapter', params: { offeringId: c.offeringId, chapterId: chapter.id } } } : fallback
+  return progress.next ?? (progress.allRead
+    ? progress.chapters.find(chapter => chapter.id === course.currentChapter?.id) ?? progress.chapters[0]
+    : undefined)
+})
+const bplusCourseAction = computed<{ label: string; to: RouteLocationRaw }>(() => {
+  const course = selectedCourse.value
+  if (!course) return { label: '查看课程', to: { name: 'courses' } }
+  const chapter = resumeChapter.value
+  return chapter
+    ? { label: chapterEntry(chapter).label, to: { name: 'chapter', params: { offeringId: course.offeringId, chapterId: chapter.id } } }
+    : { label: '查看课程', to: { name: 'course', params: { offeringId: course.offeringId } } }
 })
 
 function courseById(id: string | null | undefined) {
@@ -132,10 +151,11 @@ function dueWeekdayTime(value: string) { return timeFormat.format(new Date(value
 
     <ApiState :status="query.status.value" :error="query.error.value" @retry="query.load" />
 
-    <div v-if="query.status.value === 'success' && query.data.value" class="home">
-      <section class="home-sec" aria-labelledby="home-current-title">
-        <header class="sec-head"><h2 id="home-current-title">{{ !nextTask && selfStudyCourse ? '个人自学' : '当前任务' }}</h2></header>
+    <div v-if="query.status.value === 'success' && query.data.value" class="home" :class="{ 'home--with-aside': hasLearningUpdates }">
+      <section class="home-current" aria-labelledby="home-current-title">
+        <header class="sec-head"><h2 id="home-current-title">{{ nextTask ? '当前任务' : selfStudyCourse ? '个人自学' : '继续学习' }}</h2></header>
         <section class="explore-focus" aria-labelledby="explore-focus-title">
+          <CourseCover v-if="focusCourse && tasksQuery.status.value === 'success'" :mark="focusCourse.mark" class="focus-cover" />
           <ApiState :status="tasksQuery.status.value" :error="tasksQuery.error.value" @retry="tasksQuery.load" />
           <template v-if="tasksQuery.status.value === 'success'">
             <template v-if="nextTask">
@@ -197,8 +217,13 @@ function dueWeekdayTime(value: string) { return timeFormat.format(new Date(value
             </template>
 
             <template v-else>
-              <h2 id="explore-focus-title">当前没有可提交的待办</h2>
-              <p class="focus-empty-text">把时间留给课程学习。已截止任务与历史提交仍可查看。</p>
+              <h2 id="explore-focus-title">{{ resumeChapter && selectedCourse ? selectedCourse.title : '当前没有可提交的待办' }}</h2>
+              <template v-if="resumeChapter && selectedCourse">
+                <p class="focus-course">第 {{ resumeChapter.number }} 章 · {{ resumeChapter.title }}</p>
+                <CourseProgress :progress="selectedCourse.progress" :title="selectedCourse.title" compact class="focus-progress" />
+                <p class="focus-empty-text">当前没有可提交的待办。</p>
+              </template>
+              <p v-else class="focus-empty-text">已截止任务与历史提交仍可查看。</p>
               <div class="focus-actions">
                 <RouterLink class="button primary bplus-course-action" data-home-action="primary" :to="bplusCourseAction.to">{{ bplusCourseAction.label }}</RouterLink>
                 <RouterLink to="/student/assignments">查看全部待办</RouterLink>
@@ -209,116 +234,268 @@ function dueWeekdayTime(value: string) { return timeFormat.format(new Date(value
         </section>
       </section>
 
-      <section v-if="!selfStudyCourse || hasClassroom" class="home-sec" aria-labelledby="home-next-title">
-        <header class="sec-head"><h2 id="home-next-title">接下来</h2><RouterLink to="/student/assignments">全部</RouterLink></header>
-        <div v-if="upcomingTasks.length" class="next-list">
-          <RouterLink v-for="task in upcomingTasks" :key="task.id" class="next-row" :to="{ name: 'student-assignment', params: { id: task.id } }" :data-task-id="task.id" :data-tone="taskContentTone(task, task)">
-            <span class="next-date"><b>{{ dueDay(task.dueAt) }}</b><span>{{ dueWeekdayTime(task.dueAt) }}</span></span>
-            <span class="next-main"><b>{{ task.title }}</b><span>{{ courseById(task.offeringId)?.title }}</span></span>
-            <span class="next-rel" :data-tone="taskContentTone(task, task)">{{ deadlineLabel(task.dueAt) }}</span>
-          </RouterLink>
-        </div>
-        <p v-else-if="tasksQuery.status.value === 'loading'" class="home-empty" role="status">正在读取近期任务…</p>
-        <p v-else-if="tasksQuery.status.value === 'error'" class="home-empty">任务未完整加载，请在上方重试。</p>
-        <p v-else class="home-empty">近期没有新的截止。</p>
-      </section>
+      <aside v-if="hasLearningUpdates" class="home-aside" aria-label="学习动态">
+        <section v-if="!selfStudyCourse || hasClassroom" class="home-panel" aria-labelledby="home-next-title">
+          <header class="sec-head"><h2 id="home-next-title">近期任务</h2><RouterLink to="/student/assignments">全部任务</RouterLink></header>
+          <div v-if="upcomingTasks.length" class="next-list">
+            <RouterLink v-for="task in upcomingTasks" :key="task.id" class="next-row" :to="{ name: 'student-assignment', params: { id: task.id } }" :data-task-id="task.id" :data-tone="taskContentTone(task, task)">
+              <span class="next-date"><b>{{ dueDay(task.dueAt) }}</b><span>{{ dueWeekdayTime(task.dueAt) }}</span></span>
+              <span class="next-main"><b>{{ task.title }}</b><span>{{ courseById(task.offeringId)?.title }}</span></span>
+              <span class="next-rel" :data-tone="taskContentTone(task, task)">{{ deadlineLabel(task.dueAt) }}</span>
+            </RouterLink>
+          </div>
+          <p v-else-if="tasksQuery.status.value === 'loading'" class="home-empty" role="status">正在读取近期任务…</p>
+          <p v-else-if="tasksQuery.status.value === 'error'" class="home-empty">任务未完整加载，请在上方重试。</p>
+          <p v-else class="home-empty">近期没有新的截止。</p>
+        </section>
 
-      <section v-if="!selfStudyCourse || hasClassroom || query.data.value.recentFeedback" class="home-sec" aria-labelledby="home-feedback-title">
-        <header class="sec-head">
-          <h2 id="home-feedback-title">最新评价</h2>
-          <RouterLink v-if="query.data.value.recentFeedback" :to="{ name: 'student-progress', params: { offeringId: query.data.value.recentFeedback.offeringId } }">学习记录</RouterLink>
-        </header>
-        <RouterLink v-if="query.data.value.recentFeedback" class="home-fb" :to="{ name: 'student-assignment', params: { id: query.data.value.recentFeedback.assignmentId }, query: { feedbackId: query.data.value.recentFeedback.id } }">
-          <span class="home-fb-score">{{ query.data.value.recentFeedback.score }}<small>/{{ query.data.value.recentFeedback.maxScore }}</small></span>
-          <span class="home-fb-main">
-            <b>{{ query.data.value.recentFeedback.assignmentTitle }}</b>
-            <span class="home-fb-meta">{{ courseById(query.data.value.recentFeedback.offeringId)?.title }} · {{ formatTime(query.data.value.recentFeedback.publishedAt) }}</span>
-            <span class="home-fb-comment">{{ excerpt(query.data.value.recentFeedback.comment, 120) }}</span>
-          </span>
-        </RouterLink>
-        <p v-else class="home-empty">还没有已发布的评价。教师发布后会在这里显示。</p>
+        <section v-if="!selfStudyCourse || hasClassroom || query.data.value.recentFeedback" class="home-panel" aria-labelledby="home-feedback-title">
+          <header class="sec-head">
+            <h2 id="home-feedback-title">最新评价</h2>
+            <RouterLink v-if="query.data.value.recentFeedback" :to="{ name: 'student-progress', params: { offeringId: query.data.value.recentFeedback.offeringId } }">学习记录</RouterLink>
+          </header>
+          <RouterLink v-if="query.data.value.recentFeedback" class="home-fb" :to="{ name: 'student-assignment', params: { id: query.data.value.recentFeedback.assignmentId }, query: { feedbackId: query.data.value.recentFeedback.id } }">
+            <span class="home-fb-score">{{ query.data.value.recentFeedback.score }}<small>/{{ query.data.value.recentFeedback.maxScore }}</small></span>
+            <span class="home-fb-main">
+              <b>{{ query.data.value.recentFeedback.assignmentTitle }}</b>
+              <span class="home-fb-meta">{{ courseById(query.data.value.recentFeedback.offeringId)?.title }} · {{ formatTime(query.data.value.recentFeedback.publishedAt) }}</span>
+              <span class="home-fb-comment">{{ excerpt(query.data.value.recentFeedback.comment, 120) }}</span>
+            </span>
+          </RouterLink>
+          <p v-else class="home-empty">还没有已发布的评价。教师发布后会在这里显示。</p>
+        </section>
+        <section v-if="query.data.value.recentNotice" class="home-panel" aria-labelledby="home-notice-title">
+          <header class="sec-head"><h2 id="home-notice-title">近期公告</h2><RouterLink to="/student/messages">消息通知</RouterLink></header>
+          <button v-if="target.canOpen(query.data.value.recentNotice.target)" type="button" class="home-notice-link" @click="target.open(query.data.value.recentNotice.target)">
+            {{ query.data.value.recentNotice.title }}
+          </button>
+          <RouterLink v-else class="home-notice-link" to="/student/messages">{{ query.data.value.recentNotice.title }}</RouterLink>
+          <p class="home-fb-meta">
+            {{ query.data.value.recentNotice.sender?.displayName ?? '系统' }} · {{ formatTime(query.data.value.recentNotice.createdAt) }}
+          </p>
+          <ActionNotice :error="target.error.value" :message="null" />
+        </section>
+      </aside>
+
+      <section v-if="tasksQuery.status.value === 'success'" class="home-courses" aria-labelledby="home-courses-title">
+        <header class="sec-head"><h2 id="home-courses-title">我的课程</h2><RouterLink to="/course">全部课程</RouterLink></header>
+        <ul v-if="recentCourses.length" class="home-course-list">
+          <li v-for="course in recentCourses" :key="course.offeringId">
+            <RouterLink class="home-course-row" :to="{ name: 'course', params: { offeringId: course.offeringId } }">
+              <CourseCover :mark="course.mark" thumbnail />
+              <span class="home-course-info">
+                <strong>{{ course.title }}</strong>
+                <small>{{ course.currentChapter ? '第 ' + course.currentChapter.number + ' 章 · ' + course.currentChapter.title : course.groupName }}</small>
+              </span>
+              <CourseProgress :progress="course.progress" :title="course.title" compact />
+              <AppIcon name="arrowRight" :size="17" />
+            </RouterLink>
+          </li>
+        </ul>
+        <p v-else class="home-empty">当前没有进行中的课程。</p>
       </section>
     </div>
   </div>
 </template>
 
 <style scoped>
-.student-release .sr-home .home-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin: 0 0 24px; }
-.student-release .sr-home .home-head h1 { font-size: 20px; font-weight: 600; line-height: 1.3; }
-.student-release .sr-home .home-note { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
-.student-release .sr-home .home { display: grid; gap: 52px; max-width: 940px; }
-.student-release .sr-home .home-sec { min-width: 0; }
-.student-release .sr-home .sec-head { display: flex; align-items: baseline; gap: 12px; margin: 0 0 6px; }
-.student-release .sr-home .sec-head h2 { flex: 1; margin: 0; color: var(--muted); font-size: 13px; font-weight: 600; letter-spacing: .3px; }
-.student-release .sr-home .sec-head a { font-size: 13px; }
+.sr-home { container-type: inline-size; }
+.home-head { margin-bottom: var(--space-5); }
+.home-head h1 { font-weight: 650; line-height: var(--lh-tight); }
+.home-note { margin: var(--space-2) 0 0; color: var(--muted); font-size: var(--fs-meta); }
+.home { display: grid; align-items: start; gap: var(--space-5); }
+.home-current, .home-courses, .home-aside { min-width: 0; }
+.home-aside { display: grid; gap: var(--space-3); }
+.sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+.sec-head h2 { margin: 0; font-size: 16px; font-weight: 650; }
+.sec-head a { color: var(--accent); font-size: var(--fs-micro); white-space: nowrap; }
+.sec-head a:hover { text-decoration: underline; text-underline-offset: 3px; }
 
-/* 当前任务：页面上唯一带框的块 */
-.student-release .sr-home .explore-focus { padding: 26px 30px 24px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-panel); box-shadow: none; }
-.student-release .sr-home .focus-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.student-release .sr-home .explore-label { margin: 0; color: var(--muted); font-size: 13px; }
-.student-release .sr-home .explore-focus h2 { margin: 10px 0 0; color: var(--ink); font-size: 32px; line-height: 1.3; font-weight: 700; letter-spacing: -.3px; overflow-wrap: anywhere; }
-.student-release .sr-home .focus-course { margin: 8px 0 0; color: var(--muted); font-size: 13px; }
-.student-release .sr-home .focus-data-warning { color: var(--red); }
-.student-release .sr-home .focus-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); }
-.student-release .sr-home .focus-side { display: grid; gap: 10px; min-width: 0; }
-.student-release .sr-home .focus-actions { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }
-.student-release .sr-home .focus-actions > a:not(.button) { color: var(--blue); font-size: 14px; }
-.student-release .sr-home .focus-actions > a:not(.button):hover { text-decoration: underline; text-underline-offset: 3px; }
-.student-release .sr-home .polish-task-context { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
-.student-release .sr-home .due { display: grid; gap: 4px; justify-items: end; text-align: right; }
-.student-release .sr-home .due-label, .student-release .sr-home .due-date { color: var(--muted); font-size: 13px; }
-.student-release .sr-home .due-date { font-variant-numeric: tabular-nums; }
-.student-release .sr-home .due-value { font-size: 28px; font-weight: 700; line-height: 1.15; letter-spacing: -.4px; font-variant-numeric: tabular-nums; }
-.student-release .sr-home .due-value.urgent, .student-release .sr-home .due-value.late { color: var(--orange); }
-.student-release .sr-home .focus-unconfirmed { margin: 14px 0 0; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; line-height: 1.7; }
-.student-release .sr-home .focus-empty-text { margin: 8px 0 0; color: var(--muted); font-size: 14px; line-height: 1.7; }
-.student-release .sr-home .explore-focus .focus-actions { margin-top: 20px; }
-.student-release .sr-home .quiet-btn { border: 0; padding: 0; background: none; color: var(--blue); font: inherit; cursor: pointer; }
-.student-release .sr-home .quiet-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
-.student-release .sr-home .explore-focus :deep(.vc-task-state) { justify-content: flex-end; font-size: 13px; }
-.student-release .sr-home .explore-focus :deep(.vc-process) { color: var(--blue); font-weight: 600; }
-.student-release .sr-home .explore-focus :deep(.vc-permission) { color: var(--muted); }
-.student-release .sr-home .explore-focus :deep(.vc-permission.is-late) { color: var(--orange); }
+.explore-focus {
+  position: relative;
+  isolation: isolate;
+  padding: var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-hero);
+  background: var(--surface);
+}
+.focus-cover {
+  position: absolute;
+  z-index: -1;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: 40%;
+  aspect-ratio: auto;
+  border-radius: 0 var(--radius-hero) var(--radius-hero) 0;
+  mask-image: linear-gradient(to right, transparent, black);
+  opacity: .66;
+  pointer-events: none;
+}
+.focus-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.explore-label { margin: 0 0 var(--space-1); color: var(--accent); font-size: var(--fs-meta); }
+.explore-focus h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--fs-h2);
+  font-weight: 650;
+  line-height: var(--lh-tight);
+  overflow-wrap: anywhere;
+}
+.focus-course, .focus-empty-text {
+  margin: var(--space-2) 0 0;
+  color: var(--muted);
+  font-size: var(--fs-meta);
+  overflow-wrap: anywhere;
+}
+.focus-data-warning { color: var(--red); }
+.focus-progress { max-width: 250px; margin-top: var(--space-3); }
+.focus-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+.focus-side { display: grid; gap: var(--space-2); min-width: 0; }
+.focus-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-3);
+}
+.focus-foot .focus-actions { margin: 0; }
+.focus-actions > a:not(.button) { color: var(--accent); font-size: var(--fs-meta); }
+.focus-actions > a:not(.button):hover { text-decoration: underline; text-underline-offset: 3px; }
+.polish-task-context { margin: 0; color: var(--muted); font-size: var(--fs-micro); }
+.due {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: start;
+  font-variant-numeric: tabular-nums;
+}
+.due-label, .due-date { color: var(--muted); font-size: var(--fs-micro); }
+.due-value { font-size: var(--fs-h2); font-weight: 650; line-height: var(--lh-tight); }
+.due-value.urgent, .due-value.late { color: var(--orange); }
+.focus-unconfirmed {
+  margin: var(--space-3) 0 0;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: var(--fs-meta);
+}
+.explore-focus :deep(.vc-task-state) { font-size: var(--fs-meta); }
+.explore-focus :deep(.vc-process) { color: var(--accent); font-weight: 600; }
+.explore-focus :deep(.vc-permission) { color: var(--muted); }
+.explore-focus :deep(.vc-permission.is-late) { color: var(--orange); }
 
-/* 接下来：无框行，日期 / 标题与课程 / 剩余时间 */
-.student-release .sr-home .next-list { display: grid; }
-.student-release .sr-home .next-row { display: grid; grid-template-columns: 132px minmax(0, 1fr) auto; gap: 20px; align-items: baseline; padding: 16px 0; color: var(--ink); }
-.student-release .sr-home .next-row:first-child { padding-top: 10px; }
-.student-release .sr-home .next-row:hover { text-decoration: none; }
-.student-release .sr-home .next-row:hover .next-main b { color: var(--blue); }
-.student-release .sr-home .next-date { display: flex; flex-direction: column; gap: 1px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
-.student-release .sr-home .next-date b { color: var(--ink); font-size: 14px; font-weight: 600; }
-.student-release .sr-home .next-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; min-width: 0; }
-.student-release .sr-home .next-main b { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
-.student-release .sr-home .next-main span { color: var(--muted); font-size: 13px; }
-.student-release .sr-home .next-rel { justify-self: end; color: var(--muted); font-size: 13px; white-space: nowrap; }
-.student-release .sr-home .next-rel[data-tone="overdue"] { color: var(--orange); font-weight: 600; }
-.student-release .sr-home .next-rel[data-tone="soon"] { color: var(--blue); font-weight: 600; }
+.home-panel {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+}
+.home-panel .sec-head { margin-bottom: 0; }
+.home-panel .sec-head h2 { font-size: var(--fs-control); }
+.next-list { display: grid; }
+.next-row {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: var(--space-1) var(--space-2);
+  min-height: var(--min-touch);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+}
+.next-row:last-child { border-bottom: 0; }
+.next-row:hover .next-main b, .home-fb:hover .home-fb-main b { text-decoration: underline; }
+.next-date, .next-main { display: grid; min-width: 0; align-content: start; }
+.next-date { font-variant-numeric: tabular-nums; }
+.next-row b { color: var(--ink); font-size: var(--fs-meta); font-weight: 600; overflow-wrap: anywhere; }
+.next-date, .next-main span, .next-rel { color: var(--muted); font-size: var(--fs-micro); }
+.next-rel { grid-column: 2; }
+.next-rel[data-tone="soon"] { color: var(--accent); font-weight: 600; }
+.next-rel[data-tone="overdue"] { color: var(--orange); font-weight: 600; }
+.home-fb {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+  padding-top: var(--space-2);
+  color: var(--ink);
+}
+.home-fb-score { font-size: var(--fs-h2); font-weight: 650; font-variant-numeric: tabular-nums; }
+.home-fb-score small { color: var(--muted); font-size: var(--fs-micro); font-weight: 400; }
+.home-fb-main { display: grid; gap: var(--space-1); min-width: 0; overflow-wrap: anywhere; }
+.home-fb-main b { font-size: var(--fs-meta); font-weight: 600; }
+.home-fb-meta, .home-fb-comment, .home-empty { margin: 0; color: var(--muted); font-size: var(--fs-micro); }
+.home-fb-comment {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.home-notice-link {
+  display: flex;
+  align-items: center;
+  min-height: var(--min-touch);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: start;
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.home-notice-link:hover { color: var(--accent); text-decoration: underline; }
 
-/* 最新评价：分数、来源与一句话 */
-.student-release .sr-home .home-fb { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 28px; align-items: start; padding-top: 14px; color: var(--ink); }
-.student-release .sr-home .home-fb:hover { text-decoration: none; }
-.student-release .sr-home .home-fb:hover .home-fb-main b { color: var(--blue); }
-.student-release .sr-home .home-fb-score { font-size: 32px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
-.student-release .sr-home .home-fb-score small { color: var(--muted); font-size: 13px; font-weight: 400; }
-.student-release .sr-home .home-fb-main { display: grid; gap: 5px; min-width: 0; }
-.student-release .sr-home .home-fb-main b { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
-.student-release .sr-home .home-fb-meta { color: var(--muted); font-size: 13px; }
-.student-release .sr-home .home-fb-comment { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--muted); font-size: 14px; line-height: 1.6; }
-.student-release .sr-home .home-empty { margin: 0; padding-top: 10px; color: var(--muted); font-size: 13px; }
-.student-release .sr-home .home-empty a { color: var(--blue); }
+.home-course-list { display: grid; margin: 0; padding: 0; list-style: none; }
+.home-course-list li { border-top: 1px solid var(--line); }
+.home-course-row {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) minmax(68px, 26%) auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-height: 60px;
+  padding: var(--space-2) 0;
+  color: var(--ink);
+}
+.home-course-row:hover { color: var(--accent); }
+.home-course-info { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.home-course-info strong { font-size: var(--fs-control); font-weight: 600; }
+.home-course-info small { color: var(--muted); font-size: var(--fs-micro); }
 
-@media (max-width: 767px) {
-  .student-release .sr-home .home { gap: 40px; }
-  .student-release .sr-home .explore-focus { padding: 22px 20px; }
-  .student-release .sr-home .explore-focus h2 { font-size: 26px; }
-  .student-release .sr-home .focus-foot { flex-direction: column; align-items: stretch; gap: 18px; }
-  .student-release .sr-home .due { justify-items: start; text-align: left; }
-  .student-release .sr-home .due-value { font-size: 24px; }
-  .student-release .sr-home .focus-actions .button.primary { flex: 1 1 100%; }
-  .student-release .sr-home .next-row { grid-template-columns: 88px minmax(0, 1fr); gap: 10px 16px; }
-  .student-release .sr-home .next-rel { grid-column: 2; grid-row: 2; justify-self: start; }
-  .student-release .sr-home .home-fb { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  .student-release .sr-home .home-fb-score { font-size: 28px; }
+@container (min-width: 880px) {
+  .home--with-aside { grid-template-columns: minmax(0, 7fr) minmax(0, 3fr); column-gap: var(--space-6); }
+  .home-current { grid-column: 1; grid-row: 1; }
+  .home-courses { grid-column: 1; grid-row: 2; }
+  .home-aside { grid-column: 2; grid-row: 1 / span 2; }
+  .due { justify-items: end; text-align: end; }
+}
+@container (max-width: 480px) {
+  .explore-focus { padding: var(--space-4); }
+  .focus-cover { width: 34%; opacity: .45; }
+  .focus-cover :deep(svg) { width: 32px; height: 32px; }
+  .home-course-row { grid-template-columns: 52px minmax(0, 1fr) auto; }
+  .home-course-row :deep(.compact-course-progress) { grid-column: 2; grid-row: 2; }
+  .home-course-row > svg { grid-column: 3; grid-row: 1 / span 2; }
 }
 </style>

@@ -274,7 +274,7 @@ describe('P1-D 路由与首页', () => {
     const view=await open('/student/home')
     expect(view.get('#explore-focus-title').text()).toBe('当前没有可提交的待办')
     expect(view.get('[data-home-action=primary]').attributes('href')).toBe('/course/'+OFFERING)
-    expect(view.find('[role=progressbar]').exists()).toBe(false)
+    expect(view.find('.explore-focus [role=progressbar]').exists()).toBe(false)
   })
 
   it('正式课程保留真实空态与读取错误，不用空课程掩盖失败',async()=>{
@@ -674,6 +674,27 @@ describe('P1-D 消息目标映射', () => {
     expect(view.find('.vx-course-primary').attributes('href')).toContain(`/chapter/${CHAPTER}`)
     expect(view.find('.vx-course-copy h2 a').attributes('href')).toBe(`/course/${OFFERING}`)
     expect(view.text()).toContain('李老师')
+  })
+  it('网格和列表共用课程结果，本地搜索不改服务端查询条件',async()=>{
+    const otherOffering = '00000000-0000-4000-8000-0000000009ab'
+    dashboardOverride={courses:[
+      course({ title: 'Web 编程基础', termId: DEMO_CONFIG.currentTermId }),
+      course({ offeringId: otherOffering, title: '数据库设计', mark: 'DB', termId: DEMO_CONFIG.currentTermId }),
+    ]}
+    const view=await open('/course')
+    expect(view.findAll('.course-list--grid > li')).toHaveLength(2)
+    const requests = requestsOf('listMyCourses').length
+    const field = view.get('input[aria-label="搜索课程"]')
+    await field.setValue(' web ')
+    await view.get('button[aria-label="列表视图"]').trigger('click')
+    expect(view.get('button[aria-label="列表视图"]').attributes('aria-pressed')).toBe('true')
+    expect(view.findAll('.course-list--list > li')).toHaveLength(1)
+    expect(view.get('.vx-course-copy a').attributes('href')).toBe('/course/'+OFFERING)
+    await field.setValue('无匹配内容')
+    expect(view.text()).toContain('暂无符合条件的课程')
+    await view.get('.course-empty button').trigger('click')
+    expect(view.findAll('.course-list--list > li')).toHaveLength(2)
+    expect(requestsOf('listMyCourses')).toHaveLength(requests)
   })
   it('完整短消息无冗余展开且同一北京时间日期不合并通知',async()=>{
     const contents=['短消息也保留完整阅读入口','第二条相同标题的独立通知']
