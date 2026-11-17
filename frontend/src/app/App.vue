@@ -30,8 +30,9 @@ const teacherNav = [
 ]
 const nav = computed(() => role.value === 'teacher' ? teacherNav : role.value === 'student' ? studentNav : [])
 const location = computed(() => route.path.includes('/teacher/assignments') || route.path.includes('/teacher/submissions') ? '作业与批阅' : nav.value.find(item => item.active())?.label ?? '账号信息')
-/** 正式学生端外壳：只有它走 .student-release 的 56px 顶栏，教师端保持原有顶栏与面包屑。 */
+/** 学生页面的展示样式和消息入口。 */
 const studentShell = computed(() => Boolean(props.studentVisual) && auth.phase === 'authenticated' && role.value === 'student')
+const navigation = ref<HTMLElement | null>(null)
 const termLabel = computed(() => auth.config?.terms.find(t => t.id === auth.config?.currentTermId)?.label)
 const unreadMessages = computed(() => notifications.unread)
 const messageEntryLabel = computed(() => unreadMessages.value === null || unreadMessages.value === 0 ? '消息通知' : `消息通知，${unreadMessages.value} 条未读`)
@@ -45,7 +46,14 @@ function toggleMenu(e: Event) { menuOpener = e.currentTarget as HTMLElement; men
 function closeMenu() { if (menuOpen.value) { menuOpen.value = false; void nextTick(() => (menuOpener ?? menuTrigger.value)?.focus()) } }
 watch(() => route.fullPath, closeMenu)
 function keydown(e: KeyboardEvent) { if(e.key === 'Escape') closeMenu() }
-watch(menuOpen, async value => { if(value) { await nextTick(); document.querySelector<HTMLElement>('.workspace-sidebar nav a')?.focus() } })
+watch(menuOpen, async open => {
+  if (!open) return
+  await nextTick()
+  if (!menuOpen.value) return
+  const firstLink = navigation.value?.querySelector<HTMLElement>('nav a')
+  const focusTarget = firstLink ?? navigation.value
+  focusTarget?.focus()
+})
 window.addEventListener('keydown', keydown)
 onBeforeUnmount(() => window.removeEventListener('keydown', keydown))
 async function logout() {
@@ -63,22 +71,36 @@ function skipToMain() { document.getElementById('main-content')?.focus() }
     <header v-if="API_MODE === 'mock'" class="mock-banner" role="status">模拟模式 · 全部数据为虚构，不访问真实接口</header>
     <div :class="{'authenticated-layout':auth.phase === 'authenticated'}">
       <button v-if="menuOpen" class="sidebar-backdrop" aria-label="关闭导航" @click="closeMenu" />
-      <aside v-if="auth.phase === 'authenticated'" class="workspace-sidebar" :class="{'is-open':menuOpen}" aria-label="知学导航">
-        <RouterLink class="workspace-brand" :to="defaultEntry(auth.identity)"><span>知</span><div><strong>知学</strong><small>让每一步学习有迹可循</small></div></RouterLink>
+      <aside v-if="auth.phase === 'authenticated'" id="workspace-navigation" ref="navigation" class="workspace-sidebar" :class="{'is-open':menuOpen}" aria-label="知学导航" tabindex="-1">
+        <RouterLink class="workspace-brand" :to="defaultEntry(auth.identity)">
+          <span class="workspace-brand-mark"><AppIcon name="book" :size="18" /></span>
+          <strong>知学 LMS</strong>
+        </RouterLink>
         <label v-if="dualRole" class="role-select">工作空间<select :value="role" @change="router.push(($event.target as HTMLSelectElement).value === 'teacher' ? '/teacher' : '/student/home')"><option value="student">学生工作空间</option><option value="teacher">教师工作空间</option></select></label>
         <p v-else class="sidebar-role">{{roleLabel}}工作空间</p>
         <nav aria-label="主导航"><RouterLink v-for="item in nav" :key="item.label" :to="item.to" custom v-slot="{href,navigate}"><a :href="href" class="nav-item" :class="{'is-active':item.active()}" :aria-current="item.active() ? 'page' : undefined" @click="navigate"><AppIcon :name="item.icon" />{{ item.label }}</a></RouterLink></nav>
         <div class="workspace-user"><span class="user-avatar">{{ auth.identity?.displayName.slice(0,1) }}</span><div><strong>{{ auth.identity?.displayName }}</strong><small>{{roleLabel}}</small></div><button class="button secondary" :disabled="loggingOut" @click="logout">退出</button><p v-if="auth.logoutFailure" role="alert">{{ auth.logoutFailure }}</p></div>
       </aside>
       <div class="workspace-body">
-        <header v-if="auth.phase === 'authenticated'" class="workspace-topbar"><button ref="menuTrigger" class="menu-toggle" :aria-expanded="menuOpen" aria-label="打开导航" @click="toggleMenu"><AppIcon name="menu" /></button><span v-if="!studentShell">{{roleLabel}}工作空间 <span class="crumb-divider">/</span> {{ location }}</span><div class="topbar-account"><span class="muted">{{ termLabel }}</span><RouterLink v-if="studentShell" class="topbar-messages" to="/student/messages" :aria-label="messageEntryLabel"><AppIcon name="bell" /><span v-if="unreadMessages" class="topbar-unread" aria-hidden="true">{{ unreadMessages > 99 ? '99+' : unreadMessages }}</span></RouterLink><span class="user-avatar">{{ auth.identity?.displayName.slice(0,1) }}</span></div></header>
+        <header v-if="auth.phase === 'authenticated'" class="workspace-topbar">
+          <button ref="menuTrigger" class="menu-toggle" aria-controls="workspace-navigation" :aria-expanded="menuOpen" aria-label="打开导航" @click="toggleMenu"><AppIcon name="menu" /></button>
+          <span v-if="!studentShell">{{roleLabel}}工作空间 <span class="crumb-divider">/</span> {{ location }}</span>
+          <div class="topbar-account">
+            <span class="muted">{{ termLabel }}</span>
+            <RouterLink v-if="studentShell" class="topbar-messages" to="/student/messages" :aria-label="messageEntryLabel">
+              <AppIcon name="bell" />
+              <span v-if="unreadMessages" class="topbar-unread" aria-hidden="true">{{ unreadMessages > 99 ? '99+' : unreadMessages }}</span>
+            </RouterLink>
+            <span class="user-avatar">{{ auth.identity?.displayName.slice(0,1) }}</span>
+          </div>
+        </header>
         <main id="main-content" class="app-main" :class="{'business-main':auth.phase === 'authenticated'}" tabindex="-1"><RouterView /></main>
         <footer v-if="auth.phase === 'authenticated'" class="workspace-footer"><span>知学 · 专注学习，从容成长</span><span>课程、实践与反馈</span></footer>
       </div>
     </div>
     <nav v-if="auth.phase==='authenticated' && role==='student'" class="mobile-primary-nav" aria-label="手机主导航">
       <RouterLink v-for="item in [studentNav[0]!,studentNav[2]!,studentNav[1]!,studentNav[5]!]" :key="item.to" :to="item.to" :aria-current="item.active()?'page':undefined"><AppIcon :name="item.icon" />{{ item.label.replace('学习首页','首页').replace('我的','').replace('消息通知','消息') }}</RouterLink>
-      <button :aria-expanded="menuOpen" aria-label="更多导航" @click="toggleMenu"><AppIcon name="menu" />更多</button>
+      <button aria-controls="workspace-navigation" :aria-expanded="menuOpen" aria-label="更多导航" @click="toggleMenu"><AppIcon name="menu" />更多</button>
     </nav>
   </div>
 </template>

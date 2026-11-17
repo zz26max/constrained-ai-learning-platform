@@ -79,8 +79,8 @@
 .teacher-resource-preview summary::after{content:'展开';font-size:11px;color:var(--muted);margin-left:8px}
 .teacher-resource-preview[open] summary::after{content:'收起'}
 .teacher-resource-preview pre{font:13px/1.8 Consolas,'Microsoft YaHei',monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:350px;overflow:auto;margin:0;padding:12px;background:var(--canvas);border:1px solid var(--line);border-radius:var(--radius-button)}
-.teacher-dialog{width:min(680px,calc(100% - 32px));max-height:calc(100dvh - 48px);padding:24px;border:1px solid var(--line);border-radius:var(--radius-panel);color:var(--ink);background:var(--surface);box-shadow:0 18px 60px #111f352b}
-.teacher-dialog::backdrop{background:#111f3580}
+.teacher-dialog{width:min(680px,calc(100% - 32px));max-height:calc(100dvh - 48px);padding:24px;border:1px solid var(--line);border-radius:var(--radius-dialog);color:var(--ink);background:var(--surface);box-shadow:var(--shadow-dialog)}
+.teacher-dialog::backdrop{background:var(--backdrop)}
 .teacher-dialog h2{font-size:20px;font-weight:600;line-height:1.5;margin:0;overflow-wrap:anywhere}
 .teacher-dialog>p{font-size:14px;line-height:1.8;margin:16px 0;overflow-wrap:anywhere}
 .teacher-dialog-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px}

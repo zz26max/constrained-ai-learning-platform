@@ -1,20 +1,10 @@
-/* 正式学生端（首页/课程/作业 + 外壳）唯一样式来源。规则见 frontend/DESIGN.md「学生端视觉收敛」。
-   只在 .student-release 内生效；历史版本层以 vx-/vc-/v35-/exploration 根类限定，不再命中 sr-* 页面。 */
+/* 正式学生端页面布局，配色与基础控件继承共享令牌。 */
 .student-release {
-  /* 学生端视觉基线（student-v4 原型）：冷灰画布、墨蓝正文、单一品牌蓝。作用域只在学生壳内，教师端不受影响。 */
-  --canvas:#f4f6f9; --surface:#fff; --sunken:#f7f9fc;
-  --ink:#1c2d49; --muted:#52627a;
-  --line:#dde3ec; --line-strong:#c5cfdd; --line-control:#8993a0;
-  --blue:#2853bc; --blue-hover:#2147a3; --blue-soft:#eef2fb; --focus-ring:#1f3b84;
-  --green:#1f7a4d; --green-soft:#eaf4ee;
-  --orange:#8a5208; --orange-soft:#fbf3e6;
-  --red:#b42d24; --red-soft:#fdf0ee;
-  --fs-h1:28px;
-  --content-max:1040px; --gutter:32px;
+  --content-max:1200px;
   --sr-canvas:var(--canvas); --sr-surface:var(--surface); --sr-ink:var(--ink); --sr-muted:var(--muted);
   --sr-line:var(--line); --sr-line-strong:var(--line-strong); --sr-line-control:var(--line-control); --sr-sunken:var(--sunken);
-  --sr-brand:var(--blue); --sr-brand-hover:var(--blue-hover); --sr-brand-soft:var(--blue-soft);
-  --sr-blue:var(--blue); --sr-green:var(--green); --sr-green-soft:var(--green-soft);
+  --sr-brand:var(--accent); --sr-brand-hover:var(--accent-hover); --sr-brand-soft:var(--accent-subtle);
+  --sr-blue:var(--accent); --sr-green:var(--green); --sr-green-soft:var(--green-soft);
   --sr-focus:var(--focus-ring); --sr-warn:var(--orange); --sr-warn-soft:var(--orange-soft);
   --sr-r-s:var(--radius-control); --sr-r-m:var(--radius-panel); --sr-r-focus:var(--radius-hero);
   --sr-serif:Georgia,"Times New Roman",serif;
@@ -127,10 +117,10 @@
 .student-release .sr-chapter .page-head {margin:0 0 20px}
 .student-release .sr-chapter .read-grid {display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:48px;align-items:start;padding:0}
 .student-release .sr-chapter .reader {min-width:0;max-width:680px}
-.student-release .sr-chapter .res {margin:0 0 44px;scroll-margin-top:72px}
+.student-release .sr-chapter .res {margin:0 0 44px;scroll-margin-top:calc(var(--shell-topbar-height) + var(--space-4))}
 .student-release .sr-chapter .res:last-of-type {margin-bottom:32px}
 .student-release .sr-chapter .res-head {display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:12px}
-.student-release .sr-chapter .res-head h2 {font-size:20px;font-weight:600;line-height:1.4;margin:0;scroll-margin-top:72px}
+.student-release .sr-chapter .res-head h2 {font-size:20px;font-weight:600;line-height:1.4;margin:0;scroll-margin-top:calc(var(--shell-topbar-height) + var(--space-4))}
 .student-release .sr-chapter .res-head a {font-size:13px;color:var(--sr-brand);white-space:nowrap}
 .student-release .sr-chapter .chapter-empty {padding:36px 20px;text-align:center;border:1px dashed var(--sr-line-strong);border-radius:var(--sr-r-m);font-size:14px;color:var(--sr-muted)}
 .student-release .sr-chapter .read-progress {padding-top:20px;border-top:1px solid var(--sr-line)}
@@ -251,7 +241,7 @@
 .student-release .sr-assignment .pager {display:flex;align-items:center;justify-content:flex-end;gap:12px;margin-top:12px}
 .student-release .sr-assignment .quiet-btn {min-height:36px;padding:0 10px;border:0;background:none;color:var(--sr-brand);font-size:13px;cursor:pointer}
 .student-release .sr-assignment .quiet-btn:disabled {color:var(--sr-muted);cursor:default}
-.student-release .sr-assignment .status-box {position:sticky;top:72px;padding:18px;border:1px solid var(--sr-line);border-radius:var(--sr-r-m);background:var(--sr-surface)}
+.student-release .sr-assignment .status-box {position:sticky;top:calc(var(--shell-topbar-height) + var(--space-4));padding:18px;border:1px solid var(--sr-line);border-radius:var(--sr-r-m);background:var(--sr-surface)}
 .student-release .sr-assignment .status-top {display:flex;align-items:center;justify-content:space-between;gap:12px}
 .student-release .sr-assignment .status-chip {display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:var(--sr-blue)}
 .student-release .sr-assignment .status-chip::before {content:'';width:7px;height:7px;border-radius:50%;background:var(--sr-brand)}
@@ -731,7 +721,7 @@
   .student-release .sr-workspace .workspace-editor {min-height:360px}
   .student-release .sr-workspace .ws-prob-state {margin-left:0}
   .student-release .sr-workspace .ws-run-bar {flex-direction:column;align-items:flex-start}
-  .student-release .sr-workspace .ws-tutor {top:56px;right:0;bottom:0;left:0;width:auto;border:0;border-radius:0}
+  .student-release .sr-workspace .ws-tutor {top:var(--shell-topbar-height);right:0;bottom:0;left:0;width:auto;border:0;border-radius:0}
   .student-release .sr-tutoring .chat {min-height:0}
   .student-release .sr-tutoring .seg {width:100%}
   .student-release .sr-tutoring .seg-option {flex:1;justify-content:center;padding:0 8px}
@@ -739,13 +729,6 @@
   .student-release .sr-tutoring .composer {padding:14px}
 }
 
-/* ===== 公共外壳 ===== */
-.student-release .workspace-sidebar {border-right-color:var(--sr-line)}
-.student-release .workspace-sidebar nav .nav-item {color:var(--sr-muted);border-radius:var(--sr-r-s)}
-.student-release .workspace-sidebar nav .nav-item:hover {background:var(--sr-canvas);color:var(--sr-ink)}
-.student-release .workspace-sidebar nav .nav-item.is-active {background:var(--sr-brand-soft);color:var(--sr-brand);font-weight:650}
-.student-release .workspace-topbar {border-bottom-color:var(--sr-line)}
-.student-release .workspace-footer {border-top-color:var(--sr-line);font-size:13px}
 .student-release .mobile-primary-nav a[aria-current=page] {color:var(--sr-brand);background:var(--sr-brand-soft);border-radius:var(--sr-r-s)}
 
 @media (prefers-reduced-motion:no-preference) {
@@ -817,41 +800,22 @@
   .student-release .sr-calendar .vx-agenda {padding:16px}
 }
 
-/* ===== 外壳：224px 白色导航轨 / 56px 画布顶栏 / 1040px 内容列 =====
-   本段全部以 .student-release 开头：教师端外壳（72px 顶栏、238px 侧栏、面包屑文字）保持原样。 */
-
-/* 栅格：侧栏 224px */
-.student-release .authenticated-layout {grid-template-columns:224px minmax(0,1fr)}
-
-/* 侧栏：白底 + 1px 右分隔线；当前项用浅蓝底，不再加竖条 */
-.student-release .workspace-sidebar {position:sticky;top:0;height:100dvh;padding:20px 12px;background:var(--sr-surface);border-right:1px solid var(--sr-line);overflow-y:auto}
-.student-release .workspace-brand {height:auto;margin:0 0 12px;padding:0 10px 20px;gap:10px;align-items:center}
-.student-release .workspace-brand>span {width:32px;height:32px;border-radius:var(--radius-control);font-size:18px;background:var(--sr-brand)}
-.student-release .workspace-brand strong {font-size:18px;line-height:1.3}
-.student-release .workspace-brand small {display:none}
-.student-release .sidebar-role,.student-release .role-select {margin:0 10px 16px;font-size:12px}
-/* 单角色学生壳不再用一行“学生工作空间”占位；多角色仍保留下拉切换。 */
+/* 学生外壳的通知入口和内容列。 */
 .student-release .sidebar-role {display:none}
-.student-release .workspace-sidebar nav {gap:2px}
-.student-release .workspace-sidebar nav .nav-item {height:42px;min-height:42px;padding:0 12px;gap:12px;border-radius:var(--radius-control);color:var(--sr-muted);font-size:var(--fs-control)}
-.student-release .workspace-sidebar nav .nav-item:hover {background:var(--sr-sunken);color:var(--sr-ink)}
-.student-release .workspace-sidebar nav .nav-item.is-active {background:var(--sr-brand-soft);color:var(--sr-brand);font-weight:600;box-shadow:none}
-.student-release .workspace-user {margin-top:auto;display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:14px 10px 0;border-top:1px solid var(--sr-line);font-size:13px;line-height:1.3}
-.student-release .workspace-user>div {min-width:0}
-.student-release .workspace-user strong {display:block;font-size:14px;font-weight:600}
-.student-release .workspace-user small {display:block;color:var(--sr-muted);font-size:12px}
-.student-release .workspace-user .button {margin-left:auto;min-height:32px;padding:0 10px;border:0;background:none;color:var(--sr-brand);font-size:13px}
-.student-release .workspace-user .button:hover {background:var(--sr-brand-soft)}
-.student-release .user-avatar {width:32px;height:32px;background:var(--sr-brand-soft);color:var(--sr-brand)}
-
-/* 顶栏：画布底色，右侧固定「学期 / 消息 / 头像」 */
-.student-release .workspace-topbar {position:sticky;top:0;z-index:5;height:56px;min-height:56px;padding:0 var(--gutter);gap:12px;background:var(--sr-canvas);border-bottom:1px solid var(--sr-line);font-size:13px}
-.student-release .topbar-account {gap:16px}
+.student-release .workspace-topbar {position:sticky;top:0;z-index:5;background:var(--canvas)}
 .student-release .topbar-account>.muted {display:inline}
-.student-release .topbar-messages {position:relative;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:var(--radius-control);color:var(--sr-muted);text-decoration:none}
-.student-release .topbar-messages:hover {background:var(--sr-sunken);color:var(--sr-ink)}
-.student-release .topbar-messages:focus-visible {outline:2px solid var(--sr-brand);outline-offset:2px}
-/* 未读数：品牌蓝小方块，只做事实提示，不做强调动画 */
+.student-release .topbar-messages {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--min-touch);
+  height: var(--min-touch);
+  border-radius: var(--radius-control);
+  color: var(--muted);
+  text-decoration: none;
+}
+.student-release .topbar-messages:hover {background:var(--sunken);color:var(--ink)}
+/* 未读消息数 */
 .student-release .topbar-unread {position:absolute;top:1px;right:1px;min-width:16px;height:16px;padding:0 4px;border-radius:var(--radius-control);background:var(--sr-brand);color:#fff;font-size:11px;font-weight:600;line-height:16px;text-align:center;font-variant-numeric:tabular-nums}
 
 /* 主区：画布底色，内容列 1040px 居中；页脚在学生端不显示 */
@@ -872,16 +836,12 @@
   .student-release {--gutter:24px}
 }
 
-/* ≤767px：页头单列，操作区落到标题下方；侧栏抽屉 224px，主区为底部导航留出避让 */
+/* ≤767px：页头单列，操作区落到标题下方，主区为底部导航留出避让。 */
 @media (max-width:767px) {
   .student-release {--gutter:16px}
   .student-release .page-head {grid-template-columns:minmax(0,1fr)}
   .student-release .page-head>.page-actions {grid-column:1;grid-row:auto;justify-content:flex-start;margin-top:4px}
-  .student-release .topbar-messages {width:32px;height:32px}
-  .student-release .workspace-topbar {height:56px;min-height:56px;gap:8px}
   .student-release .app-main.business-main {padding:20px var(--gutter) calc(48px + 80px)}
-  /* 移动端侧栏是抽屉：必须脱离文档流，否则 100dvh 高度会把整页推下去。 */
-  .student-release .workspace-sidebar {position:fixed;top:0;left:0;width:224px;height:100dvh}
   /* 移动端工作区：AI 侧边栏改为底部弹出 */
   .student-release .sr-workspace .ws-tutor-inline {position:fixed;bottom:0;left:0;right:0;max-height:60vh;border-left:0;border-top:1px solid var(--sr-line);border-radius:var(--sr-r-m) var(--sr-r-m) 0 0;z-index:30;box-shadow:0 -8px 24px rgba(20,30,50,.12)}
   .student-release .sr-workspace .ws-tutor-slide-enter-active,.student-release .sr-workspace .ws-tutor-slide-leave-active {transition:transform .25s ease,opacity .2s ease}

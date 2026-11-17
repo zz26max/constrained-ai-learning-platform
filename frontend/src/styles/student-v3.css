@@ -1,5 +1,4 @@
 /* Student workspace foundation. Teacher layouts keep their original presentation. */
-.student-space {--ink:#172033;--muted:#57677c;--blue-text:#2853bc;--line:#dce3ed}
 .student-space .workspace-page {max-width:1280px;margin-inline:auto;min-width:0}
 .student-space .workspace-heading {margin-bottom:24px}
 .student-space .workspace-heading h1 {font-size:28px;font-weight:650;line-height:1.45}

@@ -1,49 +1,57 @@
-/* 设计唯一来源（DESIGN.md「设计基线」）：颜色、字体、间距、形状、焦点与动效。
-   页面与组件只用这里的变量，不再各自定义色值或圆角；历史 --radius-button 保留为别名。 */
+/* 知学 LMS V4 的共享视觉令牌，见前端手册第 9 节。 */
 :root {
   /* 表面 */
-  --canvas: #f5f7fa;
-  --surface: #fff;
-  --sunken: #eef1f5;
+  --canvas: #fafaf9;
+  --surface: #ffffff;
+  --sunken: #f3f3f1;
   /* 文字与线 */
-  --ink: #172033;
-  --muted: #5b6576;
-  --line: #e3e7ee;
-  --line-strong: #c9d0db;
-  --line-control: #8993a0;
-  /* 品牌：全站唯一操作色 */
-  --blue: #2f4bb3;
-  --blue-hover: #233b8f;
-  --blue-text: #2f4bb3;
-  --blue-soft: #eaeefb;
-  /* 语义状态：--orange 保持 #8a5208——#a65f00 在 --orange-soft 上仅 4.48:1（tag-open/tag-overdue 用该组合），不达 AA */
-  --green: #1f7a4d;
-  --green-soft: #eaf4ee;
+  --ink: #18181b;
+  --muted: #71717a;
+  --line: #e7e7e5;
+  --line-strong: #d6d6d2;
+  --line-control: #858580;
+  /* 强调与焦点 */
+  --accent: #48574b;
+  --accent-hover: #37453b;
+  --accent-subtle: #e9eeea;
+  --focus-ring: var(--accent);
+  /* 既有页面逐步迁移到强调色命名。 */
+  --blue: var(--accent);
+  --blue-hover: var(--accent-hover);
+  --blue-text: var(--accent);
+  --blue-soft: var(--accent-subtle);
+  /* 语义状态 */
+  --green: #356347;
+  --green-soft: #edf2ed;
   --orange: #8a5208;
   --orange-soft: #fbf3e6;
-  --red: #c0352b;
-  --red-soft: #fff2f0;
-  --focus-ring: #2f4bb3;
-  /* 学科身份：只用于学科徽章、图标与侧轨，不表示操作或链接 */
-  --subject-code: #2853bc; --subject-code-soft: #eef2fb;
-  --subject-data: #1b6b65; --subject-data-soft: #e8f3ef;
-  --subject-systems: #5a527e; --subject-systems-soft: #f0eef7;
-  --subject-explore: #805e1e; --subject-explore-soft: #faf3e4;
-  --subject-neutral: #52627a; --subject-neutral-soft: #edf1f5;
-  /* 掌握度四档：单一墨色阶，只表示掌握程度，不用红绿表达成败；用于掌握度矩阵与图例 */
-  --mastery-1: #c7cfdb;
-  --mastery-2: #8e9bb0;
-  --mastery-3: #4d5d78;
-  --mastery-4: #172033;
+  --red: #b42d24;
+  --red-soft: #fdf0ee;
+  /* 学科标记 */
+  --subject-code: #3f4145;
+  --subject-code-soft: #eeefec;
+  --subject-data: #4f5952;
+  --subject-data-soft: #eaece8;
+  --subject-systems: #505052;
+  --subject-systems-soft: #efeeeb;
+  --subject-explore: #59554e;
+  --subject-explore-soft: #f2efea;
+  --subject-neutral: #55565a;
+  --subject-neutral-soft: #f1f1ef;
+  /* 知识点掌握度 */
+  --mastery-1: #dadbd7;
+  --mastery-2: #a9aea7;
+  --mastery-3: #666d66;
+  --mastery-4: #282d29;
   /* 字体与字号 */
   --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
   --font-serif: Georgia, 'Times New Roman', serif;
   --font-mono: Consolas, 'Cascadia Code', 'Courier New', monospace;
   --fs-h1: 30px;
   --fs-h1-sm: 25px;
-  --fs-h2: 22px;
-  --fs-h3: 17px;
-  --fs-title: 20px;
+  --fs-h2: 24px;
+  --fs-h3: 20px;
+  --fs-title: var(--fs-h3);
   --fs-control: 14px;
   --fs-body: 15px;
   --fs-meta: 13px;
@@ -60,13 +68,16 @@
   --space-7: 48px;
   --space-8: 64px;
   /* 栅格：内容区最大宽、详情页侧栏宽、页边距（窄屏由文件末尾媒体查询收窄） */
+  --shell-sidebar-width: 216px;
+  --shell-topbar-height: 56px;
   --content-max: 1240px;
   --aside: 352px;
-  --gutter: 40px;
-  /* 形状：控件 / 面板 / 焦点卡，只此三档 */
+  --gutter: 32px;
+  /* 形状 */
   --radius-control: 6px;
-  --radius-panel: 10px;
-  --radius-hero: 14px;
+  --radius-panel: 8px;
+  --radius-hero: 12px;
+  --radius-dialog: 16px;
   --radius-button: var(--radius-control);
   --min-touch: 44px;
   /* 动效：--ease 只用于颜色与边框；位移/透明度微动效只允许 motion.css 白名单（M6） */
@@ -75,10 +86,12 @@
   --dur-fast: 120ms;
   --dur-move: 200ms;
   --dur-enter: 280ms;
-  /* 阴影：浮层之外只有卡片悬停的浅浮起投影；细分隔线用 hairline 而不是边框加阴影 */
-  --shadow-hairline: 0 1px 0 rgba(23,32,51,.05);
-  --shadow-lift: 0 6px 18px #1c2d4914, 0 2px 6px #1c2d4910;
-  --shadow-card: 0 1px 2px #1c2d490d, 0 8px 28px #1c2d4912;
+  /* 浮层与交互反馈 */
+  --backdrop: rgb(24 24 27 / 38%);
+  --shadow-dialog: 0 16px 48px rgb(24 24 27 / 16%);
+  --shadow-hairline: 0 1px 0 rgb(24 24 27 / 5%);
+  --shadow-lift: 0 4px 16px rgb(24 24 27 / 8%);
+  --shadow-card: 0 2px 4px rgb(24 24 27 / 4%), 0 8px 24px rgb(24 24 27 / 6%);
 }
 /* 页边距随断点收缩：内容区最大宽保持不变，窄屏靠 gutter 让出空间 */
 @media (max-width:1199px) { :root { --gutter:24px } }
