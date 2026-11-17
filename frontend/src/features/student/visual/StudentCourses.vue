@@ -154,8 +154,8 @@ function progressAction(course: CourseSummaryDTO) {
             </div>
             <div class="course-footer">
               <div class="course-state">
+                <!-- 课程列表接口的零值可能是默认值。 -->
                 <RouterLink v-if="course.pendingAssignmentCount" :to="{ path: '/student/assignments', query: { offering: course.offeringId } }">{{ course.pendingAssignmentCount }} 项待办</RouterLink>
-                <span v-else>无待办</span>
                 <RouterLink v-if="course.unreadFeedbackCount" :to="{ name: 'student-progress', params: { offeringId: course.offeringId } }">{{ course.unreadFeedbackCount }} 条未读反馈</RouterLink>
                 <span v-if="course.lastStudiedAt">最近学习 {{ formatShortTime(course.lastStudiedAt) }}</span>
               </div>
