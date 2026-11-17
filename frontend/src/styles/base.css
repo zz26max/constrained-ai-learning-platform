@@ -22,7 +22,6 @@ input {
 button:focus-visible,
 a:focus-visible,
 input:focus-visible {
-  /* 焦点环用 tokens 里的深蓝焦点色；浅蓝 #90afff 在白底只有 2.15:1，不满足非文本对比。 */
   outline: 3px solid var(--focus-ring);
   outline-offset: 4px;
 }
@@ -146,14 +145,12 @@ main h1:focus-visible {
   border-color: var(--line-strong);
 }
 
-.auth-panel h1,
-.session-panel h1 {
+.auth-panel h1 {
   font-size: 23px;
   margin: 0 0 6px;
 }
 
-.auth-hint,
-.session-note {
+.auth-hint {
   color: var(--muted);
   font-size: 13px;
   margin: 0 0 22px;
@@ -272,86 +269,6 @@ main h1:focus-visible {
   text-align: center;
 }
 
-.session-panel {
-  width: min(880px, 100%);
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.session-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 20px;
-}
-
-.session-grid h2 {
-  font-size: 18px;
-  margin: 0 0 14px;
-}
-
-.session-grid h3 {
-  font-size: 14px;
-  margin: 18px 0 8px;
-}
-
-.session-list {
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.session-list div {
-  display: flex;
-  gap: 12px;
-  font-size: 14px;
-}
-
-.session-list dt {
-  color: var(--muted);
-  min-width: 84px;
-}
-
-.session-list dd {
-  margin: 0;
-}
-
-.mono {
-  font-family: Consolas, monospace;
-}
-
-.session-empty {
-  color: var(--muted);
-  font-size: 14px;
-}
-
-.session-actions {
-  margin-top: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  align-items: flex-start;
-}
-
-.feature-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.feature-list li {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 14px;
-  border-bottom: 1px solid var(--line);
-  padding-bottom: 8px;
-}
-
 .tag {
   font-size: 12px;
   border-radius: 999px;
@@ -364,7 +281,7 @@ main h1:focus-visible {
 }
 
 .tag-off {
-  background: #eef1f4;
+  background: var(--sunken);
   color: var(--muted);
 }
 
@@ -373,7 +290,4 @@ main h1:focus-visible {
     padding: 28px 16px;
   }
 
-  .session-grid {
-    grid-template-columns: 1fr;
-  }
 }

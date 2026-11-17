@@ -13,7 +13,8 @@ const notifications = useNotificationsStore()
 const loggingOut = ref(false), menuOpen = ref(false), menuTrigger = ref<HTMLButtonElement | null>(null)
 const dualRole = computed(() => auth.identity?.roles.includes('student') && auth.identity.roles.includes('teacher'))
 const role = computed(() => route.path.startsWith('/teacher') ? 'teacher' : auth.identity?.roles.includes('student') ? 'student' : auth.identity?.roles.includes('teacher') ? 'teacher' : 'account')
-const roleLabel = computed(()=>role.value==='teacher'?'教师':role.value==='student'?'学生':'账号')
+const adminAccount = computed(() => role.value === 'account' && auth.identity?.roles.includes('admin'))
+const roleLabel = computed(() => role.value === 'teacher' ? '教师' : role.value === 'student' ? '学生' : adminAccount.value ? '管理员' : '账号')
 const studentNav = [
   {to:'/student/home', label:'学习首页', icon:'home', active: () => route.path === '/student/home'},
   {to:'/course', label:'我的课程', icon:'book', active: () => route.path.startsWith('/course') || route.path.startsWith('/resource') || route.path.startsWith('/student/notices') || route.path.includes('/notices')},
@@ -28,7 +29,10 @@ const teacherNav = [
   {to:'/teacher', label:'课程管理', icon:'book', active: () => route.path.startsWith('/teacher/offerings') || route.path.startsWith('/teacher/assignments') || route.path.startsWith('/teacher/submissions')},
   {to:'/teacher/calendar', label:'教学日历', icon:'calendar', active: () => route.path === '/teacher/calendar'},
 ]
-const nav = computed(() => role.value === 'teacher' ? teacherNav : role.value === 'student' ? studentNav : [])
+const accountNav = [
+  { to: '/debug/session', label: '账号与服务', icon: 'home', active: () => route.name === 'session' },
+]
+const nav = computed(() => role.value === 'teacher' ? teacherNav : role.value === 'student' ? studentNav : adminAccount.value ? accountNav : [])
 const location = computed(() => route.path.includes('/teacher/assignments') || route.path.includes('/teacher/submissions') ? '作业与批阅' : nav.value.find(item => item.active())?.label ?? '账号信息')
 /** 学生页面的展示样式和消息入口。 */
 const studentShell = computed(() => Boolean(props.studentVisual) && auth.phase === 'authenticated' && role.value === 'student')
@@ -102,7 +106,6 @@ function skipToMain() { document.getElementById('main-content')?.focus() }
           </div>
         </header>
         <main id="main-content" class="app-main" :class="{'business-main':auth.phase === 'authenticated'}" tabindex="-1"><RouterView /></main>
-        <footer v-if="auth.phase === 'authenticated'" class="workspace-footer"><span>知学 · 专注学习，从容成长</span><span>课程、实践与反馈</span></footer>
       </div>
     </div>
     <nav v-if="auth.phase==='authenticated' && role==='student'" class="mobile-primary-nav" aria-label="手机主导航">

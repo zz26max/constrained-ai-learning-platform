@@ -167,19 +167,6 @@ async function submit(): Promise<void> {
 
 <style scoped>
 .auth-login {
-  --canvas: #f4f6f9;
-  --surface: #fff;
-  --ink: #1c2d49;
-  --muted: #52627a;
-  --line: #dde3ec;
-  --line-control: #8993a0;
-  --blue: #2853bc;
-  --blue-hover: #2147a3;
-  --red: #b42d24;
-  --red-soft: #fdf0ee;
-  --orange: #8a5208;
-  --orange-soft: #fbf3e6;
-  --focus-ring: #1f3b84;
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(404px, 2fr);
   min-height: 100vh;
@@ -237,13 +224,13 @@ async function submit(): Promise<void> {
 .form-field label {font-size: 13px; font-weight: 600; line-height: 1.4}
 .form-field input {width: 100%; height: 48px; padding: 0 14px; border: 1px solid var(--line-control); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-size: 15px}
 .form-field input:focus-visible {outline: 2px solid var(--focus-ring); outline-offset: 1px}
-.form-field input[readonly] {background: #f7f9fc; color: var(--muted)}
+.form-field input[readonly] {background: var(--sunken); color: var(--muted)}
 .form-field input[aria-invalid="true"] {border-color: var(--red); background: var(--red-soft)}
 .form-field input[aria-invalid="true"]:focus-visible {outline-color: var(--red)}
 .password-control {position: relative}
 .password-control input {padding-right: 64px}
 .password-toggle {position: absolute; top: 50%; right: 3px; min-height: 40px; padding: 0 10px; border: 0; border-radius: 5px; background: none; color: var(--muted); font-size: 12px; cursor: pointer; transform: translateY(-50%)}
-.password-toggle:hover {background: #f7f9fc; color: var(--ink)}
+.password-toggle:hover {background: var(--sunken); color: var(--ink)}
 .password-toggle:focus-visible {outline: 2px solid var(--focus-ring); outline-offset: 1px}
 .field-error {margin: 0; color: var(--red); font-size: 13px}
 .notice[role="alert"] {margin: 0; padding: 8px 10px; border: 0; border-radius: 4px; font-size: 13px; line-height: 1.55}

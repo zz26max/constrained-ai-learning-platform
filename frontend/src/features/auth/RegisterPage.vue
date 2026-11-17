@@ -135,7 +135,7 @@ async function submit(): Promise<void> {
     document.getElementById('register-username')?.focus()
     return
   }
-  
+
   const ok = await auth.register({
     username: username.value,
     password: password.value,
@@ -148,7 +148,7 @@ async function submit(): Promise<void> {
       ? className.value.trim() || undefined
       : undefined,
   })
-  
+
   if (!ok) {
     let focusId: string | undefined
     if (failure.value?.kind === 'username-taken') {
@@ -173,7 +173,7 @@ async function submit(): Promise<void> {
     }
     return
   }
-  
+
   const ret = route.query.return
   const target = typeof ret === 'string' && isInternalPath(ret) ? ret : '/'
   await router.push(target)
@@ -490,19 +490,6 @@ async function submit(): Promise<void> {
 
 <style scoped>
 .auth-register {
-  --canvas: #f4f6f9;
-  --surface: #fff;
-  --ink: #1c2d49;
-  --muted: #52627a;
-  --line: #dde3ec;
-  --line-control: #8993a0;
-  --blue: #2853bc;
-  --blue-hover: #2147a3;
-  --red: #b42d24;
-  --red-soft: #fdf0ee;
-  --orange: #8a5208;
-  --orange-soft: #fbf3e6;
-  --focus-ring: #1f3b84;
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(404px, 2fr);
   min-height: 100vh;
@@ -733,7 +720,7 @@ async function submit(): Promise<void> {
 }
 
 .form-field input[readonly] {
-  background: #f7f9fc;
+  background: var(--sunken);
   color: var(--muted);
 }
 
@@ -770,7 +757,7 @@ async function submit(): Promise<void> {
 }
 
 .password-toggle:hover {
-  background: #f7f9fc;
+  background: var(--sunken);
   color: var(--ink);
 }
 
@@ -815,12 +802,12 @@ async function submit(): Promise<void> {
 
 .mode-option:hover {
   border-color: var(--blue);
-  background: #f7f9fc;
+  background: var(--sunken);
 }
 
 .mode-option.active {
   border-color: var(--blue);
-  background: #eef3fc;
+  background: var(--accent-subtle);
 }
 
 .mode-icon {
@@ -842,7 +829,7 @@ async function submit(): Promise<void> {
 
 .confirm-box {
   padding: 16px;
-  background: #f7f9fc;
+  background: var(--sunken);
   border-radius: 8px;
   margin: 8px 0;
 }
@@ -915,7 +902,7 @@ async function submit(): Promise<void> {
 }
 
 .button.secondary:hover:not(:disabled) {
-  background: #f7f9fc;
+  background: var(--sunken);
 }
 
 .register-submit {

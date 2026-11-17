@@ -56,7 +56,7 @@
 .student-release .vx-count-label {display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--sr-muted);font-variant-numeric:tabular-nums}
 .student-release .vx-count-label strong {color:var(--sr-ink);font-weight:650}
 .student-release .vx-segments {display:grid;grid-template-columns:repeat(var(--segment-count),minmax(0,1fr));gap:3px}
-.student-release .vx-segments i {height:6px;border-radius:3px;background:linear-gradient(to right,var(--acc,var(--sr-brand)) var(--fill),#e3e8f0 var(--fill))}
+.student-release .vx-segments i {height:6px;border-radius:3px;background:linear-gradient(to right,var(--acc,var(--sr-brand)) var(--fill),var(--line) var(--fill))}
 
 /* ===== 我的课程：无框行，标题与进度先读 ===== */
 .student-release .sr-courses .page-head {margin:0 0 20px}
@@ -753,7 +753,6 @@
 /* 主区：画布底色，内容列 1040px 居中；页脚在学生端不显示 */
 .student-release .app-main.business-main {flex:1;padding:28px var(--gutter) 64px;background:var(--sr-canvas)}
 .student-release .app-main.business-main>* {width:100%;max-width:var(--content-max);margin-inline:auto}
-.student-release .workspace-footer {display:none}
 
 /* 页头模式（后续页面复用）：.page-head 容器 + 眉标 / 标题 / 摘要 / 右侧操作区 */
 .student-release .page-head {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:4px 24px;margin:0 0 24px}
