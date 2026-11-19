@@ -89,10 +89,11 @@ frontend/
 | `/student/progress` / `/student/progress/{offeringId}` | 学习记录，P1/P2 | `/me/offerings/{offeringId}/learning-records?page=1&pageSize=10`；P2 再显示知识分析 |
 | `/student/messages` | 消息中心，P1/P2 | `/me/messages`、标记已读及全部已读 |
 | `/student/offerings/{offeringId}/notices` / `/student/notices/{noticeId}` | 课程公告，P1 | 课程公告列表与详情，支持晚加入成员读取 |
-| `/teacher` | 授课教学班选择，P1 | `/teacher/offerings`；显示本人授课范围 |
-| `/teacher/offerings/{id}` | 教师工作台，P1 | 班级统计、成员、章节、资料、公告和邀请 |
-| `/teacher/offerings/{id}/analytics` | 学习分析，P2 | `/teacher/offerings/{id}/activity`、`/teacher/offerings/{id}/knowledge-mastery`、作业统计；14 天活动趋势、知识点四态分布、共性问题；空态与无证据分别展示 |
-| `/teacher/offerings/{offeringId}/assignments` | 作业管理，P1 | 本班作业列表、发布及归档 |
+| `/teacher` | 教学工作台，P1 | `/teacher/offerings`、`/teacher/dashboard`（跨班待办聚合，契约 1.8.0）；本学期待办汇总与有待办班级的徽标直达批阅／求助页签，授课教学班列表、学期筛选与创建 |
+| `/teacher/analytics` | 学习分析入口，P2 | `/teacher/offerings` 选择器，`?offering=` 保存选择并校验授课范围（与教学日历同款规则）；选中后渲染与详情路由共用的分析主体 |
+| `/teacher/offerings/{id}` | 教师工作台，P1 | 班级统计、成员、章节、资料、公告和邀请；六个页签状态保存在 `?tab=` 查询参数（白名单校验非法值回退默认），刷新、深链与浏览器后退可恢复页签 |
+| `/teacher/offerings/{id}/analytics` | 学习分析，P2 | `/teacher/offerings/{id}/activity`、`/teacher/offerings/{id}/knowledge-mastery`；14 天活动趋势、知识点四态分布；空态与无证据分别展示；分析主体与 `/teacher/analytics` 共用 |
+| `/teacher/offerings/{offeringId}/assignments` | 作业管理，P1 | 本班作业列表、发布及归档；展开作业统计显示共性问题（问题标签计数与知识点共现，无共现证据时知识点字段为 null，数据来自 `/teacher/assignments/{assignmentId}/stats`） |
 | `/teacher/offerings/{offeringId}/assignments/new` | 布置作业，P1 | 班级章节/知识点；建立草稿后进入草稿详情 |
 | `/teacher/assignments/{id}` | 作业编辑与提交列表，P1；2026-10-24 起已发布作业内嵌 AI 政策配置（P2，mock 先行） | `/teacher/assignments/{id}`、提交列表、`/teacher/assignments/{id}/ai-policy`（乐观锁 baseVersion，平台固定项只读展示） |
 | `/teacher/submissions/{submissionId}/feedback` | 批阅，P1 | 提交快照、学生信息、草稿评价；保存 draft 后显式发布 |
