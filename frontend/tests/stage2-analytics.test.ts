@@ -3,6 +3,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import TeacherAnalyticsPage from '../src/features/teacher/TeacherAnalyticsPage.vue'
+import TeacherAnalyticsEntryPage from '../src/features/teacher/analytics/TeacherAnalyticsEntryPage.vue'
 import TeacherStudentProgressPage from '../src/features/teacher/TeacherStudentProgressPage.vue'
 import AssignmentCommonIssues from '../src/features/assignments/AssignmentCommonIssues.vue'
 import StudentRecords from '../src/features/student/visual/StudentRecords.vue'
@@ -82,6 +83,7 @@ function analyticsRouter(): Router {
   return createRouter({
     history: createMemoryHistory(),
     routes: [
+      { name: 'teacher-analytics-entry', path: '/teacher/analytics', component: TeacherAnalyticsEntryPage },
       { name: 'teacher-analytics', path: '/teacher/offerings/:id/analytics', component: TeacherAnalyticsPage },
       { name: 'teacher-offering', path: '/teacher/offerings/:id', component: stub },
       { name: 'teacher-assignments', path: '/teacher/offerings/:offeringId/assignments', component: stub },
@@ -200,6 +202,41 @@ describe('教师学习分析', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('14 天共 2 名学生活跃')
     expect(scripted.requests.filter(request => request.operationId === 'getOfferingActivity')).toHaveLength(2)
+  })
+
+  it('入口页先选教学班：未选不请求分析，选择后按授课范围加载', async () => {
+    scripted.setHandler(request => {
+      if (request.operationId === 'listTeacherOfferings') {
+        return okEnvelope({ items: [{ id: OFFERING, title: 'Web 开发基础', groupName: '计算机 2301 班' }], page: 1, pageSize: 100, total: 1 })
+      }
+      return request.operationId === 'getOfferingActivity' ? okEnvelope(activityFixture()) : okEnvelope(masteryFixture())
+    })
+    wrapper = await open('/teacher/analytics', 'teacher')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('选择一个教学班，查看学习行为与知识点掌握分析。')
+    expect(scripted.requests.some(request => request.operationId === 'getOfferingActivity')).toBe(false)
+
+    await wrapper.find('select').setValue(OFFERING)
+    await flushPromises()
+
+    expect(router?.currentRoute.value.query.offering).toBe(OFFERING)
+    expect(scripted.requests.some(request => request.operationId === 'getOfferingActivity')).toBe(true)
+    expect(scripted.requests.find(request => request.operationId === 'getOfferingActivity')?.path)
+      .toBe(`/api/v1/teacher/offerings/${OFFERING}/activity`)
+    expect(wrapper.text()).toContain('学习活跃度')
+    expect(wrapper.text()).toContain('14 天共 2 名学生活跃')
+  })
+
+  it('入口页拒绝不在授课范围的教学班参数', async () => {
+    scripted.setHandler(request => request.operationId === 'listTeacherOfferings'
+      ? okEnvelope({ items: [{ id: OFFERING, title: 'Web 开发基础', groupName: '计算机 2301 班' }], page: 1, pageSize: 100, total: 1 })
+      : okEnvelope(masteryFixture()))
+    wrapper = await open('/teacher/analytics?offering=00000000-0000-4000-8000-000000000999', 'teacher')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('该教学班不在当前可访问范围，请重新选择。')
+    expect(scripted.requests.some(request => request.operationId === 'getOfferingActivity')).toBe(false)
   })
 })
 

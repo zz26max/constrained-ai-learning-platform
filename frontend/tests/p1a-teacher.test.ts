@@ -323,4 +323,25 @@ describe('P1-A 教师写路径', () => {
     expect(rendered.findAll('button').find(item => item.text() === '上一页')).toBeUndefined()
     expect(rendered.findAll('button').find(item => item.text() === '下一页')).toBeUndefined()
   })
+
+  it('页签状态保存在 URL：切页签写查询参数，深链恢复，非法值回退默认', async () => {
+    const rendered = await openOffering()
+    expect(rendered.text()).toContain('创建章节草稿')
+    expect(router?.currentRoute.value.query.tab).toBeUndefined()
+
+    await buttonNamed(rendered, '班级成员').trigger('click')
+    await flushPromises()
+    expect(router?.currentRoute.value.query.tab).toBe('members')
+    expect(rendered.text()).toContain('仅显示当前教学班成员')
+
+    await router?.push(`/teacher/offerings/${P1A_IDS.offeringWeb}?tab=knowledge`)
+    await flushPromises()
+    expect(rendered.text()).toContain('创建知识点')
+
+    await router?.push(`/teacher/offerings/${P1A_IDS.offeringWeb}?tab=not-a-tab`)
+    await flushPromises()
+    expect(rendered.text()).toContain('创建章节草稿')
+    expect(buttonNamed(rendered, '班级成员').attributes('aria-current')).toBeUndefined()
+    expect(buttonNamed(rendered, '章节与资料').attributes('aria-current')).toBe('page')
+  })
 })

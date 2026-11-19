@@ -25,8 +25,8 @@ const studentNav = [
   {to:'/student/help-requests', label:'我的求助', icon:'help', active: () => route.path.startsWith('/student/help-requests')},
 ]
 const teacherNav = [
-  {to:'/teacher', label:'教学工作台', icon:'home', active: () => route.path === '/teacher'},
-  {to:'/teacher', label:'课程管理', icon:'book', active: () => route.path.startsWith('/teacher/offerings') || route.path.startsWith('/teacher/assignments') || route.path.startsWith('/teacher/submissions')},
+  {to:'/teacher', label:'教学工作台', icon:'home', active: () => route.path.startsWith('/teacher') && route.path !== '/teacher/calendar' && route.path !== '/teacher/analytics'},
+  {to:'/teacher/analytics', label:'学习分析', icon:'chart', active: () => route.path === '/teacher/analytics' || route.path.endsWith('/analytics')},
   {to:'/teacher/calendar', label:'教学日历', icon:'calendar', active: () => route.path === '/teacher/calendar'},
 ]
 const accountNav = [

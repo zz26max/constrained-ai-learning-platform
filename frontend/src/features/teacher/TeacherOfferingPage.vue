@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { coursesApi, statsApi } from '../../api'
 import type { components } from '../../api/generated/schema'
 import ApiState from '../../components/ApiState.vue'
@@ -15,9 +15,26 @@ import TeacherNoticesPanel from './TeacherNoticesPanel.vue'
 import TeacherHelpPanel from './TeacherHelpPanel.vue'
 
 const route = useRoute()
+const router = useRouter()
 const api = coursesApi()
 const id = computed(() => typeof route.params.id === 'string' ? route.params.id : '')
-const tab = ref<'chapters' | 'knowledge' | 'members' | 'invites' | 'notices' | 'help'>('chapters')
+const TABS = ['chapters', 'knowledge', 'members', 'invites', 'notices', 'help'] as const
+type Tab = (typeof TABS)[number]
+/** 页签状态保存在 URL（?tab=），默认 chapters；非法值回退默认，刷新、深链与浏览器后退都能恢复页签。 */
+const tab = computed<Tab>(() => {
+  const value = route.query.tab
+  return typeof value === 'string' && (TABS as readonly string[]).includes(value) ? (value as Tab) : 'chapters'
+})
+function selectTab(next: Tab): void {
+  if (tab.value === next) return
+  // 切页签用 replace：不产生历史记录；仅查询参数变化不移动焦点（路由 afterEach 约定）。
+  const query: Record<string, string> = {}
+  for (const [key, value] of Object.entries(route.query)) {
+    if (key !== 'tab' && typeof value === 'string' && value !== '') query[key] = value
+  }
+  if (next !== 'chapters') query['tab'] = next
+  void router.replace({ query })
+}
 const archiveDialog = ref<HTMLDialogElement | null>(null)
 const confirmArchive = ref(false)
 const { pending, error: actionError, message, clearNotice, run } = useCourseActions()
@@ -28,7 +45,6 @@ const readOnly = computed(() => data.value?.status !== 'active' || pending.value
 const stats = usePageQuery(async signal => (await statsApi().getOfferingStats(id.value, { signal })).data)
 
 watch(id, () => {
-  tab.value = 'chapters'
   closeArchive()
   clear()
   stats.clear()
@@ -86,12 +102,12 @@ onBeforeUnmount(closeArchive)
     <ApiState v-if="actionError" status="error" :error="actionError" />
     <template v-if="data">
       <nav class="teacher-tabs" aria-label="教学班管理区域">
-        <button type="button" :aria-current="tab === 'chapters' ? 'page' : undefined" @click="tab = 'chapters'">章节与资料</button>
-        <button type="button" :aria-current="tab === 'knowledge' ? 'page' : undefined" @click="tab = 'knowledge'">知识点</button>
-        <button type="button" :aria-current="tab === 'members' ? 'page' : undefined" @click="tab = 'members'">班级成员</button>
-        <button type="button" :aria-current="tab === 'invites' ? 'page' : undefined" @click="tab = 'invites'">邀请码</button>
-        <button type="button" :aria-current="tab === 'notices' ? 'page' : undefined" @click="tab = 'notices'">公告</button>
-        <button type="button" :aria-current="tab === 'help' ? 'page' : undefined" @click="tab = 'help'">学生求助</button>
+        <button type="button" :aria-current="tab === 'chapters' ? 'page' : undefined" @click="selectTab('chapters')">章节与资料</button>
+        <button type="button" :aria-current="tab === 'knowledge' ? 'page' : undefined" @click="selectTab('knowledge')">知识点</button>
+        <button type="button" :aria-current="tab === 'members' ? 'page' : undefined" @click="selectTab('members')">班级成员</button>
+        <button type="button" :aria-current="tab === 'invites' ? 'page' : undefined" @click="selectTab('invites')">邀请码</button>
+        <button type="button" :aria-current="tab === 'notices' ? 'page' : undefined" @click="selectTab('notices')">公告</button>
+        <button type="button" :aria-current="tab === 'help' ? 'page' : undefined" @click="selectTab('help')">学生求助</button>
       </nav>
       <TeacherChaptersPanel v-if="tab === 'chapters'" :offering-id="data.id" :read-only="readOnly" />
       <TeacherKnowledgePanel v-else-if="tab === 'knowledge'" :offering-id="data.id" :read-only="readOnly" />

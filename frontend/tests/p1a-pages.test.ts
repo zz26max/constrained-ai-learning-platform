@@ -4,8 +4,10 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, type Router } from 'vue-router'
 import App from '../src/app/App.vue'
 import { createAppRouter } from '../src/app/router'
-import { registerAuthApi, registerCoursesApi, CoursesApi } from '../src/api'
+import { registerAssignmentsApi, registerAuthApi, registerCoursesApi, registerStatsApi, CoursesApi } from '../src/api'
+import { AssignmentsApi } from '../src/api/assignments'
 import { AuthApi } from '../src/api/auth'
+import { StatsApi } from '../src/api/stats'
 import { ApiClient } from '../src/api/client'
 import type { ChapterSummaryDTO, CoursePage, LearningPositionDTO } from '../src/api/courses'
 import { useAuthStore } from '../src/stores/auth'
@@ -201,5 +203,39 @@ describe('P1-A 课程页面验收', () => {
     expect(buttonNamed(rendered, '创建邀请码').attributes('disabled')).toBeDefined()
     expect(buttonNamed(rendered, '创建邀请码').element.hasAttribute('disabled')).toBe(true)
     expect(scripted.requests.filter(request => request.method !== 'GET')).toHaveLength(0)
+  })
+})
+
+describe('教师侧栏导航', () => {
+  beforeEach(() => {
+    // 工作台摘要按所选教学班请求统计与作业草稿；导航测试补注册相关客户端，避免与导航无关的注册错误。
+    const client = new ApiClient(scripted.transport)
+    registerStatsApi(new StatsApi(client))
+    registerAssignmentsApi(new AssignmentsApi(client))
+  })
+
+  it('三个入口各有独立指向，工作台默认高亮，无重复路由', async () => {
+    scripted.setHandler(request => {
+      if (request.operationId === 'listTeacherOfferings') return okEnvelope({ items: [P1A_FIXTURES.offering], page: 1, pageSize: 100, total: 1 })
+      if (request.operationId === 'getOfferingStats') return okEnvelope({ studentCount: 1, activeAssignmentCount: 0, pendingReviewCount: 0, pendingHelpCount: 0 })
+      if (request.operationId === 'listTeacherAssignments') return okEnvelope({ items: [], page: 1, pageSize: 20, total: 0 })
+      return normalResponse(request.operationId)
+    })
+    const { rendered, navigation } = await open('/teacher', 'teacher')
+
+    const links = rendered.findAll('nav[aria-label="主导航"] a.nav-item')
+    const labels = links.map(link => link.text().trim())
+    expect(labels).toEqual(['教学工作台', '学习分析', '教学日历'])
+    const hrefs = links.map(link => link.attributes('href'))
+    expect(new Set(hrefs).size).toBe(3)
+    expect(hrefs[1]).toBe('/teacher/analytics')
+    expect(links[0]!.classes()).toContain('is-active')
+    expect(links[1]!.classes()).not.toContain('is-active')
+
+    await navigation.push('/teacher/analytics')
+    await flushPromises()
+    expect(links[0]!.classes()).not.toContain('is-active')
+    expect(links[1]!.classes()).toContain('is-active')
+    expect(rendered.find('main h1').text()).toContain('学习分析')
   })
 })
