@@ -74,8 +74,8 @@ class NoticeStatsIntegrationIT {
     @BeforeEach
     void reset() {
         jdbc.update("UPDATE assignments SET current_ai_policy_id=NULL");
-        // P2 子记录先于课程、作品与评价清理，保留外键验证。
-        for (String table : List.of("knowledge_evidence", "feedback_knowledge_evaluations", "feedback_issue_tags",
+        // P2 子记录先于课程、作品与评价清理，保留外键验证；help_replies/help_requests 引用作业与成员，须最先清。
+        for (String table : List.of("help_replies", "help_requests", "knowledge_evidence", "feedback_knowledge_evaluations", "feedback_issue_tags",
                 "submission_knowledge_snapshot", "learning_events")) {
             jdbc.update("DELETE FROM " + table);
         }
@@ -609,6 +609,75 @@ class NoticeStatsIntegrationIT {
         assertThatThrownBy(() -> stats.getOfferingStats(offering.id(), STUDENT)).satisfies(t -> assertCode(t, 403, "FORBIDDEN"));
         assertThatThrownBy(() -> stats.getOfferingStats(UUID.randomUUID().toString(), TEACHER)).satisfies(t -> assertCode(t, 404, "NOT_FOUND"));
         assertThatThrownBy(() -> stats.getOfferingStats("not-a-uuid", TEACHER)).satisfies(t -> assertCode(t, 422, "VALIDATION_ERROR"));
+    }
+
+    // ---------- getTeacherDashboard ----------
+
+    @Test
+    void teacherDashboardAggregatesPerOfferingAndTotals() {
+        OfferingDTO one = createOffering();
+        OfferingDTO two = createOffering();
+        enrollStudent(one.id(), STUDENT);
+        enrollStudent(two.id(), STUDENT);
+        enrollStudent(two.id(), OTHER_STUDENT);
+        TeacherAssignmentDTO a1 = publishAssignment(one.id(), "作业一");
+        TeacherAssignmentDTO a2 = publishAssignment(two.id(), "作业二");
+        String reviewed = saveAndSubmit(STUDENT, a1.id());
+        publishReview(reviewed);
+        saveAndSubmit(STUDENT, a2.id());
+        insertHelpRequest(two.id(), a2.id(), STUDENT, "open");
+        TeacherDashboardDTO d = stats.getTeacherDashboard(TEACHER, null);
+        assertThat(d.offerings()).hasSize(2);
+        assertThat(d.totals()).isEqualTo(new TeacherDashboardTotalsDTO(2, 3, 2, 1, 1));
+        // 待办多的班排在前：two 有 1 份待批阅与 1 条待处理求助，one 均为零。
+        assertThat(d.offerings()).extracting(TeacherDashboardOfferingDTO::offeringId).containsExactly(two.id(), one.id());
+        TeacherDashboardOfferingDTO rowOne = d.offerings().get(1);
+        TeacherDashboardOfferingDTO rowTwo = d.offerings().get(0);
+        assertThat(rowOne.pendingReviewCount()).isZero();
+        assertThat(rowOne.pendingHelpCount()).isZero();
+        assertThat(rowOne.studentCount()).isEqualTo(1);
+        assertThat(rowTwo.pendingReviewCount()).isEqualTo(1);
+        assertThat(rowTwo.pendingHelpCount()).isEqualTo(1);
+        assertThat(rowTwo.studentCount()).isEqualTo(2);
+        assertThat(rowTwo.termLabel()).isEqualTo("当前学期");
+        assertThat(rowTwo.status()).isEqualTo("active");
+    }
+
+    @Test
+    void teacherDashboardScopesToTeacherTermAndRole() {
+        OfferingDTO mine = createOffering();
+        enrollStudent(mine.id(), STUDENT);
+        assertThat(stats.getTeacherDashboard(OTHER_TEACHER, null).offerings()).isEmpty();
+        assertThat(stats.getTeacherDashboard(OTHER_TEACHER, null).totals().offeringCount()).isZero();
+        String history = UUID.randomUUID().toString();
+        jdbc.update("INSERT INTO terms(id,label,starts_at,ends_at,is_current,created_at,updated_at) VALUES(?,?,?,?,0,?,?)",
+                history, "历史学期", ts(NOW.minus(Duration.ofDays(400))), ts(NOW.minus(Duration.ofDays(100))), ts(NOW), ts(NOW));
+        assertThat(stats.getTeacherDashboard(TEACHER, history).offerings()).isEmpty();
+        assertThatThrownBy(() -> stats.getTeacherDashboard(TEACHER, UUID.randomUUID().toString()))
+                .satisfies(t -> assertCode(t, 422, "VALIDATION_ERROR"));
+        assertThatThrownBy(() -> stats.getTeacherDashboard(TEACHER, "not-a-uuid")).satisfies(t -> assertCode(t, 422, "VALIDATION_ERROR"));
+        assertThatThrownBy(() -> stats.getTeacherDashboard(STUDENT, null)).satisfies(t -> assertCode(t, 403, "FORBIDDEN"));
+    }
+
+    @Test
+    void teacherDashboardIncludesArchivedOfferings() {
+        OfferingDTO active = createOffering();
+        OfferingDTO archived = createOffering();
+        enrollStudent(archived.id(), STUDENT);
+        jdbc.update("UPDATE course_offerings SET status='archived' WHERE id=?", archived.id());
+        TeacherDashboardDTO d = stats.getTeacherDashboard(TEACHER, null);
+        assertThat(d.offerings()).extracting(TeacherDashboardOfferingDTO::offeringId).containsExactlyInAnyOrder(active.id(), archived.id());
+        assertThat(d.offerings()).extracting(TeacherDashboardOfferingDTO::status).contains("archived");
+        assertThat(d.offerings()).allSatisfy(row -> assertThat(row.pendingReviewCount()).isZero());
+    }
+
+    /** 直接写库：聚合口径测试只需要一条 open 求助，不必走完整求助流程。 */
+    private String insertHelpRequest(String offeringId, String assignmentId, UserDTO student, String status) {
+        String id = UUID.randomUUID().toString();
+        jdbc.update("INSERT INTO help_requests(id,offering_id,assignment_id,student_id,title,content,student_attempt,"
+                        + "shared_tutoring_request_ids,issue_tags,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                id, offeringId, assignmentId, student.id(), "求助标题", "求助内容", "学生尝试", "[]", "[]", status, ts(NOW), ts(NOW));
+        return id;
     }
 
     // ---------- getAssignmentStats ----------

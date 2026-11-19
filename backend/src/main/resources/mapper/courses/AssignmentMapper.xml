@@ -670,6 +670,24 @@ SELECT
 (SELECT COUNT(*) FROM help_requests WHERE offering_id=#{offeringId} AND status='open') AS pending_help_count
 </select>
 
+<!-- 契约 getTeacherDashboard：本人该学期全部授课教学班（含归档）的每班待办计数；
+     计数口径与 getOfferingStats 同一视图，行按待批阅、待处理求助降序，标题与 id 稳定排序。 -->
+<select id="teacherDashboard" resultType="com.learningplatform.modules.courses.dto.AssignmentDTOs$TeacherDashboardOfferingDTO">
+SELECT
+o.id AS offering_id,o.title,o.group_name,t.label AS term_label,o.status,
+(SELECT COUNT(*) FROM offering_members sm WHERE sm.offering_id=o.id AND sm.role='student' AND sm.status='active') AS student_count,
+(SELECT COUNT(*) FROM assignments a WHERE a.offering_id=o.id AND a.status='published') AS active_assignment_count,
+(SELECT COUNT(*) FROM submissions s
+ WHERE s.offering_id=o.id AND s.is_current=1
+ AND NOT EXISTS (SELECT 1 FROM feedback f WHERE f.submission_id=s.id AND f.status='published')) AS pending_review_count,
+(SELECT COUNT(*) FROM help_requests h WHERE h.offering_id=o.id AND h.status='open') AS pending_help_count
+FROM course_offerings o
+JOIN terms t ON t.id=o.term_id
+JOIN offering_members m ON m.offering_id=o.id
+WHERE o.term_id=#{termId} AND m.user_id=#{teacherId} AND m.role='teacher' AND m.status='active'
+ORDER BY pending_review_count DESC,pending_help_count DESC,o.title,o.id
+</select>
+
 <select id="getAssignmentStats" resultType="com.learningplatform.modules.courses.model.AssignmentRows$AssignmentStatsRow">
 SELECT
 (SELECT COUNT(*) FROM offering_members m JOIN assignments a ON a.offering_id=m.offering_id

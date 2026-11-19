@@ -88,6 +88,14 @@ public final class AssignmentDTOs {
             TeacherFeedbackPage feedbackPage,List<Object> knowledgeEvidence,Object nextRecommendation,StudentBrief student) {}
     public record OfferingStatsDTO(int studentCount,int activeAssignmentCount,
             int pendingReviewCount,int pendingHelpCount) {}
+    /** 契约 getTeacherDashboard：本人该学期全部授课教学班的每班待办计数；口径与 OfferingStatsDTO 同一视图。 */
+    public record TeacherDashboardOfferingDTO(String offeringId,String title,String groupName,String termLabel,
+            String status,int studentCount,int activeAssignmentCount,int pendingReviewCount,int pendingHelpCount) {}
+    /** 契约 TeacherDashboardTotalsDTO：逐班求和的合计。 */
+    public record TeacherDashboardTotalsDTO(int offeringCount,int studentCount,int activeAssignmentCount,
+            int pendingReviewCount,int pendingHelpCount) {}
+    /** 契约 TeacherDashboardDTO。 */
+    public record TeacherDashboardDTO(List<TeacherDashboardOfferingDTO> offerings,TeacherDashboardTotalsDTO totals) {}
     /** 契约 AssignmentStatsDTO。 */
     public record AssignmentStatsDTO(int studentCount,int submittedStudentCount,int pendingReviewCount,
             int reviewedStudentCount,List<Object> commonIssues) {}

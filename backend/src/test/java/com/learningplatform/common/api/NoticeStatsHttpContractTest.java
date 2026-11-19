@@ -80,6 +80,7 @@ class NoticeStatsHttpContractTest {
         when(notices.listNotices(anyString(), any(), anyInt(), anyInt())).thenReturn(new NoticePage(List.of(NOTICE), 1, 20, 1));
         when(notices.getNotice(anyString(), any())).thenReturn(NOTICE);
         when(stats.getOfferingStats(anyString(), any())).thenReturn(new OfferingStatsDTO(30, 4, 7, 0));
+        when(stats.getTeacherDashboard(any(), any())).thenReturn(dashboard());
         when(stats.getAssignmentStats(anyString(), any())).thenReturn(new AssignmentStatsDTO(30, 20, 5, 15, List.of()));
         when(stats.getStudentLearningRecords(anyString(), anyString(), any(), anyInt(), anyInt())).thenReturn(teacherRecords());
         when(analytics.activity(anyString(), any())).thenReturn(activity());
@@ -103,6 +104,12 @@ class NoticeStatsHttpContractTest {
         return new OfferingActivityDTO(OFFERING, "2026-10-01", "2026-10-14",
                 List.of(new ActivityDayDTO("2026-10-14", 2, 3, 1, 2, 1, 2, 1, 1, 1)),
                 new ActivityTotalsDTO(2, 3, 1, 2, 1, 2, 1, 1, 1));
+    }
+
+    private static TeacherDashboardDTO dashboard() {
+        return new TeacherDashboardDTO(
+                List.of(new TeacherDashboardOfferingDTO(OFFERING, "Web 开发基础", "计算机 2301 班", "2026 秋季", "active", 30, 4, 7, 2)),
+                new TeacherDashboardTotalsDTO(1, 30, 4, 7, 2));
     }
 
     private static OfferingKnowledgeMasteryDTO mastery() {
@@ -264,6 +271,44 @@ class NoticeStatsHttpContractTest {
         mvc.perform(get("/api/v1/teacher/offerings/not-a-uuid/stats", TEACHER_TOKEN)).andExpect(status().is(422))
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
         mvc.perform(get("/api/v1/teacher/assignments/not-a-uuid/stats", TEACHER_TOKEN)).andExpect(status().is(422))
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    void getTeacherDashboardHasContractShape() throws Exception {
+        mvc.perform(get("/api/v1/teacher/dashboard", TEACHER_TOKEN)).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(header().string("X-Request-ID", REQUEST_ID))
+                .andExpect(jsonPath("$.requestId").value(REQUEST_ID))
+                .andExpect(jsonPath("$.data.length()").value(2))
+                .andExpect(jsonPath("$.data.offerings", hasSize(1)))
+                .andExpect(jsonPath("$.data.offerings[0].length()").value(9))
+                .andExpect(jsonPath("$.data.offerings[0].offeringId").value(OFFERING))
+                .andExpect(jsonPath("$.data.offerings[0].title").value("Web 开发基础"))
+                .andExpect(jsonPath("$.data.offerings[0].groupName").value("计算机 2301 班"))
+                .andExpect(jsonPath("$.data.offerings[0].termLabel").value("2026 秋季"))
+                .andExpect(jsonPath("$.data.offerings[0].status").value("active"))
+                .andExpect(jsonPath("$.data.offerings[0].studentCount").value(30))
+                .andExpect(jsonPath("$.data.offerings[0].activeAssignmentCount").value(4))
+                .andExpect(jsonPath("$.data.offerings[0].pendingReviewCount").value(7))
+                .andExpect(jsonPath("$.data.offerings[0].pendingHelpCount").value(2))
+                .andExpect(jsonPath("$.data.totals.length()").value(5))
+                .andExpect(jsonPath("$.data.totals.offeringCount").value(1))
+                .andExpect(jsonPath("$.data.totals.studentCount").value(30))
+                .andExpect(jsonPath("$.data.totals.pendingReviewCount").value(7))
+                .andExpect(jsonPath("$.data.totals.pendingHelpCount").value(2));
+    }
+
+    @Test
+    void teacherDashboardRejectsStudentsAndUnknownTerms() throws Exception {
+        // doThrow 语法：对已 thenThrow 的方法重打桩，打桩调用本身不会触发旧桩。
+        doThrow(new BusinessException(HttpStatus.FORBIDDEN, "FORBIDDEN", "权限不足。"))
+                .when(stats).getTeacherDashboard(any(), any());
+        mvc.perform(get("/api/v1/teacher/dashboard", STUDENT_TOKEN)).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+        doThrow(new BusinessException(HttpStatus.UNPROCESSABLE_ENTITY, "VALIDATION_ERROR", "字段校验失败"))
+                .when(stats).getTeacherDashboard(any(), any());
+        mvc.perform(get("/api/v1/teacher/dashboard", TEACHER_TOKEN)).andExpect(status().is(422))
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
     }
 

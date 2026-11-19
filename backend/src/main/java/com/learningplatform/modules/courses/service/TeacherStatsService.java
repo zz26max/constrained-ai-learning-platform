@@ -27,6 +27,27 @@ public class TeacherStatsService {
         var row=mapper.getOfferingStats(offeringId);
         return new OfferingStatsDTO(row.studentCount(),row.activeAssignmentCount(),row.pendingReviewCount(),row.pendingHelpCount());
     }
+    /** 契约 getTeacherDashboard：本人该学期全部授课教学班的待办聚合；计数与 getOfferingStats 同一视图，行按待办降序。 */
+    @Transactional(readOnly=true)
+    public TeacherDashboardDTO getTeacherDashboard(UserDTO user,String termId) {
+        CourseAccess.role(user,"teacher");
+        String term=term(termId);
+        if(term==null) return new TeacherDashboardDTO(List.of(),new TeacherDashboardTotalsDTO(0,0,0,0,0));
+        List<TeacherDashboardOfferingDTO> rows=mapper.teacherDashboard(user.id(),term);
+        int students=0,activeAssignments=0,pendingReviews=0,pendingHelp=0;
+        for(TeacherDashboardOfferingDTO row:rows) {
+            students+=row.studentCount();activeAssignments+=row.activeAssignmentCount();
+            pendingReviews+=row.pendingReviewCount();pendingHelp+=row.pendingHelpCount();
+        }
+        return new TeacherDashboardDTO(rows,new TeacherDashboardTotalsDTO(rows.size(),students,activeAssignments,pendingReviews,pendingHelp));
+    }
+    /** 与 listTeacherOfferings 同一学期语义：缺省当前学期，显式学期不存在返回 422。 */
+    private String term(String id) {
+        if(id==null) return courseMapper.currentTermId();
+        CourseInput.uuid(id);
+        if(courseMapper.termExists(id)==0) throw CourseInput.invalid();
+        return id;
+    }
     /** 作业不存在或不属于本人任教班级统一 404。 */
     @Transactional(readOnly=true)
     public AssignmentStatsDTO getAssignmentStats(String assignmentId,UserDTO user) {

@@ -196,6 +196,8 @@ public interface AssignmentMapper {
     // P1-D 教师统计
     OfferingStatsDTO getOfferingStats(@Param("offeringId") String offeringId);
     AssignmentStatsRow getAssignmentStats(@Param("assignmentId") String assignmentId);
+    /** 契约 getTeacherDashboard：本人该学期全部授课教学班（含归档）的每班待办计数，行按待批阅、待处理求助降序。 */
+    List<TeacherDashboardOfferingDTO> teacherDashboard(@Param("teacherId") String teacherId,@Param("termId") String termId);
 
     // 辅助记录
     record AssignmentCounts(int allCount,int todoCount,int doneCount,int archivedIncompleteCount) {}

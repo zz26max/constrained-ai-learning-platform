@@ -206,6 +206,11 @@ public class AssignmentController {
         return response(noticeService.getNotice(noticeId,user(auth)),req);
     }
     // P1-D 教师统计
+    @GetMapping("/teacher/dashboard")
+    public ApiResponse<TeacherDashboardDTO> getTeacherDashboard(Authentication auth,HttpServletRequest req,
+            @RequestParam(required=false) String termId) {
+        return response(statsService.getTeacherDashboard(user(auth),termId),req);
+    }
     @GetMapping("/teacher/offerings/{offeringId}/stats")
     public ApiResponse<OfferingStatsDTO> getOfferingStats(Authentication auth,HttpServletRequest req,
             @PathVariable String offeringId) {
