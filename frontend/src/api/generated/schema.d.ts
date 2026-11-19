@@ -632,6 +632,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/teacher/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * getTeacherDashboard
+         * @description 权限：教师。请求约定：可选 `termId`（默认当前学期，不存在返回 422）。结果约定：200 `{offerings,totals}`；`offerings` 为本人该学期全部授课教学班（含归档）的每班计数，`totals` 为逐班求和；计数口径与 getOfferingStats 同一视图。业务规则以 DEVELOPMENT.md 为准。
+         */
+        get: operations["getTeacherDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/teacher/offerings": {
         parameters: {
             query?: never;
@@ -2697,6 +2717,28 @@ export interface components {
             pendingReviewCount: number;
             pendingHelpCount: number;
         };
+        TeacherDashboardOfferingDTO: {
+            offeringId: components["schemas"]["UUID"];
+            title: string;
+            groupName: string;
+            termLabel: string;
+            status: components["schemas"]["OfferingStatus"];
+            studentCount: number;
+            activeAssignmentCount: number;
+            pendingReviewCount: number;
+            pendingHelpCount: number;
+        };
+        TeacherDashboardTotalsDTO: {
+            offeringCount: number;
+            studentCount: number;
+            activeAssignmentCount: number;
+            pendingReviewCount: number;
+            pendingHelpCount: number;
+        };
+        TeacherDashboardDTO: {
+            offerings: components["schemas"]["TeacherDashboardOfferingDTO"][];
+            totals: components["schemas"]["TeacherDashboardTotalsDTO"];
+        };
         ActivityDayDTO: {
             /**
              * Format: date
@@ -4733,6 +4775,48 @@ export interface components {
             data: components["schemas"]["OfferingStatsDTO"];
             requestId: string;
         };
+        /**
+         * @example {
+         *       "data": {
+         *         "offerings": [
+         *           {
+         *             "offeringId": "00000000-0000-4000-8000-0000000000a2",
+         *             "title": "Web 开发基础",
+         *             "groupName": "计算机 2301 班",
+         *             "termLabel": "2026 秋季",
+         *             "status": "active",
+         *             "studentCount": 30,
+         *             "activeAssignmentCount": 4,
+         *             "pendingReviewCount": 7,
+         *             "pendingHelpCount": 2
+         *           },
+         *           {
+         *             "offeringId": "00000000-0000-4000-8000-0000000000b2",
+         *             "title": "数据库原理",
+         *             "groupName": "计算机 2302 班",
+         *             "termLabel": "2026 秋季",
+         *             "status": "archived",
+         *             "studentCount": 28,
+         *             "activeAssignmentCount": 0,
+         *             "pendingReviewCount": 0,
+         *             "pendingHelpCount": 0
+         *           }
+         *         ],
+         *         "totals": {
+         *           "offeringCount": 2,
+         *           "studentCount": 58,
+         *           "activeAssignmentCount": 4,
+         *           "pendingReviewCount": 7,
+         *           "pendingHelpCount": 2
+         *         }
+         *       },
+         *       "requestId": "req-example"
+         *     }
+         */
+        Response_getTeacherDashboard: {
+            data: components["schemas"]["TeacherDashboardDTO"];
+            requestId: string;
+        };
         Response_getOfferingActivity: {
             data: components["schemas"]["OfferingActivityDTO"];
             requestId: string;
@@ -5939,6 +6023,17 @@ export interface components {
             };
             content: {
                 "application/json": components["schemas"]["Response_getOfferingStats"];
+            };
+        };
+        /** @description 200 `{offerings,totals}`；本人该学期全部授课教学班的每班待办计数与合计，行按待批阅、待处理求助降序 */
+        getTeacherDashboard_200: {
+            headers: {
+                "X-Request-ID": components["headers"]["XRequestID"];
+                "Cache-Control": components["headers"]["CacheControl"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Response_getTeacherDashboard"];
             };
         };
         /** @description 200 近 14 天逐日行为计数与汇总；无事件日期补零，activeStudentCount 按用户去重 */
@@ -7194,6 +7289,30 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["listBaseCourses_200"];
+            400: components["responses"]["getCsrfToken_400"];
+            401: components["responses"]["logout_401"];
+            403: components["responses"]["getMe_403"];
+            404: components["responses"]["logout_404"];
+            406: components["responses"]["getCsrfToken_406"];
+            422: components["responses"]["getCsrfToken_422"];
+            500: components["responses"]["getCsrfToken_500"];
+            503: components["responses"]["getCsrfToken_503"];
+        };
+    };
+    getTeacherDashboard: {
+        parameters: {
+            query?: {
+                termId?: components["schemas"]["UUID"];
+            };
+            header?: {
+                "X-Request-ID"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["getTeacherDashboard_200"];
             400: components["responses"]["getCsrfToken_400"];
             401: components["responses"]["logout_401"];
             403: components["responses"]["getMe_403"];

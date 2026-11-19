@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { coursesApi } from '../../api'
+import { coursesApi, statsApi } from '../../api'
 import type { components } from '../../api/generated/schema'
+import type { TeacherDashboardDTO } from '../../api/stats'
 import ApiState from '../../components/ApiState.vue'
 import AppIcon from '../../components/AppIcon.vue'
 import { useAuthStore } from '../../stores/auth'
@@ -30,6 +31,16 @@ const selectedCourse = ref<BaseCourseDTO | null>(null)
 const form = reactive<Pick<OfferingWrite, 'title' | 'groupName' | 'termId' | 'progressUnit'>>({ title: '', groupName: '', termId: '', progressUnit: 'chapter' })
 const { pending, error: actionError, message, clearNotice, run } = useCourseActions()
 const { data, status, error, load } = usePageQuery<OfferingPage>(async signal => (await api.listTeacherOfferings({ page: page.value, pageSize: 20, ...(termId.value ? { termId: termId.value } : {}) }, { signal })).data)
+// 契约 getTeacherDashboard：跨班待办聚合，与授课教学班同一学期口径；失败只影响本区，可重试。
+const queue = usePageQuery<TeacherDashboardDTO>(async signal => (await statsApi().getTeacherDashboard(termId.value || null, { signal })).data)
+const queueData = queue.data
+const queueStatus = queue.status
+const queueError = queue.error
+const pendingOfferings = computed(() => (queueData.value?.offerings ?? []).filter(row => row.pendingReviewCount > 0 || row.pendingHelpCount > 0))
+function pendingFor(offeringId: string): { pendingReviewCount: number; pendingHelpCount: number } {
+  const row = queueData.value?.offerings.find(item => item.offeringId === offeringId)
+  return { pendingReviewCount: row?.pendingReviewCount ?? 0, pendingHelpCount: row?.pendingHelpCount ?? 0 }
+}
 const bases = usePageQuery<BaseCoursePage>(async signal => (await api.listBaseCourses({ page: basePage.value, pageSize: 20 }, { signal })).data)
 const basesData = bases.data
 const basesStatus = bases.status
@@ -51,6 +62,7 @@ watch([termId, page], ([nextTerm, nextPage], [previousTerm]) => {
   void load()
 }, { immediate: true })
 watch(basePage, () => { if (showCreate.value) void bases.load() })
+watch(termId, () => { void queue.load() }, { immediate: true })
 
 async function openCreate(): Promise<void> {
   if (!canCreate.value || pending.value) return
@@ -103,6 +115,36 @@ onBeforeUnmount(() => { selectedCourse.value = null; dialog.value?.close() })
     </header>
     <p v-if="auth.config === null" class="notice notice-warn">学期配置暂不可用，当前不能创建教学班。</p>
     <p v-else-if="!terms.length" class="notice notice-info">尚未配置学期，不能创建教学班。请联系管理员配置学期。</p>
+    <section class="workbench-section" aria-labelledby="teacher-queue-title">
+      <header class="workbench-section-head">
+        <div class="workbench-section-title">
+          <h2 id="teacher-queue-title">本学期待办</h2>
+          <span v-if="queueStatus === 'success' && queueData" class="muted">{{ queueData.totals.offeringCount }} 个教学班</span>
+        </div>
+      </header>
+      <ApiState :status="queueStatus" :error="queueError" @retry="queue.load" />
+      <template v-if="queueStatus === 'success' && queueData">
+        <ul class="stat-card-list queue-totals" aria-label="本学期待办汇总">
+          <li class="stat-card" :class="{ 'stat-card-active': queueData.totals.pendingReviewCount > 0 }"><span class="muted">待批阅</span><strong>{{ queueData.totals.pendingReviewCount }}</strong></li>
+          <li class="stat-card" :class="{ 'stat-card-active': queueData.totals.pendingHelpCount > 0 }"><span class="muted">待处理求助</span><strong>{{ queueData.totals.pendingHelpCount }}</strong></li>
+          <li class="stat-card"><span class="muted">进行中作业</span><strong>{{ queueData.totals.activeAssignmentCount }}</strong></li>
+          <li class="stat-card"><span class="muted">学生</span><strong>{{ queueData.totals.studentCount }}</strong></li>
+        </ul>
+        <div v-if="!pendingOfferings.length" class="surface teacher-empty queue-empty"><h3>本学期没有待处理的批阅与求助</h3><p>学生提交作业或发起求助后，这里会按班级列出待办。</p></div>
+        <ul v-else class="surface queue-list" aria-label="有待办的教学班">
+          <li v-for="row in pendingOfferings" :key="row.offeringId" class="queue-row">
+            <div class="queue-name">
+              <strong><RouterLink :to="{ name: 'teacher-offering', params: { id: row.offeringId } }">{{ row.title }}</RouterLink></strong>
+              <span class="muted">{{ row.groupName }}<template v-if="row.status === 'archived'"> · 已归档</template></span>
+            </div>
+            <div class="queue-actions">
+              <RouterLink v-if="row.pendingReviewCount > 0" class="tag tag-overdue" :to="{ name: 'teacher-assignments', params: { offeringId: row.offeringId } }">待批阅 {{ row.pendingReviewCount }}</RouterLink>
+              <RouterLink v-if="row.pendingHelpCount > 0" class="tag tag-overdue" :to="{ name: 'teacher-offering', params: { id: row.offeringId }, query: { tab: 'help' } }">待处理求助 {{ row.pendingHelpCount }}</RouterLink>
+            </div>
+          </li>
+        </ul>
+      </template>
+    </section>
     <section v-if="workloadOffering" class="workbench-section" aria-labelledby="teacher-workload-title">
       <header class="workbench-section-head">
         <h2 id="teacher-workload-title">待处理任务</h2>
@@ -143,6 +185,10 @@ onBeforeUnmount(() => { selectedCourse.value = null; dialog.value?.close() })
                 <div>
                   <h3><RouterLink :to="{ name: 'teacher-offering', params: { id: offering.id } }">{{ offering.title }}</RouterLink></h3>
                   <p>{{ offering.groupName }}<template v-if="offering.teachers.length"> · {{ offering.teachers.map(teacher => teacher.displayName).join('、') }}</template></p>
+                  <p v-if="pendingFor(offering.id).pendingReviewCount || pendingFor(offering.id).pendingHelpCount" class="workbench-row-pending">
+                    <RouterLink v-if="pendingFor(offering.id).pendingReviewCount" class="tag tag-overdue" :to="{ name: 'teacher-assignments', params: { offeringId: offering.id } }">待批阅 {{ pendingFor(offering.id).pendingReviewCount }}</RouterLink>
+                    <RouterLink v-if="pendingFor(offering.id).pendingHelpCount" class="tag tag-overdue" :to="{ name: 'teacher-offering', params: { id: offering.id }, query: { tab: 'help' } }">待处理求助 {{ pendingFor(offering.id).pendingHelpCount }}</RouterLink>
+                  </p>
                 </div>
               </div>
               <span class="workbench-course-term">{{ offering.termLabel }}</span>
@@ -250,6 +296,20 @@ onBeforeUnmount(() => { selectedCourse.value = null; dialog.value?.close() })
   text-decoration: none;
 }
 .workbench-course-name a:hover, .workbench-row-action:hover { text-decoration: underline; }
+.stat-card-active strong { color: var(--accent); }
+.queue-totals { margin-bottom: var(--space-4); }
+.queue-list { list-style: none; margin: 0; padding: 0; }
+.queue-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); padding: var(--space-2) var(--space-4); }
+.queue-row + .queue-row { border-top: 1px solid var(--line); }
+.queue-name { min-width: 0; display: grid; gap: 2px; }
+.queue-name strong { font-size: var(--fs-control); overflow-wrap: anywhere; }
+.queue-name a { color: var(--ink); text-decoration: none; }
+.queue-name a:hover { text-decoration: underline; }
+.queue-name .muted { font-size: var(--fs-meta); }
+.queue-actions { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.queue-actions .tag, .workbench-row-pending .tag { text-decoration: none; }
+.workbench-row-pending { display: flex; gap: var(--space-2); margin-top: var(--space-1); }
+.queue-empty { padding: var(--space-4); }
 @container (max-width: 650px) {
   .workbench-course-labels { display: none; }
   .workbench-course-grid { grid-template-columns: minmax(0, 1fr) auto auto; }

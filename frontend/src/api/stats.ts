@@ -4,6 +4,7 @@ import type { ApiClient, ApiResult, OperationSpec, RequestOptions } from './clie
 type Schemas = components['schemas']
 
 export type OfferingStatsDTO = Schemas['OfferingStatsDTO']
+export type TeacherDashboardDTO = Schemas['TeacherDashboardDTO']
 export type AssignmentStatsDTO = Schemas['AssignmentStatsDTO']
 export type TeacherLearningRecordsDTO = Schemas['TeacherLearningRecordsDTO']
 export type OfferingActivityDTO = Schemas['OfferingActivityDTO']
@@ -13,6 +14,7 @@ export type StudentLearningRecordsQuery = NonNullable<operations['getStudentLear
 export type StatsRequestOptions = Pick<RequestOptions, 'signal' | 'csrfToken'>
 
 export type StatsOperationId = keyof Pick<operations,
+  | 'getTeacherDashboard'
   | 'getOfferingStats'
   | 'getAssignmentStats'
   | 'getStudentLearningRecords'
@@ -24,6 +26,7 @@ type StatsPayloads = { [K in StatsOperationId]: Schemas[`Response_${K}`]['data']
 type StatsSpecs = { [K in StatsOperationId]: OperationSpec & { id: K; path: keyof paths } }
 
 export const STATS_SPECS = {
+  getTeacherDashboard: { id: 'getTeacherDashboard', method: 'GET', path: '/api/v1/teacher/dashboard', csrf: false },
   getOfferingStats: { id: 'getOfferingStats', method: 'GET', path: '/api/v1/teacher/offerings/{offeringId}/stats', csrf: false },
   getAssignmentStats: { id: 'getAssignmentStats', method: 'GET', path: '/api/v1/teacher/assignments/{assignmentId}/stats', csrf: false },
   getStudentLearningRecords: { id: 'getStudentLearningRecords', method: 'GET', path: '/api/v1/teacher/offerings/{offeringId}/students/{studentId}/learning-records', csrf: false },
@@ -55,6 +58,10 @@ export class StatsApi {
       ...options,
       ...(query === undefined ? {} : { query: queryStrings(query) }),
     })
+  }
+
+  getTeacherDashboard(termId: string | null = null, options: StatsRequestOptions = {}): Promise<ApiResult<StatsPayloads['getTeacherDashboard']>> {
+    return this.request('getTeacherDashboard', options, [], termId === null ? undefined : { termId })
   }
 
   getOfferingStats(offeringId: string, options: StatsRequestOptions = {}): Promise<ApiResult<StatsPayloads['getOfferingStats']>> {

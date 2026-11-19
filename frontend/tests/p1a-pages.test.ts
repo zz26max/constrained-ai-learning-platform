@@ -219,6 +219,7 @@ describe('教师侧栏导航', () => {
       if (request.operationId === 'listTeacherOfferings') return okEnvelope({ items: [P1A_FIXTURES.offering], page: 1, pageSize: 100, total: 1 })
       if (request.operationId === 'getOfferingStats') return okEnvelope({ studentCount: 1, activeAssignmentCount: 0, pendingReviewCount: 0, pendingHelpCount: 0 })
       if (request.operationId === 'listTeacherAssignments') return okEnvelope({ items: [], page: 1, pageSize: 20, total: 0 })
+      if (request.operationId === 'getTeacherDashboard') return okEnvelope(dashboardFixture())
       return normalResponse(request.operationId)
     })
     const { rendered, navigation } = await open('/teacher', 'teacher')
@@ -238,4 +239,61 @@ describe('教师侧栏导航', () => {
     expect(links[1]!.classes()).toContain('is-active')
     expect(rendered.find('main h1').text()).toContain('学习分析')
   })
+
+  it('工作台显示跨班待办聚合，徽标直达批阅与求助页签', async () => {
+    scripted.setHandler(request => {
+      if (request.operationId === 'listTeacherOfferings') return okEnvelope({ items: [P1A_FIXTURES.offering], page: 1, pageSize: 100, total: 1 })
+      if (request.operationId === 'getOfferingStats') return okEnvelope({ studentCount: 1, activeAssignmentCount: 0, pendingReviewCount: 0, pendingHelpCount: 0 })
+      if (request.operationId === 'listTeacherAssignments') return okEnvelope({ items: [], page: 1, pageSize: 20, total: 0 })
+      if (request.operationId === 'getTeacherDashboard') return okEnvelope(dashboardFixture())
+      return normalResponse(request.operationId)
+    })
+    const { rendered } = await open('/teacher', 'teacher')
+    await flushPromises()
+
+    expect(scripted.requests.some(request => request.operationId === 'getTeacherDashboard')).toBe(true)
+    const totals = rendered.find('.queue-totals')
+    expect(totals.text()).toContain('待批阅')
+    expect(totals.find('.stat-card-active').text()).toContain('2')
+    const queueRow = rendered.find('.queue-row')
+    expect(queueRow.text()).toContain(P1A_FIXTURES.offering.title)
+    const badges = queueRow.findAll('a.tag')
+    expect(badges[0]!.text()).toContain('待批阅 2')
+    expect(badges[0]!.attributes('href')).toBe(`/teacher/offerings/${P1A_IDS.offeringWeb}/assignments`)
+    expect(badges[1]!.text()).toContain('待处理求助 1')
+    expect(badges[1]!.attributes('href')).toBe(`/teacher/offerings/${P1A_IDS.offeringWeb}?tab=help`)
+    expect(rendered.find('.workbench-row-pending').text()).toContain('待批阅 2')
+  })
+
+  it('没有待批阅与求助时显示空态，不渲染队列行', async () => {
+    scripted.setHandler(request => {
+      if (request.operationId === 'listTeacherOfferings') return okEnvelope({ items: [P1A_FIXTURES.offering], page: 1, pageSize: 100, total: 1 })
+      if (request.operationId === 'getOfferingStats') return okEnvelope({ studentCount: 1, activeAssignmentCount: 0, pendingReviewCount: 0, pendingHelpCount: 0 })
+      if (request.operationId === 'listTeacherAssignments') return okEnvelope({ items: [], page: 1, pageSize: 20, total: 0 })
+      if (request.operationId === 'getTeacherDashboard') {
+        return okEnvelope({
+          offerings: [{ ...dashboardFixture().offerings[0]!, pendingReviewCount: 0, pendingHelpCount: 0 }],
+          totals: { ...dashboardFixture().totals, pendingReviewCount: 0, pendingHelpCount: 0 },
+        })
+      }
+      return normalResponse(request.operationId)
+    })
+    const { rendered } = await open('/teacher', 'teacher')
+    await flushPromises()
+
+    expect(rendered.text()).toContain('本学期没有待处理的批阅与求助')
+    expect(rendered.find('.queue-row').exists()).toBe(false)
+    expect(rendered.find('.workbench-row-pending').exists()).toBe(false)
+  })
+
+  function dashboardFixture() {
+    return {
+      offerings: [{
+        offeringId: P1A_IDS.offeringWeb, title: P1A_FIXTURES.offering.title, groupName: P1A_FIXTURES.offering.groupName,
+        termLabel: P1A_FIXTURES.offering.termLabel, status: 'active',
+        studentCount: 1, activeAssignmentCount: 0, pendingReviewCount: 2, pendingHelpCount: 1,
+      }],
+      totals: { offeringCount: 1, studentCount: 1, activeAssignmentCount: 0, pendingReviewCount: 2, pendingHelpCount: 1 },
+    }
+  }
 })

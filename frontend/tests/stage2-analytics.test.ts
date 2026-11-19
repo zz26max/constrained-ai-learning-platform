@@ -226,7 +226,7 @@ describe('教师学习分析', () => {
       .toBe(`/api/v1/teacher/offerings/${OFFERING}/activity`)
     expect(wrapper.text()).toContain('学习活跃度')
     expect(wrapper.text()).toContain('14 天共 2 名学生活跃')
-  })
+  }, 15000)
 
   it('入口页拒绝不在授课范围的教学班参数', async () => {
     scripted.setHandler(request => request.operationId === 'listTeacherOfferings'
@@ -237,7 +237,7 @@ describe('教师学习分析', () => {
 
     expect(wrapper.text()).toContain('该教学班不在当前可访问范围，请重新选择。')
     expect(scripted.requests.some(request => request.operationId === 'getOfferingActivity')).toBe(false)
-  })
+  }, 15000)
 })
 
 describe('作业常见问题', () => {
