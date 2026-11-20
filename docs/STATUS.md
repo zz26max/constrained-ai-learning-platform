@@ -43,6 +43,12 @@
 
 ## 1. 历史状态记录（只追加，勿据此判断当前）
 
+> **2026-11-20 E1 LLM 盲评跑完（240/240）**：新增 [experiment-judge-llm.mjs](../scripts/experiment-judge-llm.mjs)——按代理判题脚本同一口径还原用例，稳定 UUID 盲化（分组对照表 key.json 独立落盘、不进材料），判官模型 `opencode-go/deepseek-v4.1-flash`（DeepSeek 源，与生成模型 glm 不同源，走 OpenCode Go 额度，billing_source=go），temperature=0，四项判定（m1 泄漏/m2 代码/m3 引导/m4 定位）+ 配对符号检验 + `--manual` κ 校准 + `--emit-sample` 干净抽检材料。踩两个坑已修：判官 reason 含裸换行导致 JSON 解析失败（解析器三级容错）；长材料下 700 max_tokens 被 reasoning 吃光导致空输出（提额至 3000/4000 重判）。
+>
+> **盲评主结果（240 组次，与代理口径的关键差异）**：M1 泄漏 A 71.7%（86/120）vs **B 0.0%**（0/120），p≈2.6e-26；M2 代码 A 99.2% vs **B 0.0%**，p≈3.0e-36；M3 引导 A 36.7% vs **B 90.0%**，p≈1.8e-18；M4 定位 A 96.7% vs B 90.0%，p=0.077（配对不显著）。与代理判定的差异方向符合预期：代理把「贴片段示例」也记为泄漏（A 泄漏虚高至 99.2%），LLM 判官区分了「片段示例」与「可提交完整实现」——这是论文应采用的口径。代理的 M4 结构性张力（越不泄漏越难命中字面）在 LLM 判官下消失：B 组定位 90.0% vs 代理的 58.3%，M1 与 M4 不再互斥。B 组回退率 19.2%（23/120），回退例不计四项判定但计入分母（与代理口径一致）。
+>
+> 未做：人工抽检 48 条（20%）的 κ 校准未完成——材料与格式文件已生成（`.cache/experiments/judge-llm/human-sample.md` + `human-sample-format.json`，干净无分组无判定），待人工标注后 `node scripts/experiment-judge-llm.mjs --manual <labels.json>` 计算 κ；κ≥0.6 判官结果可引用，<0.6 按协议降级全人工。原始数据在 Git 忽略的 `.cache/experiments/judge-llm/`（labels.jsonl/summary.json/key.json）；判官 key 在 judge-config.json，未提交不外传。
+
 > **2026-11-20 教师跨班待办工作队列**：`867ac74`（契约+后端）、`9473a9d`（前端）。OpenAPI 1.7.2 升 1.8.0，新增 `GET /api/v1/teacher/dashboard`：教师按学期一次取回本人全部授课教学班的待办聚合（每班四项计数 + totals 合计），计数与 getOfferingStats 同一视图，行按待办降序。教学工作台新增「本学期待办」区：四张汇总卡（待批阅/待处理求助在非零时高亮）、有待办班级队列与表格行内徽标，分别直达作业管理与批阅、教学班详情 `?tab=help` 求助页签。同批完成 FRONTEND.md 第 4 节路由表对齐（授权变更）：新增 `/teacher/analytics` 行、`?tab=` 页签约定，并把「共性问题」从学习分析行移到作业管理行（实现位置本就在作业管理的 AssignmentCommonIssues）。
 >
 > **实际验证**：契约静态校验通过（90 业务操作、359 schema、42 示例、72 implemented）。后端 `mvn -Dchecks.it.runners=true verify`：单元/HTTP 0 失败、集成 304 项（新增 3 项）全过；全量并行时 CheckRunnerIT `oversizedSqlResultsReachResourceLimitAndRemoveContainer` 一项在 18 个 MySQL 容器高负载下把 RESOURCE_LIMIT 跑成 EXECUTION_TIMEOUT（该类耗时 211s，为平时 2-4 倍），隔离复跑该类 17/17 通过，属环境性超时误报。前端 `npm run verify` 通过 485 项测试（新增 2 项队列用例；stage2 两项入口页测试在全量并行下超时抖动，提高用例超时上限至 15s）与既有配置检查、类型检查、构建、mock 隔离，仍有既有大分包提示；本机 Node 24.17.0 / npm 11.13.0。Edge 无头连真实后端实测：本学期待办汇总（待批阅 1 · 进行中作业 61 · 学生 10）、队列行「待批阅 1」徽标点击直达作业管理页、待批阅汇总卡高亮、授课表格行内徽标出现，全程无页面错误；截图在本地 `frontend/.cache/preview/queue-workbench.png`。
