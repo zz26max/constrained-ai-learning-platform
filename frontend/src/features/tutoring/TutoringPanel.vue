@@ -260,7 +260,7 @@ const MODE_LABELS: Record<string, string> = {
   concept: '概念解释',
   debug_hint: '排错提示',
   guided_question: '引导提问',
-  fallback: '安全模板',
+  fallback: '辅导引导',
 }
 const ACTION_LABELS = { ask: '继续追问', concept: '解释概念', next_hint: '下一层提示' } as const
 
@@ -297,7 +297,7 @@ function insertSelectedCode(): void {
 const hasNoSessions = computed(() => sessionsQuery.status.value === 'success'
   && activeSessionId.value === null && sessions.value.length === 0)
 
-/** 仅统计当前加载的回复。历史页可能还未加载，安全模板不计入。 */
+/** 仅统计当前加载的回复。历史页可能还未加载，兜底引导不计入。 */
 const hintLevel = computed(() => messages.value.reduce((highest, message) =>
   message.role === 'assistant' && message.mode !== 'fallback' ? Math.max(highest, message.hintLevel ?? 0) : highest, 0))
 const clock = (value: string) => new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(value))
@@ -371,7 +371,7 @@ const clock = (value: string) => new Intl.DateTimeFormat('zh-CN', { timeZone: 'A
               </li>
             </ol>
             <p v-else-if="thread.status.value === 'success'" class="chat-empty-text">
-              {{ embedded ? '选一个快捷提问，或直接描述你卡住的地方。' : '还没有提问。描述你遇到的问题，或请 AI 解释一个概念。' }}
+              {{ embedded ? '直接描述你卡住的地方；不确定怎么问，可以用下面的快捷提问。' : '还没有提问。描述你遇到的问题，或请 AI 解释一个概念。' }}
             </p>
           </section>
           <p v-if="otherSessionActivity" class="meta session-activity" role="status">{{ otherSessionActivity }}</p>
@@ -388,7 +388,10 @@ const clock = (value: string) => new Intl.DateTimeFormat('zh-CN', { timeZone: 'A
                   <span>{{ label }}</span>
                 </label>
               </div>
-              <div v-else class="quick-asks" role="group" aria-label="快捷提问">
+              <UiField label="你的问题" col>
+                <textarea ref="composerInput" v-model="draft.content" rows="2" maxlength="4000" required placeholder="描述现象与具体疑问" />
+              </UiField>
+              <div v-if="embedded" class="quick-asks" role="group" aria-label="快捷提问（可选）">
                 <button
                   v-for="preset in QUICK_ASKS"
                   :key="preset.label"
@@ -399,9 +402,6 @@ const clock = (value: string) => new Intl.DateTimeFormat('zh-CN', { timeZone: 'A
                   {{ preset.label }}
                 </button>
               </div>
-              <UiField label="你的问题" col>
-                <textarea ref="composerInput" v-model="draft.content" rows="2" maxlength="4000" required placeholder="描述现象与具体疑问" />
-              </UiField>
               <UiField :label="`实际尝试（第 ${policy.requireAttemptFromLevel} 级起必填）`" col>
                 <textarea v-model="draft.attempt" rows="2" maxlength="8000" placeholder="已经做过什么、结果如何" />
               </UiField>
