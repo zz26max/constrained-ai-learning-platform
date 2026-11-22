@@ -17,6 +17,7 @@
 | [实验语料](features/experiment-corpus/README.md) | E1 固定题目集：40 题（12/12/8/8）、单题格式（金标准行号＋三档问法）与校验规则 | 实验与论文负责人 |
 | [功能地图与 AI 辅导设计](features/feature-map.md) | 学生/教师功能现状与证据、五层机制实现情况、L4 深化方案与缺口清单 | 平台维护任务 |
 | [前端审查修复方案](features/frontend-audit-repair-plan.md) | 全面审查后前端修复的分包顺序、实现边界与验收要求 | 前端维护任务，集成负责人协调共享文档 |
+| [受限辅导 v2 软限制](features/tutoring-v2-soft-restriction.md) | 摘除与生成式兜底取代输入整体拒绝的设计、动机、不变量与验收 | 平台维护任务 |
 | [features/](features/p1a-courses.md) | 已交付工作包的设计与验收场景：[P1-A 课程](features/p1a-courses.md)、[P1-D 前端 UI](features/p1d-frontend-ui.md)、[P1 页面验收清单](features/p1-acceptance-checklist.md)（追踪"契约已实现但未在页面走过"的缺口）、[学生端视觉收敛](features/student-ui-convergence.md)、[演示路线](features/demo-route.md)（12 分钟答辩脚本与数据准备） | 用户授权的维护任务 |
 | [archive/](archive/ARCHITECTURE_REVIEW.md) | 历史快照，**不是规范**，逐份见下方归档清单 | 不修改 |
 
