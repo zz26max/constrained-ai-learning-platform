@@ -3058,7 +3058,7 @@ export interface components {
             /** @description 本次回复依据的课程资料；固定模板回退与历史内容过期时为空数组。 */
             citations: components["schemas"]["CitationDTO"][];
         } & unknown;
-        /** @description AI 异步终态原因；POLICY_REJECTED 包含外发数据检查不通过，供应商调用前即停止。有固定安全提示时 fallback，否则 failed 且 result=null；不推进提示层次。 */
+        /** @description AI 异步终态原因。POLICY_REJECTED 为策略级拒绝（辅导未启用、动作或提示层级越界、策略中途变更）；有安全提示时 fallback（content 为按上下文拼装的引导语），否则 failed 且 result=null；不推进提示层次。学生输入不因措辞或敏感内容被整体拒绝：命中敏感模式的片段在调用供应商前摘除，越界提问交由输出闸门与生成式兜底处理。 */
         TaskError: {
             /** @enum {string} */
             code: "POLICY_REJECTED" | "HISTORY_EXPIRED" | "PROVIDER_UNAVAILABLE" | "PROVIDER_RESULT_UNKNOWN" | "OUTPUT_REJECTED" | "OFFERING_ARCHIVED" | "ASSIGNMENT_ARCHIVED" | "MEMBERSHIP_REVOKED" | "INTERNAL_ERROR";

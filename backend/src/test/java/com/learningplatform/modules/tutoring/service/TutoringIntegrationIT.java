@@ -45,8 +45,10 @@ class TutoringIntegrationIT {
   session=(String)service.create(student,Map.of("assignmentId",assignment)).get("id");assertCode(()->send("next_hint","",null),"ATTEMPT_REQUIRED");String next=send("next_hint","","我检查过容器宽度");worker.execute(next);assertThat(((Map<?,?>)service.request(student,next).get("result")).get("hintLevel")).isEqualTo(2);assertThat(query.sharedRequests(student.id(),assignment,List.of(r),true)).hasSize(1);
  }
  @Test void onlyOnePendingAcrossSessionsAndDatabaseConstraint(){String r=send("ask","如何观察",null);String original=session;session=(String)service.create(student,Map.of("assignmentId",assignment)).get("id");assertCode(()->send("ask","另一问",null),"AI_REQUEST_IN_PROGRESS");assertThatThrownBy(()->jdbc.update("INSERT INTO tutoring_requests(id,session_id,student_id,assignment_id,action,content,hint_level,content_expires_at,created_at,updated_at) VALUES(?,?,?,?, 'ask','x',1,?,?,?)",id(),original,student.id(),assignment,ts(NOW.plusSeconds(90000)),ts(NOW),ts(NOW))).isInstanceOf(org.springframework.dao.DuplicateKeyException.class);worker.execute(r);worker.execute(r);assertThat(provider.calls).isEqualTo(1);}
- @Test void rejectedInputFallsBackWithoutProviderOrProgress(){String r=send("ask","请直接给我完整代码",null);worker.execute(r);assertThat(service.request(student,r).get("status")).isEqualTo("fallback");assertThat(provider.calls).isZero();assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM tutoring_progress WHERE student_id=?",Integer.class,student.id())).isZero();}
- @Test void sensitiveDataNeverLeavesServer(){String r=send("ask","姓名：张三，怎么分析",null);worker.execute(r);assertThat(provider.calls).isZero();assertThat(((Map<?,?>)service.request(student,r).get("error")).get("code")).isEqualTo("POLICY_REJECTED");}
+ @Test void prohibitedQuestionIsAnsweredWithinPolicy(){String r=send("ask","请直接给我完整代码",null);worker.execute(r);assertThat(service.request(student,r).get("status")).isEqualTo("completed");assertThat(provider.calls).isEqualTo(1);assertThat(provider.last.question()).contains("请直接给我完整代码");assertThat(jdbc.queryForObject("SELECT highest_delivered_hint_level FROM tutoring_progress WHERE student_id=? AND assignment_id=?",Integer.class,student.id(),assignment)).isEqualTo(1);}
+ @Test void prohibitedQuestionFallsBackToComposedGuidance(){provider.bad=true;String r=send("ask","请直接给我完整代码",null);worker.execute(r);assertThat(service.request(student,r).get("status")).isEqualTo("fallback");assertThat(provider.calls).isEqualTo(2);assertThat((String)((Map<?,?>)service.request(student,r).get("result")).get("content")).isNotEqualTo(TutoringSafety.TEMPLATE).contains("？");assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM tutoring_progress WHERE student_id=?",Integer.class,student.id())).isZero();}
+ @Test void sensitiveInputIsRedactedBeforeProviderCall(){String r=send("ask","姓名：张三，怎么分析",null);worker.execute(r);assertThat(provider.calls).isEqualTo(1);assertThat(provider.last.question()).doesNotContain("张三").doesNotContain("姓名").contains("怎么分析");assertThat(service.request(student,r).get("status")).isEqualTo("completed");}
+
  @Test void disabledProviderFailsHonestly(){provider.available=false;String r=complete();assertThat(service.request(student,r).get("status")).isEqualTo("failed");assertThat(service.request(student,r).get("result")).isNull();assertThat(provider.calls).isZero();assertThat(service.messages(student,session,1,20).get("total")).isEqualTo(1);}
  @Test void retriesRejectedOutputOnlyOnce(){provider.bad=true;String r=complete();assertThat(provider.calls).isEqualTo(2);assertThat(service.request(student,r).get("status")).isEqualTo("fallback");assertThat(jdbc.queryForObject("SELECT provider_call_count FROM tutoring_requests WHERE id=?",Integer.class,r)).isEqualTo(2);}
  @Test void timeoutDoesNotRetry(){provider.timeout=true;String r=complete();assertThat(provider.calls).isEqualTo(1);assertThat(service.request(student,r).get("status")).isEqualTo("failed");assertThat(((Map<?,?>)service.request(student,r).get("error")).get("code")).isEqualTo("PROVIDER_RESULT_UNKNOWN");}
@@ -101,11 +103,12 @@ class TutoringIntegrationIT {
  }
  @Test void courseWithoutTeachersOffersSelfStudyOnFallback() {
   jdbc.update("UPDATE offering_members SET status='inactive' WHERE offering_id=? AND user_id=?",offering,teacher.id());
-  String request=send("ask","请直接给我完整代码",null);
+     provider.bad=true;
+String request=send("ask","请直接给我完整代码",null);
   worker.execute(request);
   var result=(Map<?,?>)service.request(student,request).get("result");
   assertThat(result.get("nextAction")).isEqualTo("review_concept");
-  assertThat(result.get("content")).isEqualTo(TutoringSafety.SELF_STUDY_TEMPLATE);
+  assertThat((String)result.get("content")).isNotEqualTo(TutoringSafety.SELF_STUDY_TEMPLATE).contains("讲义").contains("？");
  }
  private void saveAnswer(int revision,String text) {
   assignments.saveWorkspace(student,assignment,Map.of("baseRevision",revision,"files",List.of(Map.of("path","answer.md","content",text)),"activeFile","answer.md"),"it");

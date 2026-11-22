@@ -55,14 +55,15 @@ public class TutoringWorker {
    if(db.count(COUNT_DISCLOSED_CHARACTERS,request.get("student_id"),request.get("assignment_id"))>=12000){deliver(id,pid,policy,null,"OUTPUT_REJECTED");return;}
    if(expired){deliver(id,pid,policy,null,"HISTORY_EXPIRED");return;}
    int level=requestedLevel;var modes=(List<String>)policy.get("allowedModes");
+    // v2 软限制：外发文本命中敏感模式的片段（关键词连同其值）先摘除；越界意图不再预拒，交由输出闸门与生成式兜底收口。
+    boolean strip=!disabled("intercept_input");
     var findings="concept".equals(request.get("action"))?StaticCheck.EMPTY:staticContext(a.id(),Objects.toString(request.get("student_id"),null),request.get("workspace_revision") instanceof Number revision?revision.intValue():null);
-   var context=new TutoringProvider.Context((String)request.get("action"),level,((Number)policy.get("maxOutputTokens")).intValue(),modes,TutoringService.boundary(),question,attempt,workspace,materials,history,findings.findings(),findings.directives());
-    String all=String.join("\n",Objects.toString(question,""),Objects.toString(attempt,""),Objects.toString(workspace,""),
-            String.join("\n",materials),String.join("\n",history),String.join("\n",findings.findings()),String.join("\n",findings.directives()));
-   for(int call=0;call<2;call++){
-    // Repeat the exact same transmission gate before each controlled generation.
-    if(!disabled("intercept_input")&&(TutoringSafety.sensitive(all)||TutoringSafety.prohibited(all))){deliver(id,pid,policy,null,"POLICY_REJECTED");return;}
-     if(!provider.available()){fail(id,"PROVIDER_UNAVAILABLE");return;}
+   var context=new TutoringProvider.Context((String)request.get("action"),level,((Number)policy.get("maxOutputTokens")).intValue(),modes,TutoringService.boundary(),
+      TutoringSafety.redact(question,strip),TutoringSafety.redact(attempt,strip),TutoringSafety.redact(workspace,strip),
+      strip?redactEach(materials):materials,strip?redactEach(history):history,
+      strip?redactEach(findings.findings()):findings.findings(),strip?redactEach(findings.directives()):findings.directives());
+     for(int call=0;call<2;call++){
+    if(!provider.available()){fail(id,"PROVIDER_UNAVAILABLE");return;}
     if(db.update(RESERVE_PROVIDER_CALL,pid,clock.instant(),id)!=1)return;
     TutoringProvider.Output output;
     try{output=provider.generate(context);}catch(java.net.http.HttpTimeoutException e){logFailure(id,"provider_generate","PROVIDER_RESULT_UNKNOWN",e);fail(id,"PROVIDER_RESULT_UNKNOWN");return;}catch(Exception e){logFailure(id,"provider_generate","PROVIDER_UNAVAILABLE",e);fail(id,"PROVIDER_UNAVAILABLE");return;}
@@ -73,15 +74,15 @@ public class TutoringWorker {
   }catch(Exception e){logFailure(id,"execute","INTERNAL_ERROR",e);fail(id,"INTERNAL_ERROR");}
  }
  /** 只读取请求关联版本的检查结果。规则配置发布后冻结，终态任务不保留执行快照。 */
- record StaticCheck(List<String> findings,List<String> directives,List<String> tokens){
-  static final StaticCheck EMPTY=new StaticCheck(List.of(),List.of(),List.of());
+ record StaticCheck(List<String> findings,List<String> directives,List<String> tokens,List<TutoringFindings.FailedRule> rules){
+  static final StaticCheck EMPTY=new StaticCheck(List.of(),List.of(),List.of(),List.of());
  }
  private StaticCheck staticContext(String assignmentId,String studentId,Integer requestRevision){
    if(disabled("static")||assignmentId==null||studentId==null||requestRevision==null)return StaticCheck.EMPTY;
   try{
     var row=db.one(STATIC_CHECK_SNAPSHOT,assignmentId,studentId,requestRevision);if(row==null)return StaticCheck.EMPTY;
     var failed=TutoringFindings.failedRules(json.read(row.get("config")),json.read(row.get("result")));
-    return new StaticCheck(TutoringFindings.summarize(failed,requestRevision),TutoringFeedback.directives(failed),TutoringFeedback.tokens(failed));
+    return new StaticCheck(TutoringFindings.summarize(failed,requestRevision),TutoringFeedback.directives(failed),TutoringFeedback.tokens(failed),failed);
   }catch(RuntimeException unusable){return StaticCheck.EMPTY;}
  }
  static Set<String> parseLayers(String raw){
@@ -121,7 +122,7 @@ public class TutoringWorker {
    boolean noTeacher="request_teacher_help".equals(nextAction)&&db.count(COUNT_OFFERING_TEACHERS,a.offeringId())==0;
    if(noTeacher)nextAction="review_concept";
    String mode=fallback?"fallback":output.mode();
-   String content=fallback?(noTeacher?TutoringSafety.SELF_STUDY_TEMPLATE:TutoringSafety.TEMPLATE):output.content();
+   String content=fallback?composerContent(r,a,level,noTeacher):output.content();
    Instant now=clock.instant();
    if(!TutoringService.time(r,"content_expires_at").isAfter(now)){fail(id,"HISTORY_EXPIRED");return;}
    var generation=r.get("generation_policy_id");Integer generationVersion=generation==null?null:((Number)db.one(FIND_GENERATION_POLICY_VERSION,generation).get("version")).intValue();
@@ -132,7 +133,17 @@ public class TutoringWorker {
    if(!fallback){db.update(ADVANCE_PROGRESS,TutoringService.uuid(),r.get("assignment_id"),r.get("student_id"),level,now,now,level,now);events.server((String)r.get("student_id"),a.offeringId(),a.id(),a.chapterId(),"tutoring_completed","tutoring:"+id,now);}
   });
  }
- /** Exception messages, causes and stack traces may contain provider bodies or credentials. */
+   /** v2 兜底：按请求上下文拼装引导语；拼装异常或内容不过检查时回退固定模板。 */
+  private String composerContent(Map<String,Object> r,com.learningplatform.modules.courses.model.AssignmentRows.Assignment a,int level,boolean noTeacher){
+   try{
+     Integer revision=r.get("workspace_revision") instanceof Number n?n.intValue():null;
+     var check=staticContext(a.id(),Objects.toString(r.get("student_id"),null),revision);
+     boolean attemptMissing=Objects.toString(r.get("student_attempt"),"").isBlank();
+     return TutoringComposer.compose(level,check.rules(),attemptMissing,noTeacher);
+   }catch(RuntimeException unusable){return noTeacher?TutoringSafety.SELF_STUDY_TEMPLATE:TutoringSafety.TEMPLATE;}
+  }
+  private static List<String> redactEach(List<String> values){var out=new ArrayList<String>();for(var value:values)out.add(TutoringSafety.redact(value,true));return out;}
+/** Exception messages, causes and stack traces may contain provider bodies or credentials. */
  private static void logFailure(String id,String stage,String code,Exception error){
   LOG.warn("Tutoring failure requestId={} stage={} code={} exceptionType={}",id,stage,code,error.getClass().getName());
  }
