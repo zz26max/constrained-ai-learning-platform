@@ -15,7 +15,14 @@ public class AnalyticsController {
     private final LearningEventService events;private final IssueTagService tags;
     private final com.learningplatform.modules.courses.service.DashboardService dashboard;
     private final OfferingAnalyticsService analytics;
-    public AnalyticsController(LearningEventService events,IssueTagService tags,com.learningplatform.modules.courses.service.DashboardService dashboard,OfferingAnalyticsService analytics){this.events=events;this.tags=tags;this.dashboard=dashboard;this.analytics=analytics;}
+    private final com.learningplatform.modules.analytics.MyKnowledgeEvidenceService myEvidence;
+    public AnalyticsController(LearningEventService events,IssueTagService tags,com.learningplatform.modules.courses.service.DashboardService dashboard,OfferingAnalyticsService analytics,com.learningplatform.modules.analytics.MyKnowledgeEvidenceService myEvidence){this.events=events;this.tags=tags;this.dashboard=dashboard;this.analytics=analytics;this.myEvidence=myEvidence;}
+    @GetMapping("/me/knowledge-evidence")
+    public ApiResponse<?> myKnowledgeEvidence(Authentication auth,HttpServletRequest req,
+            @RequestParam(required=false) String knowledgePointId,
+            @RequestParam(defaultValue="1") int page,@RequestParam(defaultValue="20") int pageSize) {
+        return new ApiResponse<>(myEvidence.list(((SessionIdentity)auth.getPrincipal()).user(),knowledgePointId,page,pageSize),RequestIdFilter.getRequestId(req));
+    }
     @GetMapping("/me/learning-records")
     public ApiResponse<?> records(Authentication auth,HttpServletRequest req,@RequestParam String offeringId,
             @RequestParam(defaultValue="1") int page,@RequestParam(defaultValue="20") int pageSize) {

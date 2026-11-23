@@ -35,7 +35,11 @@ class PersonalViewportMigrationIT {
     @BeforeAll
     static void upgradeExistingCheck() {
         var dataSource = new DriverManagerDataSource(MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword());
-        Flyway.configure().dataSource(dataSource).target("19").load().migrate();
+        // 起点取 classpath 上的"倒数第二个迁移"，而不是写死 "19"：
+        // 语义保持不变——从既有库状态升级到最新，只应应用剩余迁移。
+        Flyway.configure().dataSource(dataSource)
+                .target(com.learningplatform.common.database.MigrationVersions.penultimate())
+                .load().migrate();
         jdbc = new JdbcTemplate(dataSource);
         jdbc.update("""
                 INSERT INTO users(id,username,display_name,password_hash,roles,status,created_at,updated_at)
@@ -55,7 +59,12 @@ class PersonalViewportMigrationIT {
                 VALUES(?,?,?,1,'course-check-v1','completed',JSON_OBJECT('passed',3,'total',3),
                     UTC_TIMESTAMP(),UTC_TIMESTAMP())
                 """, CHECK, ASSIGNMENT, STUDENT);
-        assertThat(Flyway.configure().dataSource(dataSource).load().migrate().migrationsExecuted).isEqualTo(1);
+        // 相对断言：待应用的迁移数量即"从倒数第二个版本升到最新"应执行的条数。
+        int pendingBeforeUpgrade = Flyway.configure().dataSource(dataSource).load().info().pending().length;
+        assertThat(pendingBeforeUpgrade).as("既有库升级前应存在待应用迁移").isPositive();
+        assertThat(Flyway.configure().dataSource(dataSource).load().migrate().migrationsExecuted)
+                .as("升级只应用剩余迁移，不重复应用历史迁移")
+                .isEqualTo(pendingBeforeUpgrade);
     }
 
     @Test

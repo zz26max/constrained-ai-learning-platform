@@ -28,7 +28,7 @@ class CheckWorkerTest {
             return null;
         }).when(store).expire(now);
 
-        new CheckWorker(store, runner, Clock.fixed(now, ZoneOffset.UTC), false).scan();
+        new CheckWorker(store, runner, Clock.fixed(now, ZoneOffset.UTC), false, null).scan();
 
         assertThat(scanThread.get(5, TimeUnit.SECONDS).join(Duration.ofSeconds(5))).isTrue();
         verify(store).expire(now);

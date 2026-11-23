@@ -528,6 +528,48 @@ paths:
         content:
           application/json:
             schema: {$ref: '#/components/schemas/ChapterProgressWrite'}
+  /api/v1/me/knowledge-evidence:
+    get:
+      operationId: listMyKnowledgeEvidence
+      summary: listMyKnowledgeEvidence
+      description: 权限：学生本人。请求约定：`knowledgePointId?,page,pageSize`。结果约定：200
+        `KnowledgeEvidencePage`，只含当前学生本人、当前生效（`isCurrent=1`）的判题证据，按 `occurredAt`
+        降序。响应不含掌握概率、班级对比、排名或他人标识。业务规则以 DEVELOPMENT.md 为准。
+      tags:
+      - student
+      x-phase: P3
+      x-implementation-status: implemented
+      x-contract-status: reviewed
+      x-permission: 学生本人
+      x-csrf-required: false
+      x-idempotency: none
+      parameters:
+      - name: X-Request-ID
+        in: header
+        required: false
+        schema: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$', maxLength: 64, minLength: 1}
+      - name: knowledgePointId
+        in: query
+        required: false
+        schema: {$ref: '#/components/schemas/UUID'}
+      - name: page
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 2147483647, default: 1}
+      - name: pageSize
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      responses:
+        '200': {$ref: '#/components/responses/listMyKnowledgeEvidence_200'}
+        '400': {$ref: '#/components/responses/getCsrfToken_400'}
+        '401': {$ref: '#/components/responses/logout_401'}
+        '403': {$ref: '#/components/responses/getMe_403'}
+        '404': {$ref: '#/components/responses/logout_404'}
+        '406': {$ref: '#/components/responses/getCsrfToken_406'}
+        '422': {$ref: '#/components/responses/getCsrfToken_422'}
+        '500': {$ref: '#/components/responses/getCsrfToken_500'}
+        '503': {$ref: '#/components/responses/getCsrfToken_503'}
   /api/v1/me/learning-position:
     post:
       operationId: recordLearningPosition
@@ -7531,6 +7573,79 @@ components:
           doneCount: 2
           archivedIncompleteCount: 1
       description: 作业列表。summary 的统计范围独立于 filter 和分页；示例为 all 筛选的越界页，items 为空但 total 与 summary 保留真实总数。
+    KnowledgeEvidenceSummary:
+      type: object
+      additionalProperties: false
+      properties:
+        unassistedCorrect: {type: integer, minimum: 0, maximum: 2147483647}
+        unassistedWrong: {type: integer, minimum: 0, maximum: 2147483647}
+        hintedCorrect: {type: integer, minimum: 0, maximum: 2147483647}
+        unknownIndependenceCount: {type: integer, minimum: 0, maximum: 2147483647}
+        unresolvedCount: {type: integer, minimum: 0, maximum: 2147483647}
+      required:
+      - unassistedCorrect
+      - unassistedWrong
+      - hintedCorrect
+      - unknownIndependenceCount
+      - unresolvedCount
+    KnowledgeEvidenceItem:
+      type: object
+      additionalProperties: false
+      properties:
+        knowledgePointId: {$ref: '#/components/schemas/UUID'}
+        knowledgePointTitle: {type: string, maxLength: 200, nullable: true}
+        assignmentId: {$ref: '#/components/schemas/UUID'}
+        assignmentTitle: {type: string, maxLength: 200, nullable: true}
+        outcome: {type: string, enum: [correct, wrong, not_applicable]}
+        independence: {type: string, enum: [unassisted, hinted, assisted, unknown]}
+        independenceBasis: {type: string, maxLength: 48}
+        independenceResolved: {type: integer, enum: [0, 1]}
+        evidenceQuality: {type: string, maxLength: 32}
+        failedRuleIds:
+          type: array
+          items: {type: string, maxLength: 64}
+          minItems: 0
+        errorClass: {type: string, maxLength: 32, nullable: true}
+        workspaceRevision: {type: integer, minimum: 1}
+        occurredAt: {$ref: '#/components/schemas/Timestamp'}
+      required:
+      - knowledgePointId
+      - assignmentId
+      - outcome
+      - independence
+      - independenceBasis
+      - independenceResolved
+      - evidenceQuality
+      - failedRuleIds
+      - workspaceRevision
+      - occurredAt
+    KnowledgeEvidencePage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/KnowledgeEvidenceItem'}
+          minItems: 0
+        summary: {$ref: '#/components/schemas/KnowledgeEvidenceSummary'}
+        page: {type: integer, minimum: 1, maximum: 2147483647}
+        pageSize: {type: integer, minimum: 1, maximum: 100}
+        total: {type: integer, minimum: 0, maximum: 2147483647}
+      required:
+      - items
+      - summary
+      - page
+      - pageSize
+      - total
+    Response_listMyKnowledgeEvidence:
+      type: object
+      additionalProperties: false
+      properties:
+        data: {$ref: '#/components/schemas/KnowledgeEvidencePage'}
+        requestId: {type: string, maxLength: 64, minLength: 1}
+      required:
+      - data
+      - requestId
     SubmissionPage:
       type: object
       additionalProperties: false
@@ -10279,6 +10394,40 @@ components:
             - {$ref: '#/components/schemas/Failure_RESUBMIT_NOT_ALLOWED'}
             - {$ref: '#/components/schemas/Failure_ATTEMPT_LIMIT_REACHED'}
             - {$ref: '#/components/schemas/Failure_RESUBMIT_AFTER_REVIEW'}
+    listMyKnowledgeEvidence_200:
+      description: 200 `KnowledgeEvidencePage`；只含当前学生本人的当前生效判题证据，按 `occurredAt` 降序
+      headers:
+        X-Request-ID: {$ref: '#/components/headers/XRequestID'}
+        Cache-Control: {$ref: '#/components/headers/CacheControl'}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Response_listMyKnowledgeEvidence'}
+          example:
+            data:
+              items:
+              - knowledgePointId: 00000000-0000-4000-8000-000000000510
+                knowledgePointTitle: 文档结构
+                assignmentId: 00000000-0000-4000-8000-000000000610
+                assignmentTitle: 示例练习：补全首页的移动端声明
+                outcome: correct
+                independence: unassisted
+                independenceBasis: no_hint_policy_enabled_at_submit
+                independenceResolved: 1
+                evidenceQuality: valid_unassisted
+                failedRuleIds: []
+                errorClass: null
+                workspaceRevision: 1
+                occurredAt: '2026-11-23T00:00:00Z'
+              summary:
+                unassistedCorrect: 1
+                unassistedWrong: 0
+                hintedCorrect: 0
+                unknownIndependenceCount: 0
+                unresolvedCount: 0
+              page: 1
+              pageSize: 20
+              total: 1
+            requestId: 0f3a5f4c-6f3e-4f4f-9a3f-0f0f0f0f0f0f
     listMySubmissions_200:
       description: 200 `List<SubmissionSummaryDTO>`，按 `attemptNumber` 降序
       headers:

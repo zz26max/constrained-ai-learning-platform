@@ -226,7 +226,7 @@ class AssignmentIntegrationIT {
 
         jdbc.update("UPDATE assignment_checks SET status='running', lease_token=?, lease_until=? WHERE id=?",
                 UUID.randomUUID().toString(), ts(NOW.minusSeconds(1)), accepted.checkId());
-        new CheckWorker(checkStore, checkRunner, clock, true).scan();
+        new CheckWorker(checkStore, checkRunner, clock, true, null).scan();
         await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> {
             var interrupted = checks.get(STUDENT, accepted.checkId());
             assertThat(interrupted.status()).isEqualTo("error");

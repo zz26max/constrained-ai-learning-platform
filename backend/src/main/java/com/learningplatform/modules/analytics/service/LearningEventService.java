@@ -95,4 +95,17 @@ public class LearningEventService {
         var row=row(userId,offeringId,assignmentId,chapterId,type,now,now,"{}");row.put("source","server");row.put("sourceKey",sourceKey);
         try {mapper.insert(row);} catch(org.springframework.dao.DuplicateKeyException e) {if(mapper.sourceExists(sourceKey)==0) throw e;}
     }
+
+    /**
+     * 判题事实（source=checker）。
+     *
+     * <p>V13:19 的 {@code ck_learning_source} 早已允许 {@code 'checker'}，但此前从未有代码写入。
+     * 幂等键沿用 {@code server()} 的 {@code source_event_key} 机制。</p>
+     */
+    @Transactional(isolation=Isolation.READ_COMMITTED,rollbackFor=Exception.class)
+    public void checker(String userId,String offeringId,String assignmentId,String type,String sourceKey,Instant now) {
+        if(mapper.sourceExists(sourceKey)>0) return;
+        var row=row(userId,offeringId,assignmentId,null,type,now,now,"{}");row.put("source","checker");row.put("sourceKey",sourceKey);
+        try {mapper.insert(row);} catch(org.springframework.dao.DuplicateKeyException e) {if(mapper.sourceExists(sourceKey)==0) throw e;}
+    }
 }

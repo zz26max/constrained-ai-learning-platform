@@ -24,14 +24,17 @@ public class CheckService {
     private final CourseAccess access;
     private final Clock clock;
     private final boolean enabled;
+    private final CheckRuleSnapshotStore snapshots;
 
     public CheckService(CheckStore store, AssignmentMapper assignments, CourseAccess access, Clock clock,
-                        @Value("${checks.enabled:false}") boolean enabled) {
+                        @Value("${checks.enabled:false}") boolean enabled,
+                        CheckRuleSnapshotStore snapshots) {
         this.store = store;
         this.assignments = assignments;
         this.access = access;
         this.clock = clock;
         this.enabled = enabled;
+        this.snapshots = snapshots;
     }
 
     public CheckStore.Policy policy(UserDTO user, String assignmentId) {
@@ -125,6 +128,9 @@ public class CheckService {
         for (var file : assignments.getWorkspaceFiles(workspace.id())) files.put(file.filePath(), file.content());
         String id = UUID.randomUUID().toString();
         store.enqueue(id, assignmentId, user.id(), revision, policy, files, clock.instant());
+        // 同一事务内冻结规则与主知识点：此刻的 policy.config() 就是即将执行的规则。
+        snapshots.record(id, assignmentId, user.id(), revision, policy,
+                store.checkerVersion(id), store.primaryKnowledgePoint(assignmentId));
         return new Accepted(id, "queued");
     }
 

@@ -17,14 +17,18 @@ public class CheckWorker {
     private final CheckRunner runner;
     private final Clock clock;
     private final boolean enabled;
+    /** 证据生产者；单元测试可传 null（表示不产证据）。 */
+    private final com.learningplatform.modules.analytics.AnswerEvidenceService evidence;
     private final AtomicBoolean busy = new AtomicBoolean();
 
     public CheckWorker(CheckStore store, CheckRunner runner, Clock clock,
-                       @Value("${checks.enabled:false}") boolean enabled) {
+                       @Value("${checks.enabled:false}") boolean enabled,
+                       com.learningplatform.modules.analytics.AnswerEvidenceService evidence) {
         this.store = store;
         this.runner = runner;
         this.clock = clock;
         this.enabled = enabled;
+        this.evidence = evidence;
     }
 
     @Scheduled(fixedDelayString = "${checks.poll-ms:1000}")
@@ -56,5 +60,9 @@ public class CheckWorker {
             error = Map.of("code", "RUNNER_INTERNAL_ERROR", "message", "检查环境运行失败。");
         }
         store.complete(id, token, clock.instant(), result, error);
+        // 证据生产在判题完成之后、且不与 complete 同事务：分析侧故障不得影响判题。
+        if (evidence != null) {
+            evidence.record(id);
+        }
     }
 }

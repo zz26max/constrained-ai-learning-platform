@@ -21,6 +21,20 @@ public class CheckStore {
         this.json = json;
     }
 
+    /** 判题任务创建时的主知识点（V21 回填 + 服务层保证每作业至多一个）。 */
+    String primaryKnowledgePoint(String assignmentId) {
+        return jdbc.query("""
+                SELECT knowledge_point_id FROM assignment_knowledge_points
+                WHERE assignment_id=? AND is_primary=1 LIMIT 1
+                """, (r, n) -> r.getString(1), assignmentId).stream().findFirst().orElse(null);
+    }
+
+    /** 写入时读取 check 行的 checker_version，避免在快照侧重复硬编码字面量。 */
+    String checkerVersion(String checkId) {
+        return jdbc.query("SELECT checker_version FROM assignment_checks WHERE id=?",
+                (r, n) -> r.getString(1), checkId).stream().findFirst().orElse("course-check-v1");
+    }
+
     Policy policy(String assignmentId) {
         return jdbc.query("SELECT version, config FROM assignment_check_policies WHERE assignment_id=?",
                 (r, n) -> new Policy(r.getInt("version"), readMap(r.getString("config"))), assignmentId)

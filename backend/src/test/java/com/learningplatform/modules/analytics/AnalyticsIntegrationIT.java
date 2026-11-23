@@ -137,11 +137,11 @@ class AnalyticsIntegrationIT {
         return submissionFor(offering, kp, STUDENT);
     }
     private String submissionFor(String offering,String kp,UserDTO student) {
-        var draft=createDraft(offering,"fixture");jdbc.update("INSERT INTO assignment_knowledge_points VALUES(?,?,?)",draft.id(),offering,kp);
+        var draft=createDraft(offering,"fixture");jdbc.update("INSERT INTO assignment_knowledge_points(assignment_id,offering_id,knowledge_point_id) VALUES(?,?,?)",draft.id(),offering,kp);
         assignmentService.publishAssignment(TEACHER,draft.id(),"publish");return saveAndSubmit(student,draft.id());
     }
     private TeacherAssignmentDTO publishAssignmentWithKnowledgePoint(String offering,String kp) {
-        var draft=createDraft(offering,"fixture");jdbc.update("INSERT INTO assignment_knowledge_points VALUES(?,?,?)",draft.id(),offering,kp);
+        var draft=createDraft(offering,"fixture");jdbc.update("INSERT INTO assignment_knowledge_points(assignment_id,offering_id,knowledge_point_id) VALUES(?,?,?)",draft.id(),offering,kp);
         return assignmentService.publishAssignment(TEACHER,draft.id(),"publish");
     }
     private void openWorkspace(UserDTO student,String assignmentId) {

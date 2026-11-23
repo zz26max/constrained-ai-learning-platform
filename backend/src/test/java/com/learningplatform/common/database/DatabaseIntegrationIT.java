@@ -101,9 +101,17 @@ class DatabaseIntegrationIT {
     void migrationIsAppliedOnceAndValidatedAgain() {
         assertThat(jdbcTemplate.queryForObject("SELECT VERSION()", String.class))
                 .startsWith("8.4.11");
-        assertThat(flyway.info().applied()).hasSize(20)
+        // 期望值来自 classpath 上的迁移文件，而不是写死的数量或版本列表：
+        // 新增迁移无需修改本断言，但仍严格校验"数量、版本、顺序"三者与文件逐一对应。
+        List<String> expected = MigrationVersions.onClasspath();
+        assertThat(expected).as("classpath 下发现的迁移文件").isNotEmpty();
+        assertThat(flyway.info().applied())
+                .as("已应用的迁移必须与 classpath 迁移文件逐一对齐（数量、版本、顺序）")
                 .extracting(migration -> migration.getVersion().getVersion())
-                .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20");
+                .containsExactlyElementsOf(expected);
+        assertThat(flyway.info().pending())
+                .as("迁移完成后不应存在未应用的迁移")
+                .isEmpty();
         Integer checksum = flyway.info().applied()[0].getChecksum();
         assertThat(flyway.migrate().migrationsExecuted).isZero();
         assertThat(flyway.info().applied()[0].getChecksum()).isEqualTo(checksum);
