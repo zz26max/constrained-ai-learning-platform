@@ -1,0 +1,470 @@
+/* 学习证据页：延续知识库的黑白灰与克制留白，不用卡片堆叠与仪表盘图块。 */
+
+.evidence-page {
+  max-width: 880px;
+  margin: 0 auto;
+  /* 底部留出固定导航 + 安全区，避免最后一条记录被遮住 */
+  padding: 32px 24px calc(96px + env(safe-area-inset-bottom, 0px));
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+
+.evidence-head h1 {
+  margin: 0 0 8px;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.evidence-lede {
+  margin: 0;
+  max-width: 62ch;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.75;
+}
+
+/* ---------- 统计：flex 自适应，末项拉伸填满，不留空格 ---------- */
+.evidence-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
+  margin: 24px 0 8px;
+  background: var(--line);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.summary-cell {
+  display: flex;
+  flex: 1 1 150px;
+  flex-direction: column;
+  gap: 3px;
+  padding: 13px 16px;
+  background: var(--surface);
+}
+
+.summary-value {
+  font-size: 22px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.summary-label {
+  font-size: 12px;
+  color: var(--ink);
+}
+
+.summary-hint {
+  font-size: 11px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.summary-footnote {
+  margin: 0 0 20px;
+  max-width: 68ch;
+  font-size: 11px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+
+/* ---------- 筛选 ---------- */
+.evidence-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.evidence-filter button {
+  padding: 5px 11px;
+  font-size: 12px;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.evidence-filter button[aria-pressed='true'] {
+  color: var(--ink);
+  border-color: var(--line-strong);
+  background: var(--sunken);
+}
+
+.evidence-filter button:focus-visible,
+.evidence-link:focus-visible,
+.row-summary:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* ---------- 空态 ---------- */
+.evidence-empty {
+  padding: 40px 0 8px;
+  border-top: 1px solid var(--line);
+}
+
+.evidence-empty h2 {
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.evidence-empty p {
+  margin: 0;
+  max-width: 56ch;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.evidence-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+/* ---------- 列表：默认只显示一行结论，详情按需展开 ---------- */
+.evidence-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.evidence-row {
+  border-bottom: 1px solid var(--line);
+}
+
+.row-details > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.row-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.row-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 0;
+}
+
+.row-summary:hover .row-headline {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.row-headline {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.row-point {
+  color: var(--muted);
+}
+
+.row-time {
+  font-variant-numeric: tabular-nums;
+}
+
+.row-badge {
+  padding: 1px 7px;
+  font-size: 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+}
+
+.row-badge[data-tone='muted'] {
+  color: var(--muted);
+  border-color: var(--line);
+}
+
+.row-body {
+  padding: 4px 0 16px;
+}
+
+.row-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px 20px;
+  margin: 0 0 10px;
+}
+
+.row-facts div {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.row-facts dt {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.row-facts dd {
+  margin: 0;
+  font-size: 13px;
+}
+
+.row-facts dd[data-tone='positive'] {
+  color: var(--green);
+}
+
+.row-facts dd[data-tone='caution'] {
+  color: var(--orange);
+}
+
+.row-facts dd[data-tone='muted'] {
+  color: var(--muted);
+}
+
+.row-note {
+  margin: 0 0 6px;
+  max-width: 62ch;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+
+.row-actions {
+  margin: 12px 0 0;
+}
+
+/* ---------- 链接按钮 ---------- */
+.evidence-link {
+  display: inline-block;
+  padding: 6px 13px;
+  font-size: 12px;
+  color: var(--ink);
+  text-decoration: none;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.evidence-link.primary {
+  color: var(--surface);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.evidence-link:hover {
+  border-color: var(--ink);
+}
+
+.evidence-link.primary:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+/* ---------- 分页 ---------- */
+.evidence-pager {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 22px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.evidence-pager button {
+  padding: 6px 12px;
+  font-size: 12px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.evidence-pager button[disabled] {
+  color: var(--muted);
+  border-color: var(--line);
+  cursor: not-allowed;
+}
+
+/* ---------- 窄屏 ---------- */
+@media (max-width: 640px) {
+  .evidence-page {
+    padding: 20px 16px calc(104px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .summary-cell {
+    flex: 1 1 44%;
+    padding: 11px 13px;
+  }
+
+  .summary-value {
+    font-size: 20px;
+  }
+
+  /* 三项：前两项各占半行，第三项整行拉伸，不留空格 */
+  .summary-cell:last-child:nth-child(odd) {
+    flex-basis: 100%;
+  }
+
+  .row-summary {
+    padding: 11px 0;
+  }
+
+  .row-facts {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .evidence-filter button,
+  .evidence-link,
+  .evidence-pager button {
+    transition: none;
+  }
+}
+
+/* ---------- 3×3 矩阵 ---------- */
+.evidence-scope {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  max-width: 62ch;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--muted);
+  background: var(--sunken);
+  border-left: 2px solid var(--line-strong);
+}
+
+.evidence-matrix {
+  margin: 24px 0 20px;
+}
+
+.matrix-title {
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.matrix-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  table-layout: fixed;
+}
+
+.matrix-table th,
+.matrix-table td {
+  padding: 8px 6px;
+  text-align: right;
+  border-bottom: 1px solid var(--line);
+}
+
+.matrix-table thead th {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+  border-bottom-color: var(--line-strong);
+}
+
+.matrix-table tbody th,
+.matrix-table tfoot th {
+  text-align: left;
+  font-weight: 400;
+  font-size: 12px;
+}
+
+.matrix-table .matrix-corner {
+  text-align: left;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.matrix-table .matrix-total-col {
+  color: var(--muted);
+  border-left: 1px solid var(--line);
+}
+
+.matrix-table tfoot td,
+.matrix-table tfoot th {
+  color: var(--muted);
+  border-bottom: none;
+}
+
+.matrix-table tbody tr:hover td,
+.matrix-table tbody tr:hover th {
+  background: var(--sunken);
+}
+
+.matrix-summary {
+  margin: 10px 0 8px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--ink);
+}
+
+.matrix-summary strong {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.matrix-notes {
+  margin: 0;
+  padding-left: 16px;
+  max-width: 66ch;
+  list-style: disc;
+}
+
+.matrix-notes li {
+  margin: 4px 0;
+  font-size: 11px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 640px) {
+  .matrix-table {
+    font-size: 12px;
+  }
+
+  .matrix-table th,
+  .matrix-table td {
+    padding: 7px 4px;
+  }
+
+  .matrix-table tbody th,
+  .matrix-table tfoot th {
+    font-size: 11px;
+  }
+
+  .matrix-notes {
+    padding-left: 14px;
+  }
+}

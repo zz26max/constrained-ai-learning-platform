@@ -7573,22 +7573,120 @@ components:
           doneCount: 2
           archivedIncompleteCount: 1
       description: 作业列表。summary 的统计范围独立于 filter 和分页；示例为 all 筛选的越界页，items 为空但 total 与 summary 保留真实总数。
-    KnowledgeEvidenceSummary:
+    JudgingEvidenceMatrix:
       type: object
       additionalProperties: false
+      description: 判题结果 × 辅导介入的 3×3 计数。按 answer_evidence 行计数（不 JOIN 辅导事件），每条当前证据恰好进入一格，因此九格之和恒等于
+        total。unresolvedCount 不属于本矩阵，不参与求和。矩阵在过滤条件下与列表同源，且不受分页影响。
       properties:
-        unassistedCorrect: {type: integer, minimum: 0, maximum: 2147483647}
-        unassistedWrong: {type: integer, minimum: 0, maximum: 2147483647}
-        hintedCorrect: {type: integer, minimum: 0, maximum: 2147483647}
-        unknownIndependenceCount: {type: integer, minimum: 0, maximum: 2147483647}
-        unresolvedCount: {type: integer, minimum: 0, maximum: 2147483647}
+        passedUnobserved:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          description: 全部规则通过，且平台未观察到辅导介入（independence=unassisted，政策已启用）。
+        passedObserved:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          description: 全部规则通过，且观察到辅导介入（independence 为 hinted 或 assisted）。
+        passedUnknown:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          description: 全部规则通过，但介入情况不明（含尚未对账的临时态）。
+        failedUnobserved:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          description: 存在未通过规则，且未观察到辅导介入。
+        failedObserved:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          description: 存在未通过规则，且观察到辅导介入（含使用提示后未通过）。
+        failedUnknown:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          description: 存在未通过规则，但介入情况不明。
+        invalidUnobserved:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          description: 无有效判题结果，且未观察到辅导介入。
+        invalidObserved:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          description: 无有效判题结果，且观察到辅导介入。
+        invalidUnknown:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          description: 无有效判题结果，但介入情况不明。
+        total:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          description: 同一过滤条件下的当前证据总数，等于九格之和。
       required:
+      - passedUnobserved
+      - passedObserved
+      - passedUnknown
+      - failedUnobserved
+      - failedObserved
+      - failedUnknown
+      - invalidUnobserved
+      - invalidObserved
+      - invalidUnknown
+      - total
+    JudgingEvidenceSummary:
+      type: object
+      additionalProperties: false
+      description: 学习证据汇总。matrix 为权威的二维统计；unresolvedCount 是独立维度，表示独立性尚未对账的条数（由
+        ck_answer_evidence_provisional 保证其独立性必为 unknown，因此它是 unknown 列的子集，且不参与矩阵求和）。其余四个字段为兼容字段，请改用
+        matrix。
+      properties:
+        matrix: {$ref: '#/components/schemas/JudgingEvidenceMatrix'}
+        unresolvedCount:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          description: 独立性尚未对账（independence_resolved=0）的当前证据条数。这些记录一定落在 matrix 的 unknown 列，但不额外计入九格。
+        unassistedCorrect:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          deprecated: true
+          description: 兼容字段，等于 matrix.passedUnobserved。将在后续版本移除，请改用 matrix。
+        unassistedWrong:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          deprecated: true
+          description: 兼容字段，等于 matrix.failedUnobserved。将在后续版本移除，请改用 matrix。
+        hintedCorrect:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          deprecated: true
+          description: 兼容字段，等于 outcome=correct 且 independence=hinted 的条数；它只是 matrix.passedObserved
+            的一部分（不含 assisted）。将在后续版本移除，请改用 matrix。
+        unknownIndependenceCount:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          deprecated: true
+          description: 兼容字段，等于 matrix 的 unknown 列合计（passedUnknown + failedUnknown + invalidUnknown）。将在后续版本移除，请改用
+            matrix。
+      required:
+      - matrix
+      - unresolvedCount
       - unassistedCorrect
       - unassistedWrong
       - hintedCorrect
       - unknownIndependenceCount
-      - unresolvedCount
-    KnowledgeEvidenceItem:
+    JudgingEvidenceItem:
       type: object
       additionalProperties: false
       properties:
@@ -7619,15 +7717,15 @@ components:
       - failedRuleIds
       - workspaceRevision
       - occurredAt
-    KnowledgeEvidencePage:
+    JudgingEvidencePage:
       type: object
       additionalProperties: false
       properties:
         items:
           type: array
-          items: {$ref: '#/components/schemas/KnowledgeEvidenceItem'}
+          items: {$ref: '#/components/schemas/JudgingEvidenceItem'}
           minItems: 0
-        summary: {$ref: '#/components/schemas/KnowledgeEvidenceSummary'}
+        summary: {$ref: '#/components/schemas/JudgingEvidenceSummary'}
         page: {type: integer, minimum: 1, maximum: 2147483647}
         pageSize: {type: integer, minimum: 1, maximum: 100}
         total: {type: integer, minimum: 0, maximum: 2147483647}
@@ -7641,7 +7739,7 @@ components:
       type: object
       additionalProperties: false
       properties:
-        data: {$ref: '#/components/schemas/KnowledgeEvidencePage'}
+        data: {$ref: '#/components/schemas/JudgingEvidencePage'}
         requestId: {type: string, maxLength: 64, minLength: 1}
       required:
       - data

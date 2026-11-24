@@ -44,7 +44,7 @@ public class MyKnowledgeEvidenceService {
         var items = rows.stream().map(this::toItem).toList();
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("items", items);
-        body.put("summary", store.summaryForStudent(user.id()));
+        body.put("summary", store.summaryForStudent(user.id(), normalized));
         body.put("page", page);
         body.put("pageSize", pageSize);
         body.put("total", store.countForStudent(user.id(), normalized));

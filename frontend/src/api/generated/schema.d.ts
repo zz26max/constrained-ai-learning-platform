@@ -284,6 +284,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/knowledge-evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * listMyKnowledgeEvidence
+         * @description 权限：学生本人。请求约定：`knowledgePointId?,page,pageSize`。结果约定：200 `KnowledgeEvidencePage`，只含当前学生本人、当前生效（`isCurrent=1`）的判题证据，按 `occurredAt` 降序。响应不含掌握概率、班级对比、排名或他人标识。业务规则以 DEVELOPMENT.md 为准。
+         */
+        get: operations["listMyKnowledgeEvidence"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/learning-position": {
         parameters: {
             query?: never;
@@ -3560,6 +3580,84 @@ export interface components {
                 archivedIncompleteCount: number;
             };
         };
+        /** @description 判题结果 × 辅导介入的 3×3 计数。按 answer_evidence 行计数（不 JOIN 辅导事件），每条当前证据恰好进入一格，因此九格之和恒等于 total。unresolvedCount 不属于本矩阵，不参与求和。矩阵在过滤条件下与列表同源，且不受分页影响。 */
+        JudgingEvidenceMatrix: {
+            /** @description 全部规则通过，且平台未观察到辅导介入（independence=unassisted，政策已启用）。 */
+            passedUnobserved: number;
+            /** @description 全部规则通过，且观察到辅导介入（independence 为 hinted 或 assisted）。 */
+            passedObserved: number;
+            /** @description 全部规则通过，但介入情况不明（含尚未对账的临时态）。 */
+            passedUnknown: number;
+            /** @description 存在未通过规则，且未观察到辅导介入。 */
+            failedUnobserved: number;
+            /** @description 存在未通过规则，且观察到辅导介入（含使用提示后未通过）。 */
+            failedObserved: number;
+            /** @description 存在未通过规则，但介入情况不明。 */
+            failedUnknown: number;
+            /** @description 无有效判题结果，且未观察到辅导介入。 */
+            invalidUnobserved: number;
+            /** @description 无有效判题结果，且观察到辅导介入。 */
+            invalidObserved: number;
+            /** @description 无有效判题结果，但介入情况不明。 */
+            invalidUnknown: number;
+            /** @description 同一过滤条件下的当前证据总数，等于九格之和。 */
+            total: number;
+        };
+        /** @description 学习证据汇总。matrix 为权威的二维统计；unresolvedCount 是独立维度，表示独立性尚未对账的条数（由 ck_answer_evidence_provisional 保证其独立性必为 unknown，因此它是 unknown 列的子集，且不参与矩阵求和）。其余四个字段为兼容字段，请改用 matrix。 */
+        JudgingEvidenceSummary: {
+            matrix: components["schemas"]["JudgingEvidenceMatrix"];
+            /** @description 独立性尚未对账（independence_resolved=0）的当前证据条数。这些记录一定落在 matrix 的 unknown 列，但不额外计入九格。 */
+            unresolvedCount: number;
+            /**
+             * @deprecated
+             * @description 兼容字段，等于 matrix.passedUnobserved。将在后续版本移除，请改用 matrix。
+             */
+            unassistedCorrect: number;
+            /**
+             * @deprecated
+             * @description 兼容字段，等于 matrix.failedUnobserved。将在后续版本移除，请改用 matrix。
+             */
+            unassistedWrong: number;
+            /**
+             * @deprecated
+             * @description 兼容字段，等于 outcome=correct 且 independence=hinted 的条数；它只是 matrix.passedObserved 的一部分（不含 assisted）。将在后续版本移除，请改用 matrix。
+             */
+            hintedCorrect: number;
+            /**
+             * @deprecated
+             * @description 兼容字段，等于 matrix 的 unknown 列合计（passedUnknown + failedUnknown + invalidUnknown）。将在后续版本移除，请改用 matrix。
+             */
+            unknownIndependenceCount: number;
+        };
+        JudgingEvidenceItem: {
+            knowledgePointId: components["schemas"]["UUID"];
+            knowledgePointTitle?: string | null;
+            assignmentId: components["schemas"]["UUID"];
+            assignmentTitle?: string | null;
+            /** @enum {string} */
+            outcome: "correct" | "wrong" | "not_applicable";
+            /** @enum {string} */
+            independence: "unassisted" | "hinted" | "assisted" | "unknown";
+            independenceBasis: string;
+            /** @enum {integer} */
+            independenceResolved: 0 | 1;
+            evidenceQuality: string;
+            failedRuleIds: string[];
+            errorClass?: string | null;
+            workspaceRevision: number;
+            occurredAt: components["schemas"]["Timestamp"];
+        };
+        JudgingEvidencePage: {
+            items: components["schemas"]["JudgingEvidenceItem"][];
+            summary: components["schemas"]["JudgingEvidenceSummary"];
+            page: number;
+            pageSize: number;
+            total: number;
+        };
+        Response_listMyKnowledgeEvidence: {
+            data: components["schemas"]["JudgingEvidencePage"];
+            requestId: string;
+        };
         SubmissionPage: {
             items: components["schemas"]["SubmissionSummaryDTO"][];
             page: number;
@@ -5475,6 +5573,51 @@ export interface components {
                 "application/json": components["schemas"]["Failure_OFFERING_ARCHIVED"] | components["schemas"]["Failure_WORKSPACE_CONFLICT"] | components["schemas"]["Failure_ASSIGNMENT_ARCHIVED"] | components["schemas"]["Failure_SUBMISSION_CLOSED"] | components["schemas"]["Failure_RESUBMIT_NOT_ALLOWED"] | components["schemas"]["Failure_ATTEMPT_LIMIT_REACHED"] | components["schemas"]["Failure_RESUBMIT_AFTER_REVIEW"];
             };
         };
+        /** @description 200 `KnowledgeEvidencePage`；只含当前学生本人的当前生效判题证据，按 `occurredAt` 降序 */
+        listMyKnowledgeEvidence_200: {
+            headers: {
+                "X-Request-ID": components["headers"]["XRequestID"];
+                "Cache-Control": components["headers"]["CacheControl"];
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "data": {
+                 *         "items": [
+                 *           {
+                 *             "knowledgePointId": "00000000-0000-4000-8000-000000000510",
+                 *             "knowledgePointTitle": "文档结构",
+                 *             "assignmentId": "00000000-0000-4000-8000-000000000610",
+                 *             "assignmentTitle": "示例练习：补全首页的移动端声明",
+                 *             "outcome": "correct",
+                 *             "independence": "unassisted",
+                 *             "independenceBasis": "no_hint_policy_enabled_at_submit",
+                 *             "independenceResolved": 1,
+                 *             "evidenceQuality": "valid_unassisted",
+                 *             "failedRuleIds": [],
+                 *             "errorClass": null,
+                 *             "workspaceRevision": 1,
+                 *             "occurredAt": "2026-11-23T00:00:00Z"
+                 *           }
+                 *         ],
+                 *         "summary": {
+                 *           "unassistedCorrect": 1,
+                 *           "unassistedWrong": 0,
+                 *           "hintedCorrect": 0,
+                 *           "unknownIndependenceCount": 0,
+                 *           "unresolvedCount": 0
+                 *         },
+                 *         "page": 1,
+                 *         "pageSize": 20,
+                 *         "total": 1
+                 *       },
+                 *       "requestId": "0f3a5f4c-6f3e-4f4f-9a3f-0f0f0f0f0f0f"
+                 *     }
+                 */
+                "application/json": components["schemas"]["Response_listMyKnowledgeEvidence"];
+            };
+        };
         /** @description 200 `List<SubmissionSummaryDTO>`，按 `attemptNumber` 降序 */
         listMySubmissions_200: {
             headers: {
@@ -6767,6 +6910,32 @@ export interface operations {
             406: components["responses"]["getCsrfToken_406"];
             409: components["responses"]["updateChapterProgress_409"];
             415: components["responses"]["login_415"];
+            422: components["responses"]["getCsrfToken_422"];
+            500: components["responses"]["getCsrfToken_500"];
+            503: components["responses"]["getCsrfToken_503"];
+        };
+    };
+    listMyKnowledgeEvidence: {
+        parameters: {
+            query?: {
+                knowledgePointId?: components["schemas"]["UUID"];
+                page?: number;
+                pageSize?: number;
+            };
+            header?: {
+                "X-Request-ID"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["listMyKnowledgeEvidence_200"];
+            400: components["responses"]["getCsrfToken_400"];
+            401: components["responses"]["logout_401"];
+            403: components["responses"]["getMe_403"];
+            404: components["responses"]["logout_404"];
+            406: components["responses"]["getCsrfToken_406"];
             422: components["responses"]["getCsrfToken_422"];
             500: components["responses"]["getCsrfToken_500"];
             503: components["responses"]["getCsrfToken_503"];

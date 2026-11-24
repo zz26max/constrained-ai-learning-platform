@@ -303,7 +303,68 @@ public class AnswerEvidenceStore {
     // 学生只读查询（T3）
     // ------------------------------------------------------------------
 
-    /** 当前学生本人的证据；{@code knowledgePointId} 可空表示不过滤。 */
+    /**
+     * 学习证据汇总：判题结果 × 辅导介入 的 3×3 矩阵。
+     *
+     * <p>口径约定（与《可行性评估 v2》一致）：</p>
+     * <ul>
+     *   <li>按 {@code answer_evidence} **行**计数，不 JOIN 辅导事件表 → 一条证据只入一格</li>
+     *   <li>九格一律 {@code COALESCE(SUM(CASE …),0)}：空集时 {@code SUM} 返回 NULL</li>
+     *   <li>{@code total} 用 {@code COUNT(*)}（空集返回 0，不是 NULL）</li>
+     *   <li>{@code unresolvedCount} 独立统计，不参与九格求和；由
+     *       {@code ck_answer_evidence_provisional} 保证它只可能落在 unknown 列</li>
+     *   <li>过滤条件与 {@link #listForStudent} 完全一致（同源），因此筛选与分页口径一致</li>
+     * </ul>
+     */
+    public Map<String, Object> summaryForStudent(String studentId, String knowledgePointId) {
+        String filter = knowledgePointId == null ? "" : " AND knowledge_point_id=? ";
+        var args = new java.util.ArrayList<Object>();
+        args.add(studentId);
+        if (knowledgePointId != null) {
+            args.add(knowledgePointId);
+        }
+        Map<String, Object> row = jdbc.queryForMap("""
+                SELECT
+                  COALESCE(SUM(CASE WHEN outcome='correct'        AND independence='unassisted'            THEN 1 ELSE 0 END),0) AS passedUnobserved,
+                  COALESCE(SUM(CASE WHEN outcome='correct'        AND independence IN ('hinted','assisted') THEN 1 ELSE 0 END),0) AS passedObserved,
+                  COALESCE(SUM(CASE WHEN outcome='correct'        AND independence='unknown'               THEN 1 ELSE 0 END),0) AS passedUnknown,
+                  COALESCE(SUM(CASE WHEN outcome='wrong'          AND independence='unassisted'            THEN 1 ELSE 0 END),0) AS failedUnobserved,
+                  COALESCE(SUM(CASE WHEN outcome='wrong'          AND independence IN ('hinted','assisted') THEN 1 ELSE 0 END),0) AS failedObserved,
+                  COALESCE(SUM(CASE WHEN outcome='wrong'          AND independence='unknown'               THEN 1 ELSE 0 END),0) AS failedUnknown,
+                  COALESCE(SUM(CASE WHEN outcome='not_applicable' AND independence='unassisted'            THEN 1 ELSE 0 END),0) AS invalidUnobserved,
+                  COALESCE(SUM(CASE WHEN outcome='not_applicable' AND independence IN ('hinted','assisted') THEN 1 ELSE 0 END),0) AS invalidObserved,
+                  COALESCE(SUM(CASE WHEN outcome='not_applicable' AND independence='unknown'               THEN 1 ELSE 0 END),0) AS invalidUnknown,
+                  COUNT(*) AS total,
+                  COALESCE(SUM(CASE WHEN independence='unassisted' AND outcome='correct' THEN 1 ELSE 0 END),0) AS unassistedCorrect,
+                  COALESCE(SUM(CASE WHEN independence='unassisted' AND outcome='wrong'   THEN 1 ELSE 0 END),0) AS unassistedWrong,
+                  COALESCE(SUM(CASE WHEN independence='hinted'     AND outcome='correct' THEN 1 ELSE 0 END),0) AS hintedCorrect,
+                  COALESCE(SUM(CASE WHEN independence='unknown' THEN 1 ELSE 0 END),0) AS unknownIndependenceCount,
+                  COALESCE(SUM(CASE WHEN independence_resolved=0 THEN 1 ELSE 0 END),0) AS unresolvedCount
+                FROM answer_evidence WHERE student_id=? AND is_current=1
+                """ + filter, args.toArray());
+
+        var matrix = new java.util.LinkedHashMap<String, Object>();
+        for (String key : MATRIX_KEYS) {
+            matrix.put(key, row.get(key));
+        }
+        matrix.put("total", row.get("total"));
+
+        var summary = new java.util.LinkedHashMap<String, Object>();
+        summary.put("matrix", matrix);
+        summary.put("unresolvedCount", row.get("unresolvedCount"));
+        // 兼容字段：保留至 T5 之后，调用方应改用 matrix。
+        summary.put("unassistedCorrect", row.get("unassistedCorrect"));
+        summary.put("unassistedWrong", row.get("unassistedWrong"));
+        summary.put("hintedCorrect", row.get("hintedCorrect"));
+        summary.put("unknownIndependenceCount", row.get("unknownIndependenceCount"));
+        return summary;
+    }
+
+    /** 矩阵九格键，顺序与契约一致。 */
+    static final List<String> MATRIX_KEYS = List.of(
+            "passedUnobserved", "passedObserved", "passedUnknown",
+            "failedUnobserved", "failedObserved", "failedUnknown",
+            "invalidUnobserved", "invalidObserved", "invalidUnknown");
     public List<Map<String, Object>> listForStudent(String studentId, String knowledgePointId,
                                                    int offset, int limit) {
         String filter = knowledgePointId == null ? "" : " AND e.knowledge_point_id=? ";
@@ -340,19 +401,6 @@ public class AnswerEvidenceStore {
                 WHERE student_id=? AND is_current=1 AND knowledge_point_id=?
                 """, Integer.class, studentId, knowledgePointId);
         return count == null ? 0 : count;
-    }
-
-    /** 汇总：未受助正确/错误、有提示正确、无法判断的条数（均为 current 且已确定）。 */
-    public Map<String, Object> summaryForStudent(String studentId) {
-        return jdbc.queryForMap("""
-                SELECT
-                  COALESCE(SUM(CASE WHEN independence='unassisted' AND outcome='correct' THEN 1 ELSE 0 END),0) AS unassistedCorrect,
-                  COALESCE(SUM(CASE WHEN independence='unassisted' AND outcome='wrong'   THEN 1 ELSE 0 END),0) AS unassistedWrong,
-                  COALESCE(SUM(CASE WHEN independence='hinted'     AND outcome='correct' THEN 1 ELSE 0 END),0) AS hintedCorrect,
-                  COALESCE(SUM(CASE WHEN independence='unknown' THEN 1 ELSE 0 END),0) AS unknownIndependenceCount,
-                  COALESCE(SUM(CASE WHEN independence_resolved=0 THEN 1 ELSE 0 END),0) AS unresolvedCount
-                FROM answer_evidence WHERE student_id=? AND is_current=1
-                """, studentId);
     }
 
     // ------------------------------------------------------------------

@@ -21,7 +21,7 @@ import AssignmentEditor from '../features/assignments/AssignmentEditor.vue'
 import TeacherFeedbackEditor from '../features/assignments/TeacherFeedbackEditor.vue'
 import NotificationCenter from '../features/student/visual/StudentMessages.vue'
 import StudentHomePage from '../features/student/visual/StudentHome.vue'
-import LearningRecordsPage from '../features/student/visual/StudentRecords.vue'
+import StudentRecordsHub from '../features/student/visual/StudentRecordsHub.vue'
 import NoticeListPage from '../features/notices/NoticeListPage.vue'
 import NoticeDetailPage from '../features/notices/NoticeDetailPage.vue'
 import AssignmentCalendar from '../features/calendar/AssignmentCalendar.vue'
@@ -83,8 +83,9 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true, title: '学习空间 · 会话联调页' },
   },
   { name: 'student-home', path: '/student/home', component: StudentHomePage, meta: { requiresAuth: true, requiresRole: 'student', title: '首页 · 学习空间' } },
-  { name: 'student-progress-select', path: '/student/progress', component: LearningRecordsPage, meta: { requiresAuth: true, requiresRole: 'student', title: '学习记录 · 学习空间' } },
-  { name: 'student-progress', path: '/student/progress/:offeringId', component: LearningRecordsPage, meta: { requiresAuth: true, requiresRole: 'student', title: '学习记录 · 学习空间' } },
+  { name: 'student-progress-select', path: '/student/progress', component: StudentRecordsHub, meta: { requiresAuth: true, requiresRole: 'student', title: '学习记录 · 学习空间' } },
+  { name: 'student-progress', path: '/student/progress/:offeringId', component: StudentRecordsHub, meta: { requiresAuth: true, requiresRole: 'student', title: '学习记录 · 学习空间' } },
+  { name: 'student-evidence', path: '/student/evidence', component: StudentRecordsHub, meta: { requiresAuth: true, requiresRole: 'student', title: '学习证据 · 学习空间' } },
   { name: 'student-notices', path: '/student/offerings/:offeringId/notices', component: NoticeListPage, meta: { requiresAuth: true, requiresRole: 'student', title: '课程公告 · 学习空间' } },
   { name: 'student-notice', path: '/student/notices/:noticeId', component: NoticeDetailPage, meta: { requiresAuth: true, requiresRole: 'student', title: '公告详情 · 学习空间' } },
   { name: 'courses', path: '/course', component: CourseListPage, meta: { requiresAuth: true, requiresRole: 'student', title: '我的课程 · 学习空间' } },

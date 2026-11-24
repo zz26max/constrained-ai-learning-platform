@@ -6,6 +6,7 @@ import { feedbackHandlers, resetMockFeedbackState } from './feedback'
 import { dashboardHandlers, resetMockDashboardState } from './dashboard'
 import { tutoringHandlers, resetMockTutoringState } from './tutoring'
 import { analyticsHandlers, resetMockAnalyticsState } from './analytics'
+import { evidenceHandlers } from './evidence'
 import { applySetCookies, currentCookies, resetMockCookies } from './jar'
 import { MockNotImplementedError, toTransportResponse, type MockHandler } from './types'
 import { resetSharedMembers } from './shared-state'
@@ -22,6 +23,7 @@ const handlers: Record<string, MockHandler> = {
   ...dashboardHandlers,
   ...tutoringHandlers,
   ...analyticsHandlers,
+  ...evidenceHandlers,
 }
 
 function findHandler(operationId: string): MockHandler | undefined {
