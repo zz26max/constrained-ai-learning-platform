@@ -91,7 +91,7 @@
 .student-release :is(.sr-courses,.sr-tasks,.sr-records,.sr-calendar) .button.secondary {background:var(--sr-surface);border:1px solid var(--sr-line-strong);color:var(--sr-brand)}
 .student-release :is(.sr-courses,.sr-tasks,.sr-records,.sr-calendar) .button.secondary:not(:disabled):hover {border-color:var(--sr-brand);background:var(--sr-brand-soft)}
 
-/* ===== 我的作业：无框行，截止 / 作业与课程 / 状态 / 动作 ===== */
+/* ===== 我的作业：细分隔线行，截止 / 作业与课程 / 状态 / 动作 ===== */
 .student-release .sr-tasks .page-head {margin:0 0 8px}
 .student-release .sr-tasks .page-summary {font-size:13px}
 .student-release .sr-tasks .filter-tabs {display:flex;gap:4px;margin:0 0 12px;box-shadow:inset 0 -1px 0 var(--sr-line);overflow-x:auto;scrollbar-width:none}
@@ -100,39 +100,39 @@
 .student-release .sr-tasks .filter-tabs button[aria-pressed=true] {color:var(--sr-ink);font-weight:600;border-bottom-color:var(--sr-brand)}
 .student-release .sr-tasks .filter-tabs button span {margin-left:6px;color:var(--sr-muted);font-size:12px;font-weight:400;font-variant-numeric:tabular-nums}
 .student-release .sr-tasks .filter-tabs button[aria-pressed=true] span {color:var(--sr-brand)}
-.student-release .sr-tasks .task-toolbar {display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 20px;margin:0 0 4px}
-.student-release .sr-tasks .task-toolbar>.ui-select:first-child {width:min(320px,100%)}
-.student-release .sr-tasks .task-toolbar>.ui-select:nth-child(2) {width:172px}
-.student-release .sr-tasks .task-hint {margin:8px 0 0}
-.student-release .sr-tasks section.task-table {padding:0;background:none;border:0;border-radius:0;box-shadow:none}
-.student-release .sr-tasks .task-table-row {display:grid;grid-template-columns:118px minmax(0,1fr) 200px auto;gap:24px;align-items:center;padding:18px 0;border:0;color:var(--sr-ink)}
-.student-release .sr-tasks .task-table-row:hover {background:none}
-.student-release .sr-tasks .t-due {display:grid;gap:1px;min-width:0;font-variant-numeric:tabular-nums}
-.student-release .sr-tasks .t-due b {font-size:14px;font-weight:600;color:var(--sr-ink)}
-.student-release .sr-tasks .t-due .meta {font-size:13px;color:var(--sr-muted)}
-.student-release .sr-tasks .rel {font-size:13px;color:var(--sr-muted);white-space:nowrap}
-.student-release .sr-tasks .rel[data-tone=overdue] {color:var(--sr-warn);font-weight:600}
-.student-release .sr-tasks .rel[data-tone=soon] {color:var(--sr-brand);font-weight:600}
-.student-release .sr-tasks .t-main {display:grid;gap:3px;min-width:0}
-.student-release .sr-tasks .task-title {color:var(--sr-ink);font-size:15px;font-weight:600;line-height:1.5;overflow-wrap:anywhere}
-.student-release .sr-tasks .task-title:hover {color:var(--sr-brand)}
-.student-release .sr-tasks .t-meta {font-size:13px;color:var(--sr-muted);overflow-wrap:anywhere}
-.student-release .sr-tasks .task-table-row .vc-task-state {font-size:13px;gap:2px 10px;align-items:flex-start;min-width:0}
-.student-release .sr-tasks .task-table-row .vc-process {font-size:13px}
-.student-release .sr-tasks .task-table-row .vc-permission {font-size:13px}
-.student-release .sr-tasks .task-table-row>.button {justify-self:end;display:inline-flex;align-items:center;min-height:44px;min-width:0;padding:0 2px;border:0;border-radius:0;background:none;box-shadow:none;color:var(--sr-brand);font-size:14px;font-weight:600;white-space:nowrap}
-.student-release .sr-tasks .task-table-row>.button:hover {background:none;text-decoration:underline;text-underline-offset:3px}
-.student-release .sr-tasks .task-group-heading {margin:0;padding:24px 0 2px;font-size:13px;font-weight:600;letter-spacing:.3px;color:var(--sr-muted);background:none;border:0;box-shadow:none}
-.student-release .sr-tasks .task-group-heading[data-group=open] {color:var(--sr-brand)}
-.student-release .sr-tasks .task-group-heading[data-group=closed] {color:var(--sr-warn)}
-.student-release .sr-tasks .task-group-heading+.task-table-row {padding-top:8px}
-.student-release .sr-tasks .empty-state {padding:36px 20px;text-align:center;border:1px dashed var(--sr-line-strong);border-radius:var(--sr-r-m)}
-.student-release .sr-tasks .empty-state h2 {font-size:15px;margin:0 0 4px}
-.student-release .sr-tasks .empty-state p {margin:0 0 14px;font-size:14px;color:var(--sr-muted)}
-.student-release .sr-tasks .pagination {display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:20px;padding-top:14px;border-top:1px solid var(--sr-line)}
-.student-release .sr-tasks .pagination .meta {font-size:13px;color:var(--sr-muted);font-variant-numeric:tabular-nums}
-.student-release .sr-tasks .pager {display:inline-flex;align-items:center;gap:12px}
-.student-release .sr-tasks .pager .button {min-height:36px;padding:0 12px;font-size:13px}
+.student-release .student-tasks .task-toolbar {display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 20px;margin:0 0 12px}
+.student-release .student-tasks .task-toolbar>.ui-select:first-child {width:min(320px,100%)}
+.student-release .student-tasks .task-toolbar>.ui-select:nth-child(2) {width:172px}
+.student-release .student-tasks .task-hint {margin:8px 0 0}
+.student-release .student-tasks section.task-table {padding:0;background:none;border:0;border-radius:0;box-shadow:none}
+.student-release .student-tasks .task-table-row {display:grid;grid-template-columns:118px minmax(0,1fr) 200px auto;gap:24px;align-items:center;margin:0 -12px;padding:18px 12px;border-bottom:1px solid var(--sr-line);color:var(--sr-ink)}
+.student-release .student-tasks .task-table-row:hover {background:var(--sr-sunken)}
+.student-release .student-tasks .t-due {display:grid;gap:1px;min-width:0;font-variant-numeric:tabular-nums}
+.student-release .student-tasks .t-due b {font-size:14px;font-weight:600;color:var(--sr-ink)}
+.student-release .student-tasks .t-due .meta {font-size:13px;color:var(--sr-muted)}
+.student-release .student-tasks .rel {font-size:13px;color:var(--sr-muted);white-space:nowrap}
+.student-release .student-tasks .rel[data-tone=overdue] {color:var(--sr-warn);font-weight:600}
+.student-release .student-tasks .rel[data-tone=soon] {color:var(--sr-brand);font-weight:600}
+.student-release .student-tasks .t-main {display:grid;gap:3px;min-width:0}
+.student-release .student-tasks .task-title {color:var(--sr-ink);font-size:15px;font-weight:600;line-height:1.5;overflow-wrap:anywhere}
+.student-release .student-tasks .task-title:hover {color:var(--sr-brand)}
+.student-release .student-tasks .t-meta {font-size:13px;color:var(--sr-muted);overflow-wrap:anywhere}
+.student-release .student-tasks .task-table-row .vc-task-state {font-size:13px;gap:2px 10px;align-items:flex-start;min-width:0}
+.student-release .student-tasks .task-table-row .vc-process {font-size:13px}
+.student-release .student-tasks .task-table-row .vc-permission {font-size:13px}
+.student-release .student-tasks .task-table-row>.button {justify-self:end;display:inline-flex;align-items:center;min-height:44px;min-width:0;padding:0 10px;border:0;border-radius:var(--sr-r-s);background:none;box-shadow:none;color:var(--sr-brand);font-size:14px;font-weight:600;white-space:nowrap}
+.student-release .student-tasks .task-table-row>.button:hover {background:var(--sr-brand-soft);color:var(--sr-brand-hover);text-decoration:none}
+.student-release .student-tasks .task-group-heading {margin:0 -12px;padding:24px 12px 8px;border-top:1px solid var(--sr-line-strong);font-size:13px;font-weight:600;letter-spacing:.3px;color:var(--sr-muted);background:none;box-shadow:none}
+.student-release .student-tasks .task-group-heading[data-group=open] {color:var(--sr-brand)}
+.student-release .student-tasks .task-group-heading[data-group=closed] {color:var(--sr-warn)}
+.student-release .student-tasks .task-group-heading+.task-table-row {padding-top:10px}
+.student-release .student-tasks .empty-state {padding:36px 20px;text-align:center;border:1px dashed var(--sr-line-strong);border-radius:var(--sr-r-m)}
+.student-release .student-tasks .empty-state h2 {font-size:15px;margin:0 0 4px}
+.student-release .student-tasks .empty-state p {margin:0 0 14px;font-size:14px;color:var(--sr-muted)}
+.student-release .student-tasks .pagination {display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:20px;padding-top:14px;border-top:1px solid var(--sr-line)}
+.student-release .student-tasks .pagination .meta {font-size:13px;color:var(--sr-muted);font-variant-numeric:tabular-nums}
+.student-release .student-tasks .pager {display:inline-flex;align-items:center;gap:12px}
+.student-release .student-tasks .pager .button {min-height:36px;padding:0 12px;font-size:13px}
 
 /* ===== 作业详情：左内容 + 右侧状态卡；只有状态卡带细线框 ===== */
 .student-release .sr-assignment .page-head {margin:0 0 12px}
@@ -363,7 +363,7 @@
 .student-release .sr-calendar .vx-text-action {padding:0;border:0;background:none;color:var(--sr-brand);font-size:12px;cursor:pointer}
 .student-release .sr-calendar .calendar-dialog h2 {overflow-wrap:anywhere}
 
-/* ===== 消息：按日分组的无框行，未读只加粗标题与标记 ===== */
+/* ===== 消息：按日分组的细分隔线行，未读同时用底色、侧线和文字标记 ===== */
 .student-release .sr-messages .filter-tabs {display:flex;gap:4px;margin:0 0 12px;box-shadow:inset 0 -1px 0 var(--sr-line);overflow-x:auto;scrollbar-width:none}
 .student-release .sr-messages .filter-tabs button {display:inline-flex;align-items:center;min-height:42px;padding:0 12px;border:0;border-bottom:2px solid transparent;background:none;color:var(--sr-muted);font-size:14px;white-space:nowrap;flex:none}
 .student-release .sr-messages .filter-tabs button:hover:not([aria-pressed=true]) {color:var(--sr-ink)}
@@ -373,13 +373,16 @@
 .student-release .sr-messages .notification-date:first-child {padding-top:2px}
 .student-release .sr-messages .notification-date h2 {margin:0;font-size:13px;font-weight:600;color:var(--sr-muted)}
 .student-release .sr-messages .notification-date h2 small {font-size:12px;font-weight:400}
-.student-release .sr-messages .notification-item {display:flex;gap:24px;align-items:flex-start;padding:16px 0;min-width:0}
+.student-release .sr-messages .notification-item {display:flex;gap:24px;align-items:flex-start;margin:0 -12px;padding:18px 12px;border-bottom:1px solid var(--sr-line);min-width:0}
+.student-release .sr-messages .notification-item:hover {background:var(--sr-sunken)}
+.student-release .sr-messages .notification-item.unread {background:var(--sr-sunken);box-shadow:inset 3px 0 0 var(--sr-brand)}
+.student-release .sr-messages .notification-item.unread:hover {background:var(--sr-sunken)}
 .student-release .sr-messages .notification-item>.grow {flex:1;min-width:0}
 .student-release .sr-messages .kind {display:block;font-size:12px;color:var(--sr-muted);overflow-wrap:anywhere}
 .student-release .sr-messages .notification-title {margin:2px 0;font-size:15px;font-weight:500;line-height:1.5;color:var(--sr-ink);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .student-release .sr-messages .notification-item.unread .notification-title {font-weight:700}
 .student-release .sr-messages .notification-content {margin:0;font-size:13px;line-height:1.7;color:var(--sr-muted);white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.student-release .sr-messages .m-side {display:flex;align-items:center;gap:14px;flex:none;padding-top:2px}
+.student-release .sr-messages .m-side {display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:0 14px;flex:none;max-width:100%;padding-top:2px}
 .student-release .sr-messages .notification-time {font-size:12px;color:var(--sr-muted);font-variant-numeric:tabular-nums}
 .student-release .sr-messages .unread-tag {display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--sr-brand);white-space:nowrap}
 .student-release .sr-messages .unread-tag::before {content:'';width:6px;height:6px;border-radius:50%;background:var(--sr-brand)}
@@ -656,8 +659,10 @@
 }
 
 @media (max-width:760px) {
-  .student-release .sr-messages .notification-item {flex-direction:column;gap:8px}
-  .student-release .sr-messages .m-side {width:100%;justify-content:flex-start;gap:14px}
+  .student-release .sr-messages .notification-item {flex-direction:column;gap:8px;margin:0 -8px;padding:16px 8px}
+  .student-release .sr-messages .m-side {width:100%;justify-content:flex-start;gap:0 14px;padding-top:0}
+  .student-release .sr-messages .message-full summary {min-height:44px}
+  .student-release .sr-messages .pager .button {min-height:44px}
   .student-release .sr-messages .pagination,
   .student-release .sr-help-list .pagination {flex-direction:column;align-items:flex-start;gap:10px}
   .student-release .sr-help-create .share {padding:14px}
@@ -683,11 +688,11 @@
 
 /* ===== ≤1100px：作业行两段式；课程行两段式；章节与作业侧栏落到正文后 ===== */
 @media (max-width:1100px) {
-  .student-release .sr-tasks .task-table-row {grid-template-columns:110px minmax(0,1fr) auto;grid-template-areas:"due main action" "due state action";gap:6px 20px}
-  .student-release .sr-tasks .t-due {grid-area:due}
-  .student-release .sr-tasks .t-main {grid-area:main}
-  .student-release .sr-tasks .task-table-row>.vc-task-state {grid-area:state}
-  .student-release .sr-tasks .task-table-row>.button {grid-area:action}
+  .student-release .student-tasks .task-table-row {grid-template-columns:110px minmax(0,1fr) auto;grid-template-areas:"due main action" "due state action";gap:6px 20px}
+  .student-release .student-tasks .t-due {grid-area:due}
+  .student-release .student-tasks .t-main {grid-area:main}
+  .student-release .student-tasks .task-table-row>.vc-task-state {grid-area:state}
+  .student-release .student-tasks .task-table-row>.button {grid-area:action}
   .student-release .sr-assignment .detail-grid {grid-template-columns:minmax(0,1fr);gap:32px}
   .student-release .sr-assignment .status-box {position:static}
   .student-release .sr-workspace .ws-ide-grid {flex-direction:column;min-height:auto}
@@ -702,11 +707,12 @@
 @media (max-width:760px) {
   .student-release :is(.sr-home,.sr-courses,.sr-course-home,.sr-chapter,.sr-tasks,.sr-records,.sr-calendar,.sr-messages,.sr-help-list,.sr-help-detail,.sr-help-create,.sr-workspace,.sr-tutoring) h1 {font-size:25px}
   .student-release .sr-course-home .toc-row[data-state=in_progress] {padding:16px;margin:0 -16px}
-  .student-release .sr-tasks .task-toolbar>.ui-select {flex:1 1 100%;width:auto}
-  .student-release .sr-tasks .task-table-row {grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"main main" "due action" "state action";gap:8px 12px;padding:16px 0}
-  .student-release .sr-tasks .task-table-row>.button {justify-self:end;align-self:end}
-  .student-release .sr-tasks .task-group-heading {padding:20px 0 2px}
-  .student-release .sr-tasks .pagination {flex-direction:column;align-items:flex-start;gap:10px}
+  .student-release .student-tasks .task-toolbar>.ui-select {flex:1 1 100%;width:auto}
+  .student-release .student-tasks .task-table-row {grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"main main" "due action" "state action";gap:8px 12px;margin:0 -8px;padding:16px 8px}
+  .student-release .student-tasks .task-table-row>.button {justify-self:end;align-self:end}
+  .student-release .student-tasks .task-group-heading {margin:0 -8px;padding:20px 8px 8px}
+  .student-release .student-tasks .pagination {flex-direction:column;align-items:flex-start;gap:10px}
+  .student-release .student-tasks .pager .button {min-height:44px}
   .student-release .sr-assignment .page-meta {gap:4px 12px}
   .student-release .sr-assignment .tabs {margin-bottom:16px}
   .student-release .sr-assignment .sub-row {flex-direction:column;align-items:flex-start;gap:8px}
