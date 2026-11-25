@@ -469,3 +469,69 @@ P3 将检查转为知识证据时需更新分析规则版本，并标注 source=
 本地启用前构建 `docker build -t lms-web-check:1 backend/check-runner`，以及 `docker build -f backend/check-runner/sql.Dockerfile -t lms-sql-check:1 backend/check-runner`（MySQL 8.4.11）；在忽略的本地配置中设置 `CHECKS_ENABLED=true` 后重启后端。默认关闭，不影响预览与人工批阅。执行器禁止自动拉取镜像；缺少镜像返回服务错误。Web 仅检查 HTML/CSS 静态结果，禁用学生 JavaScript，避免学生覆盖检查使用的浏览器 API。SQL 通过可信驱动传输无损 JSON，区分 NULL、NUL 与换行；输出上限 40 MiB，覆盖契约最大预期表的转义；超限属于资源错误，不作为答案错误。
 
 范围与评分含义见 DEVELOPMENT §15。检查入队事务冻结本人工作区与已发布机器规则，执行器不得持有业务事务跨进程运行。MySQL 练习库与平台数据库必须是不同的临时容器；学生身份仅有练习库 SELECT/INSERT/UPDATE/DELETE 权限，初始化身份与验证身份分离。Web 执行器不携带会话、数据库口令或 Docker socket。队列领取须原子，重启不能让 running 永久悬挂；超时、异常及正常退出均清理专属容器。不得通过拼接 shell 命令传递学生代码。
+
+## 快照缺失（snapshot）运维处置
+
+判题规则快照（`check_rule_snapshot`）冻结的是**当次判题实际使用的规则**。若它没能落盘，
+事后无法用当前规则重建——因为 `assignment_check_policies` 可以原地改写，重建出来的是"今天的规则"，
+不是"当时判给学生的那份规则"。
+
+V24 起，快照写入失败不再只打一条 WARN，而是在**同一事务**内落一条失败记录：
+
+| 字段 | 值 |
+| --- | --- |
+| `task_key` | `snapshot:<checkId>` |
+| `task_kind` | `snapshot` |
+| `quarantined` | `1`（永久隔离，不自动重试） |
+| `last_error_at` / `last_error_code` | 失败时间与异常类名 |
+| `next_attempt_at` | 置为失败时刻（不参与自动调度） |
+
+### 为什么 `quarantined = 1`
+
+快照已不可恢复，重试也不会成功。隔离后它**不再进入补偿扫描**，避免无限重试拖累队列。
+它仍然是一条可查询的事实，不是"已处理"。
+
+### 查询
+
+```sql
+-- 快照缺失总数（>0 即需要人工介入）
+SELECT COUNT(*) AS missing
+FROM evidence_task_failure
+WHERE task_kind = 'snapshot' AND quarantined = 1;
+
+-- 定位具体判题与错误
+SELECT task_key, last_error_at, last_error_code, attempts
+FROM evidence_task_failure
+WHERE task_kind = 'snapshot'
+ORDER BY last_error_at DESC
+LIMIT 50;
+
+-- 该判题的完整上下文（判题结果、学生、作业、知识点）
+SELECT c.id, c.assignment_id, c.student_id, c.workspace_revision, c.status,
+       c.result, c.error, c.completed_at
+FROM assignment_checks c
+WHERE c.id = SUBSTRING_INDEX('snapshot:<checkId>', ':', -1);
+```
+
+### 是否需要人工介入
+
+| 情况 | 处置 |
+| --- | --- |
+| 偶发 1–2 条，且 `last_error_code` 为一次性约束冲突 | 记录后观察，无需处理 |
+| 持续增长 | 视为**分析链路故障**，按 `last_error_code` 排查（连接、约束、JSON 序列化） |
+| 某学生/作业批量出现 | 优先检查该作业的判题策略配置是否合法 |
+
+**受影响的判题不会产出学习证据**，但**不影响学生看到的判题结果**——判题本身是成功的。
+不得因此把该学生判定为"未通过"或"能力不足"。
+
+### 禁止操作
+
+- ❌ **直接删除隔离记录来消掉告警**。删掉就等于让缺失重新变成不可见。
+- ❌ **用当前规则重新生成历史快照**。那是伪造事实。
+- ❌ 把快照缺失解释为学生判题失败或学习能力问题。
+- ❌ 手动把 `quarantined` 改回 `0` 让补偿任务重试（会无限失败）。
+
+### 回滚 V24 的风险
+
+回退约束前必须先 `DELETE FROM evidence_task_failure WHERE task_kind = 'snapshot';`，
+否则 `ALTER` 会因存量数据违反旧约束而失败。**回滚即失去缺失追踪能力**，属有损回退。
