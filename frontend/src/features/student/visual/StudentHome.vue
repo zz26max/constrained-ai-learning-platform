@@ -63,7 +63,7 @@ const selectedCourse = computed(() => selfStudyCourse.value ?? recentCourse.valu
 const recentCourses = computed(() => (tasksQuery.data.value?.classes ?? [])
   .filter(course => course.status === 'active')
   .slice(0, 4))
-const focusCourse = computed(() => nextTask.value ? courseById(nextTask.value.offeringId) : selectedCourse.value)
+const focusCourse = computed(() => (nextTask.value ? courseById(nextTask.value.offeringId) : undefined) ?? selectedCourse.value)
 const hasLearningUpdates = computed(() => !selfStudyCourse.value || hasClassroom.value ||
   Boolean(query.data.value?.recentFeedback || query.data.value?.recentNotice))
 const chaptersQuery = usePageQuery(async signal => {
@@ -151,7 +151,7 @@ function dueWeekdayTime(value: string) { return timeFormat.format(new Date(value
 
     <ApiState :status="query.status.value" :error="query.error.value" @retry="query.load" />
 
-    <div v-if="query.status.value === 'success' && query.data.value" class="home" :class="{ 'home--with-aside': hasLearningUpdates }">
+    <div v-if="query.status.value === 'success' && query.data.value" class="home">
       <section class="home-current" aria-labelledby="home-current-title">
         <header class="sec-head"><h2 id="home-current-title">{{ nextTask ? '当前任务' : selfStudyCourse ? '个人自学' : '继续学习' }}</h2></header>
         <section class="explore-focus" aria-labelledby="explore-focus-title">
@@ -234,7 +234,25 @@ function dueWeekdayTime(value: string) { return timeFormat.format(new Date(value
         </section>
       </section>
 
-      <aside v-if="hasLearningUpdates" class="home-aside" aria-label="学习动态">
+      <section v-if="tasksQuery.status.value === 'success'" class="home-courses" aria-labelledby="home-courses-title">
+        <header class="sec-head"><h2 id="home-courses-title">我的课程</h2><RouterLink to="/course">全部课程</RouterLink></header>
+        <ul v-if="recentCourses.length" class="home-course-list">
+          <li v-for="course in recentCourses" :key="course.offeringId">
+            <RouterLink class="home-course-row" :to="{ name: 'course', params: { offeringId: course.offeringId } }">
+              <CourseCover :mark="course.mark" thumbnail />
+              <span class="home-course-info">
+                <strong>{{ course.title }}</strong>
+                <small>{{ course.currentChapter ? '第 ' + course.currentChapter.number + ' 章 · ' + course.currentChapter.title : course.groupName }}</small>
+              </span>
+              <CourseProgress :progress="course.progress" :title="course.title" compact />
+              <AppIcon name="arrowRight" :size="17" />
+            </RouterLink>
+          </li>
+        </ul>
+        <p v-else class="home-empty">当前没有进行中的课程。</p>
+      </section>
+
+      <aside v-if="hasLearningUpdates" class="home-updates" aria-label="学习动态">
         <section v-if="!selfStudyCourse || hasClassroom" class="home-panel" aria-labelledby="home-next-title">
           <header class="sec-head"><h2 id="home-next-title">近期任务</h2><RouterLink to="/student/assignments">全部任务</RouterLink></header>
           <div v-if="upcomingTasks.length" class="next-list">
@@ -276,24 +294,6 @@ function dueWeekdayTime(value: string) { return timeFormat.format(new Date(value
           <ActionNotice :error="target.error.value" :message="null" />
         </section>
       </aside>
-
-      <section v-if="tasksQuery.status.value === 'success'" class="home-courses" aria-labelledby="home-courses-title">
-        <header class="sec-head"><h2 id="home-courses-title">我的课程</h2><RouterLink to="/course">全部课程</RouterLink></header>
-        <ul v-if="recentCourses.length" class="home-course-list">
-          <li v-for="course in recentCourses" :key="course.offeringId">
-            <RouterLink class="home-course-row" :to="{ name: 'course', params: { offeringId: course.offeringId } }">
-              <CourseCover :mark="course.mark" thumbnail />
-              <span class="home-course-info">
-                <strong>{{ course.title }}</strong>
-                <small>{{ course.currentChapter ? '第 ' + course.currentChapter.number + ' 章 · ' + course.currentChapter.title : course.groupName }}</small>
-              </span>
-              <CourseProgress :progress="course.progress" :title="course.title" compact />
-              <AppIcon name="arrowRight" :size="17" />
-            </RouterLink>
-          </li>
-        </ul>
-        <p v-else class="home-empty">当前没有进行中的课程。</p>
-      </section>
     </div>
   </div>
 </template>
@@ -301,11 +301,12 @@ function dueWeekdayTime(value: string) { return timeFormat.format(new Date(value
 <style scoped>
 .sr-home { container-type: inline-size; }
 .home-head { margin-bottom: var(--space-5); }
-.home-head h1 { font-weight: 650; line-height: var(--lh-tight); }
+.home-head h1 { font-weight: 700; letter-spacing: .01em; line-height: var(--lh-tight); }
 .home-note { margin: var(--space-2) 0 0; color: var(--muted); font-size: var(--fs-meta); }
 .home { display: grid; align-items: start; gap: var(--space-5); }
-.home-current, .home-courses, .home-aside { min-width: 0; }
-.home-aside { display: grid; gap: var(--space-3); }
+.home-current, .home-courses, .home-updates { min-width: 0; }
+/* 动态横带：一块表面、发丝分栏，替代右侧栏 */
+.home-updates { display: grid; border: 1px solid var(--line); border-radius: var(--radius-panel); background: var(--surface); }
 .sec-head {
   display: flex;
   align-items: center;
@@ -322,6 +323,7 @@ function dueWeekdayTime(value: string) { return timeFormat.format(new Date(value
   isolation: isolate;
   padding: var(--space-5);
   border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
   border-radius: var(--radius-hero);
   background: var(--surface);
 }
@@ -330,11 +332,11 @@ function dueWeekdayTime(value: string) { return timeFormat.format(new Date(value
   z-index: -1;
   inset-block: 0;
   inset-inline-end: 0;
-  width: 40%;
+  width: 42%;
   aspect-ratio: auto;
   border-radius: 0 var(--radius-hero) var(--radius-hero) 0;
   mask-image: linear-gradient(to right, transparent, black);
-  opacity: .66;
+  opacity: .8;
   pointer-events: none;
 }
 .focus-top {
@@ -390,7 +392,7 @@ function dueWeekdayTime(value: string) { return timeFormat.format(new Date(value
   font-variant-numeric: tabular-nums;
 }
 .due-label, .due-date { color: var(--muted); font-size: var(--fs-micro); }
-.due-value { font-size: var(--fs-h2); font-weight: 650; line-height: var(--lh-tight); }
+.due-value { font-family: var(--font-serif); font-size: 30px; font-weight: 600; letter-spacing: .01em; line-height: var(--lh-tight); }
 .due-value.urgent, .due-value.late { color: var(--orange); }
 .focus-unconfirmed {
   margin: var(--space-3) 0 0;
@@ -407,11 +409,11 @@ function dueWeekdayTime(value: string) { return timeFormat.format(new Date(value
 .home-panel {
   display: grid;
   gap: var(--space-1);
+  align-content: start;
   padding: var(--space-4);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-panel);
-  background: var(--surface);
+  border-top: 1px solid var(--line);
 }
+.home-panel:first-child { border-top: 0; }
 .home-panel .sec-head { margin-bottom: 0; }
 .home-panel .sec-head h2 { font-size: var(--fs-control); }
 .next-list { display: grid; }
@@ -441,7 +443,7 @@ function dueWeekdayTime(value: string) { return timeFormat.format(new Date(value
   padding-top: var(--space-2);
   color: var(--ink);
 }
-.home-fb-score { font-size: var(--fs-h2); font-weight: 650; font-variant-numeric: tabular-nums; }
+.home-fb-score { font-family: var(--font-serif); font-size: var(--fs-h2); font-weight: 600; font-variant-numeric: tabular-nums; }
 .home-fb-score small { color: var(--muted); font-size: var(--fs-micro); font-weight: 400; }
 .home-fb-main { display: grid; gap: var(--space-1); min-width: 0; overflow-wrap: anywhere; }
 .home-fb-main b { font-size: var(--fs-meta); font-weight: 600; }
@@ -467,6 +469,7 @@ function dueWeekdayTime(value: string) { return timeFormat.format(new Date(value
 }
 .home-notice-link:hover { color: var(--accent); text-decoration: underline; }
 
+.home-courses { padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-panel); background: var(--surface); }
 .home-course-list { display: grid; margin: 0; padding: 0; list-style: none; }
 .home-course-list li { border-top: 1px solid var(--line); }
 .home-course-row {
@@ -484,10 +487,9 @@ function dueWeekdayTime(value: string) { return timeFormat.format(new Date(value
 .home-course-info small { color: var(--muted); font-size: var(--fs-micro); }
 
 @container (min-width: 880px) {
-  .home--with-aside { grid-template-columns: minmax(0, 7fr) minmax(0, 3fr); column-gap: var(--space-6); }
-  .home-current { grid-column: 1; grid-row: 1; }
-  .home-courses { grid-column: 1; grid-row: 2; }
-  .home-aside { grid-column: 2; grid-row: 1 / span 2; }
+  .home-updates { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  .home-panel { border-top: 0; border-left: 1px solid var(--line); }
+  .home-panel:first-child { border-left: 0; }
   .due { justify-items: end; text-align: end; }
 }
 @container (max-width: 480px) {
