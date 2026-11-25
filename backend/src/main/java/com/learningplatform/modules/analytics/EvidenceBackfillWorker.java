@@ -60,6 +60,16 @@ public class EvidenceBackfillWorker {
         if (reconcileEnabled) {
             reconcile();
         }
+        // 快照缺失的判题永远补不出证据：只统计与告警，绝不重试、绝不补造快照。
+        int missing = store.snapshotMissingCount();
+        if (missing > 0) {
+            LOG.warn("evidence_snapshot_missing_total count={} (quarantined, no auto-recovery)", missing);
+        }
+    }
+
+    /** 快照缺失（永久不可恢复）的判题数，供运维查询。 */
+    public int snapshotMissing() {
+        return store.snapshotMissingCount();
     }
 
     /** 职责 1：补写缺失证据。 */

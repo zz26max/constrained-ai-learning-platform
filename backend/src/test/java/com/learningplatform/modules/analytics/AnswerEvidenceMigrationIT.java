@@ -55,7 +55,8 @@ class AnswerEvidenceMigrationIT {
     static void migrate() {
         var dataSource = new DriverManagerDataSource(MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword());
         Flyway flyway = Flyway.configure().dataSource(dataSource).load();
-        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(23);
+        // V24（快照失败标记）后迁移总数为 24；此处保持"精确计数"强度，不做放宽。
+        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(24);
         jdbc = new JdbcTemplate(dataSource);
     }
 

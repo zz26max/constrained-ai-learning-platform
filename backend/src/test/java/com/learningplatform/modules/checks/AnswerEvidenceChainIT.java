@@ -199,6 +199,51 @@ class AnswerEvidenceChainIT {
     }
 
     @Test
+    @DisplayName("真实判题先产生待对账证据，提交后矩阵口径随之改变")
+    @SuppressWarnings("unchecked")
+    void matrixReflectsRealJudgingThenReconcile() {
+        String checkId = runRealCheck(1);
+
+        Map<String, Object> before = (Map<String, Object>) evidenceStore
+                .summaryForStudent(STUDENT, null).get("matrix");
+        // 真实判题先于提交：只可能落在 unknown 列
+        assertThat(((Number) before.get("total")).intValue()).isEqualTo(1);
+        assertThat(((Number) before.get("passedUnknown")).intValue()
+                + ((Number) before.get("failedUnknown")).intValue()
+                + ((Number) before.get("invalidUnknown")).intValue()).isEqualTo(1);
+        assertThat(((Number) before.get("passedObserved")).intValue()
+                + ((Number) before.get("failedObserved")).intValue()
+                + ((Number) before.get("passedUnobserved")).intValue()
+                + ((Number) before.get("failedUnobserved")).intValue()).isZero();
+
+        // 学生提交后对账
+        jdbc.update("""
+                INSERT INTO submissions(id,offering_id,assignment_id,workspace_id,student_id,attempt_no,
+                    workspace_revision,reflection,content_version,assignment_title_snapshot,max_score_snapshot,
+                    ai_policy_id,due_at_snapshot,submitted_at,is_late,is_current,created_at)
+                SELECT ?,?,?,w.id,?,1,1,'x',1,'A',100.00,?,'2027-06-30 00:00:00',?,0,1,?
+                FROM workspaces w WHERE w.assignment_id=? AND w.student_id=?
+                """, UUID.randomUUID().toString(), OFFERING, ASSIGNMENT, STUDENT, AI_POLICY,
+                java.sql.Timestamp.from(NOW.plusSeconds(60)), java.sql.Timestamp.from(NOW.plusSeconds(60)),
+                ASSIGNMENT, STUDENT);
+        String evidenceId = jdbc.queryForObject(
+                "SELECT id FROM answer_evidence WHERE assignment_check_id=?", String.class, checkId);
+        evidenceService.reconcile(evidenceId);
+
+        Map<String, Object> after = (Map<String, Object>) evidenceStore
+                .summaryForStudent(STUDENT, null).get("matrix");
+        assertThat(((Number) after.get("total")).intValue()).isEqualTo(1);
+        // 对账后不再是 unknown，而是进入 unobserved 或 observed 列
+        assertThat(((Number) after.get("passedUnknown")).intValue()
+                + ((Number) after.get("failedUnknown")).intValue()
+                + ((Number) after.get("invalidUnknown")).intValue()).isZero();
+        assertThat(((Number) after.get("passedUnobserved")).intValue()
+                + ((Number) after.get("failedUnobserved")).intValue()
+                + ((Number) after.get("passedObserved")).intValue()
+                + ((Number) after.get("failedObserved")).intValue()).isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("旧 revision 后到不抢占 current")
     void olderRevisionDoesNotStealCurrent() {
         String newer = runRealCheck(3);

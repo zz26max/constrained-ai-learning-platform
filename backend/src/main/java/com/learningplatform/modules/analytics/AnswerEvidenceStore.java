@@ -260,6 +260,20 @@ public class AnswerEvidenceStore {
                 """, sqlTime(now), sqlTime(now), taskKey);
     }
 
+    /**
+     * 快照缺失（永久不可自动恢复）的判题数量。
+     *
+     * <p>这些记录的 {@code task_kind='snapshot'} 且 {@code quarantined=1}：
+     * 判题本身已完成，但当时的规则快照没能落盘，因此**永远无法**产出学习证据。
+     * 不补造快照、不重试，只作为可查询的缺失统计暴露给运维。</p>
+     */
+    public int snapshotMissingCount() {
+        Integer count = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM evidence_task_failure WHERE task_kind='snapshot' AND quarantined=1",
+                Integer.class);
+        return count == null ? 0 : count;
+    }
+
     public int quarantinedCount() {
         Integer count = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM evidence_task_failure WHERE quarantined=1", Integer.class);
