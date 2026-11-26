@@ -11,6 +11,9 @@ const props = defineProps<{studentVisual?:boolean}>()
 const auth = useAuthStore(), router = useRouter(), route = useRoute()
 const notifications = useNotificationsStore()
 const loggingOut = ref(false), menuOpen = ref(false), menuTrigger = ref<HTMLButtonElement | null>(null)
+const sidebarCollapsed = ref(localStorage.getItem('zhixue.sidebar.collapsed') === 'true')
+watch(sidebarCollapsed, collapsed => localStorage.setItem('zhixue.sidebar.collapsed', String(collapsed)))
+function toggleSidebar() { sidebarCollapsed.value = !sidebarCollapsed.value }
 const dualRole = computed(() => auth.identity?.roles.includes('student') && auth.identity.roles.includes('teacher'))
 const role = computed(() => route.path.startsWith('/teacher') ? 'teacher' : auth.identity?.roles.includes('student') ? 'student' : auth.identity?.roles.includes('teacher') ? 'teacher' : 'account')
 const adminAccount = computed(() => role.value === 'account' && auth.identity?.roles.includes('admin'))
@@ -74,26 +77,27 @@ function skipToMain() { document.getElementById('main-content')?.focus() }
   <div class="app-shell" :class="{'student-space':auth.phase==='authenticated' && role==='student','student-release':studentShell,'immersive-chapter':immersiveChapter}">
     <a class="skip-link" href="#" @click.prevent="skipToMain">跳到主要内容</a>
     <header v-if="API_MODE === 'mock'" class="mock-banner" role="status">模拟模式 · 全部数据为虚构，不访问真实接口</header>
-    <div :class="{'authenticated-layout':auth.phase === 'authenticated'}">
+    <div :class="{'authenticated-layout':auth.phase === 'authenticated','sidebar-collapsed':auth.phase === 'authenticated' && sidebarCollapsed}">
       <button v-if="menuOpen" class="sidebar-backdrop" aria-label="关闭导航" @click="closeMenu" />
       <aside v-if="auth.phase === 'authenticated'" id="workspace-navigation" ref="navigation" class="workspace-sidebar" :class="{'is-open':menuOpen}" aria-label="知学导航" tabindex="-1">
         <RouterLink class="workspace-brand" :to="defaultEntry(auth.identity)">
           <span class="workspace-brand-mark"><AppIcon name="book" :size="18" /></span>
           <strong>知学 LMS</strong>
         </RouterLink>
-        <label v-if="dualRole" class="role-select">工作空间<select :value="role" @change="router.push(($event.target as HTMLSelectElement).value === 'teacher' ? '/teacher' : '/student/home')"><option value="student">学生工作空间</option><option value="teacher">教师工作空间</option></select></label>
+        <label v-if="dualRole" class="role-select"><span class="role-select-caption">工作空间</span><span class="role-select-compact" aria-hidden="true">{{roleLabel}}</span><select :value="role" aria-label="切换工作空间" @change="router.push(($event.target as HTMLSelectElement).value === 'teacher' ? '/teacher' : '/student/home')"><option value="student">学生工作空间</option><option value="teacher">教师工作空间</option></select></label>
         <p v-else class="sidebar-role">{{roleLabel}}工作空间</p>
         <nav aria-label="主导航">
           <RouterLink v-for="item in nav" :key="item.label" :to="item.to" custom v-slot="{href,navigate}">
-            <a :href="href" class="nav-item" :class="{'is-active':item.active()}" :aria-current="item.active() ? 'page' : undefined" :title="immersiveChapter ? item.label : undefined" @click="navigate">
+            <a :href="href" class="nav-item" :class="{'is-active':item.active()}" :aria-current="item.active() ? 'page' : undefined" :title="sidebarCollapsed || immersiveChapter ? item.label : undefined" @click="navigate">
               <AppIcon :name="item.icon" /><span class="nav-label">{{ item.label }}</span>
             </a>
           </RouterLink>
         </nav>
-        <div class="workspace-user"><span class="user-avatar">{{ auth.identity?.displayName.slice(0,1) }}</span><div><strong>{{ auth.identity?.displayName }}</strong><small>{{roleLabel}}</small></div><button class="button secondary" :disabled="loggingOut" @click="logout">退出</button><p v-if="auth.logoutFailure" role="alert">{{ auth.logoutFailure }}</p></div>
+        <div class="workspace-user"><span class="user-avatar">{{ auth.identity?.displayName.slice(0,1) }}</span><div><strong>{{ auth.identity?.displayName }}</strong><small>{{roleLabel}}</small></div><button class="button secondary" :disabled="loggingOut" @click="logout"><AppIcon class="logout-icon" name="logout" /><span class="logout-label">退出</span></button><p v-if="auth.logoutFailure" role="alert">{{ auth.logoutFailure }}</p></div>
       </aside>
       <div class="workspace-body">
         <header v-if="auth.phase === 'authenticated'" class="workspace-topbar">
+          <button v-if="!immersiveChapter" class="sidebar-toggle" aria-controls="workspace-navigation" :aria-expanded="!sidebarCollapsed" :aria-label="sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'" :title="sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'" @click="toggleSidebar"><AppIcon :name="sidebarCollapsed ? 'panelLeftOpen' : 'panelLeftClose'" /></button>
           <button ref="menuTrigger" class="menu-toggle" aria-controls="workspace-navigation" :aria-expanded="menuOpen" aria-label="打开导航" @click="toggleMenu"><AppIcon name="menu" /></button>
           <span v-if="!studentShell">{{roleLabel}}工作空间 <span class="crumb-divider">/</span> {{ location }}</span>
           <div class="topbar-account">

@@ -139,6 +139,7 @@ async function open(path: string, role: 'student' | 'teacher' = 'student', histo
 const openLegacy=(path:string)=>open(path,'student',true)
 
 beforeEach(() => {
+  localStorage.removeItem('zhixue.sidebar.collapsed')
   dashboardOverride = {}
   noticeItems = []
   noticeDetail = {}
@@ -234,6 +235,25 @@ describe('P1-D 路由与首页', () => {
     useAuthStore().$patch({identity: {...DEMO_USER, roles:['student','teacher']}})
     await flushPromises()
     expect(page.find('.role-select select').exists()).toBe(true)
+  })
+
+  it('桌面侧栏可折叠为图标栏并记住选择', async () => {
+    const page = await open('/student/home')
+    const layout = page.get('.authenticated-layout')
+    const toggle = page.get('.sidebar-toggle')
+    expect(layout.classes()).not.toContain('sidebar-collapsed')
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    expect(toggle.attributes('aria-label')).toBe('收起侧边栏')
+    await toggle.trigger('click')
+    expect(layout.classes()).toContain('sidebar-collapsed')
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    expect(toggle.attributes('aria-label')).toBe('展开侧边栏')
+    expect(page.get('nav[aria-label="主导航"] [aria-current="page"]').attributes('title')).toBe('学习首页')
+    expect(page.get('nav[aria-label="主导航"]').text()).toContain('学习首页')
+    expect(localStorage.getItem('zhixue.sidebar.collapsed')).toBe('true')
+    await toggle.trigger('click')
+    expect(layout.classes()).not.toContain('sidebar-collapsed')
+    expect(localStorage.getItem('zhixue.sidebar.collapsed')).toBe('false')
   })
 
   it('正式首页使用服务端资格而非看板旧任务，明确补交及排序依据',async()=>{

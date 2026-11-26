@@ -69,6 +69,7 @@
   --space-8: 64px;
   /* 栅格：内容区最大宽、详情页侧栏宽、页边距（窄屏由文件末尾媒体查询收窄） */
   --shell-sidebar-width: 216px;
+  --shell-sidebar-collapsed-width: 64px;
   --shell-topbar-height: 56px;
   --content-max: 1240px;
   --aside: 352px;

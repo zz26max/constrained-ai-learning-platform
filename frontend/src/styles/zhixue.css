@@ -56,6 +56,7 @@ button,input,select,textarea {font:inherit} button {cursor:pointer} a {color:var
   font-size: var(--fs-micro);
 }
 .role-select { display: grid; gap: var(--space-2); }
+.role-select-compact { display: none; }
 .role-select select {
   width: 100%;
   min-height: var(--min-touch);
@@ -123,6 +124,7 @@ button,input,select,textarea {font:inherit} button {cursor:pointer} a {color:var
   font-size: var(--fs-meta);
 }
 .workspace-user .button:not(:disabled):hover { background: var(--accent-subtle); }
+.logout-icon { display: none; }
 .user-avatar {
   display: grid;
   flex-shrink: 0;
@@ -154,11 +156,65 @@ button,input,select,textarea {font:inherit} button {cursor:pointer} a {color:var
   margin-left: auto;
 }
 .crumb-divider { padding: 0 var(--space-2); color: var(--muted); }
+.sidebar-toggle {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--min-touch);
+  height: var(--min-touch);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--muted);
+}
+.sidebar-toggle:hover { background: var(--sunken); color: var(--ink); }
 .menu-toggle, .sidebar-backdrop { display: none; }
 .workspace-sidebar :is(a, button, select):focus-visible,
 .workspace-topbar :is(a, button):focus-visible {
   outline: 3px solid var(--focus-ring);
   outline-offset: 3px;
+}
+@media (min-width: 768px) {
+  .app-shell:has(.mock-banner) .workspace-sidebar { height: calc(100dvh - 40.5px); }
+  .authenticated-layout.sidebar-collapsed { grid-template-columns: var(--shell-sidebar-collapsed-width) minmax(0, 1fr); }
+  .sidebar-collapsed .workspace-sidebar { padding-inline: var(--space-2); }
+  .sidebar-collapsed .workspace-brand { justify-content: center; gap: 0; padding-inline: 0; }
+  .sidebar-collapsed :is(.workspace-brand strong, .nav-label, .sidebar-role, .role-select-caption, .workspace-user > div, .logout-label) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .sidebar-collapsed .workspace-sidebar nav .nav-item { justify-content: center; gap: 0; padding-inline: 0; }
+  .sidebar-collapsed .role-select {
+    position: relative;
+    width: var(--min-touch);
+    height: var(--min-touch);
+    margin: 0 auto var(--space-4);
+  }
+  .sidebar-collapsed .role-select-compact {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    border: 1px solid var(--line-control);
+    border-radius: var(--radius-control);
+    background: var(--canvas);
+    color: var(--ink);
+    font-size: var(--fs-micro);
+  }
+  .sidebar-collapsed .role-select select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+  .sidebar-collapsed .role-select:focus-within .role-select-compact { outline: 3px solid var(--focus-ring); outline-offset: 3px; }
+  .sidebar-collapsed .workspace-user {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    gap: var(--space-2);
+    padding-inline: 0;
+  }
+  .sidebar-collapsed .workspace-user .button { width: var(--min-touch); padding: 0; }
+  .sidebar-collapsed .workspace-user .logout-icon { display: block; }
+  .sidebar-collapsed .workspace-user p { grid-column: 1; text-align: center; font-size: var(--fs-micro); }
 }
 @media (min-width: 1200px) {
   .immersive-chapter { --shell-sidebar-width: 64px; }
@@ -212,6 +268,7 @@ button,input,select,textarea {font:inherit} button {cursor:pointer} a {color:var
   }
   .workspace-topbar, .topbar-account { gap: var(--space-2); }
   .workspace-topbar { font-size: var(--fs-micro); }
+  .sidebar-toggle { display: none; }
   .crumb-divider { padding: 0 var(--space-1); }
   .menu-toggle {
     display: grid;
