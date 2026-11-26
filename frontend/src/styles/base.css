@@ -19,30 +19,6 @@ input {
   font: inherit;
 }
 
-/* 滚动条沿用纸面与线色，避免浏览器默认灰条破坏表面层级 */
-html {
-  scrollbar-color: var(--line-strong) var(--canvas);
-}
-
-::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
-}
-
-::-webkit-scrollbar-track {
-  background: var(--canvas);
-}
-
-::-webkit-scrollbar-thumb {
-  background: var(--line-strong);
-  border: 2px solid var(--canvas);
-  border-radius: 6px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: var(--line-control);
-}
-
 button:focus-visible,
 a:focus-visible,
 input:focus-visible {
@@ -87,7 +63,7 @@ main h1:focus-visible {
 .mock-banner {
   background: var(--orange-soft);
   color: var(--orange);
-  border-bottom: 1px solid color-mix(in srgb, var(--orange) 24%, var(--surface));
+  border-bottom: 1px solid #ecd9bd;
   text-align: center;
   padding: 9px 16px;
   font-size: 13px;

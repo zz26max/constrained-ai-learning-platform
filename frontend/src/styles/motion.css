@@ -28,38 +28,28 @@
 
   /* 列表入场级联：前 6 项 40ms 步进，之后不再延迟 */
   .student-release .sr-home .bplus-task-group,
-  .student-release .sr-home .home-updates .home-panel,
-  .student-release .sr-home .home-course-list > li,
   .student-release .sr-courses .vx-course-grid > li,
   .teacher-offering-list > li,
   .student-release .vc-inbox .notification-list > .notification-item {
     animation: m6-item-enter var(--dur-enter) var(--ease-out) backwards;
   }
   .student-release .sr-home .bplus-task-group:nth-child(2),
-  .student-release .sr-home .home-updates .home-panel:nth-child(2),
-  .student-release .sr-home .home-course-list > li:nth-child(2),
   .student-release .sr-courses .vx-course-grid > li:nth-child(2),
   .teacher-offering-list > li:nth-child(2),
   .student-release .vc-inbox .notification-list > .notification-item:nth-child(2),
   .student-release .sr-home .bplus-task-group:nth-child(3),
-  .student-release .sr-home .home-updates .home-panel:nth-child(3),
-  .student-release .sr-home .home-course-list > li:nth-child(3),
   .student-release .sr-courses .vx-course-grid > li:nth-child(3),
   .teacher-offering-list > li:nth-child(3),
   .student-release .vc-inbox .notification-list > .notification-item:nth-child(3) { animation-delay: 40ms; }
   .student-release .sr-home .bplus-task-group:nth-child(4),
-  .student-release .sr-home .home-course-list > li:nth-child(4),
   .student-release .sr-courses .vx-course-grid > li:nth-child(4),
   .teacher-offering-list > li:nth-child(4),
   .student-release .vc-inbox .notification-list > .notification-item:nth-child(4),
   .student-release .sr-home .bplus-task-group:nth-child(5),
-  .student-release .sr-home .home-course-list > li:nth-child(5),
   .student-release .sr-courses .vx-course-grid > li:nth-child(5),
   .teacher-offering-list > li:nth-child(5),
   .student-release .vc-inbox .notification-list > .notification-item:nth-child(5) { animation-delay: 80ms; }
   .student-release .sr-home .bplus-task-group:nth-child(n + 6),
-  .student-release .sr-home .home-updates .home-panel:nth-child(n + 4),
-  .student-release .sr-home .home-course-list > li:nth-child(n + 6),
   .student-release .sr-courses .vx-course-grid > li:nth-child(n + 6),
   .teacher-offering-list > li:nth-child(n + 6),
   .student-release .vc-inbox .notification-list > .notification-item:nth-child(n + 6) { animation-delay: 120ms; }
