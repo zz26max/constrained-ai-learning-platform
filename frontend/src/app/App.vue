@@ -97,7 +97,7 @@ function skipToMain() { document.getElementById('main-content')?.focus() }
       </aside>
       <div class="workspace-body">
         <header v-if="auth.phase === 'authenticated'" class="workspace-topbar">
-          <button v-if="!immersiveChapter" class="sidebar-toggle" aria-controls="workspace-navigation" :aria-expanded="!sidebarCollapsed" :aria-label="sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'" :title="sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'" @click="toggleSidebar"><AppIcon :name="sidebarCollapsed ? 'panelLeftOpen' : 'panelLeftClose'" /></button>
+          <button v-if="!immersiveChapter" class="sidebar-toggle" aria-controls="workspace-navigation" :aria-expanded="!sidebarCollapsed" :aria-label="sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'" :title="sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'" @click="toggleSidebar"><span class="sidebar-toggle-icons" aria-hidden="true"><AppIcon class="sidebar-toggle-close" name="panelLeftClose" /><AppIcon class="sidebar-toggle-open" name="panelLeftOpen" /></span></button>
           <button ref="menuTrigger" class="menu-toggle" aria-controls="workspace-navigation" :aria-expanded="menuOpen" aria-label="打开导航" @click="toggleMenu"><AppIcon name="menu" /></button>
           <span v-if="!studentShell">{{roleLabel}}工作空间 <span class="crumb-divider">/</span> {{ location }}</span>
           <div class="topbar-account">

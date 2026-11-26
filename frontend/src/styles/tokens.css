@@ -87,6 +87,8 @@
   --dur-fast: 120ms;
   --dur-move: 200ms;
   --dur-enter: 280ms;
+  --dur-shell: 220ms;
+  --ease-shell: cubic-bezier(.32, .72, 0, 1);
   /* 浮层与交互反馈 */
   --backdrop: rgb(24 24 27 / 38%);
   --shadow-dialog: 0 16px 48px rgb(24 24 27 / 16%);

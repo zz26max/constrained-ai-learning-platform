@@ -1,7 +1,28 @@
 /* 全站微交互层：FRONTEND §9「动效白名单（M6）」的唯一实现。
-   只允许 transform ≤2px 与 opacity 的微动效，颜色/边框过渡仍由各页 --ease 负责；
-   整层包在 prefers-reduced-motion:no-preference 内，减少动效时零位移零循环。 */
+   内容只动 transform/opacity；侧栏外壳是唯一的结构过渡，因为它必须连续让出主区宽度。
+   正常动效包在 no-preference 内，减少动态时保留短淡入淡出。 */
 @media (prefers-reduced-motion: no-preference) {
+  @media (min-width: 768px) {
+    .authenticated-layout { transition: grid-template-columns var(--dur-shell) var(--ease-shell); }
+    .immersive-chapter .authenticated-layout { transition: none; }
+    .workspace-sidebar { transition: padding-inline var(--dur-shell) var(--ease-shell); }
+    .workspace-sidebar nav .nav-item > svg { transition: transform var(--dur-shell) var(--ease-shell); }
+    .sidebar-collapsed .workspace-sidebar nav .nav-item > svg { transform: translateX(2px); }
+    .workspace-brand strong,
+    .nav-label {
+      transition: opacity 120ms ease 100ms, transform var(--dur-shell) var(--ease-shell);
+    }
+    .sidebar-collapsed :is(.workspace-brand strong, .nav-label) {
+      opacity: 0;
+      transform: translate(-6px, -50%);
+      transition: opacity 70ms ease, transform 160ms var(--ease-shell);
+    }
+    .sidebar-toggle-icons svg { transition: opacity var(--dur-fast) ease, transform var(--dur-move) var(--ease-out); }
+    .sidebar-toggle-open { opacity: 0; transform: rotate(-12deg) scale(.9); }
+    .sidebar-collapsed .sidebar-toggle-close { opacity: 0; transform: rotate(12deg) scale(.9); }
+    .sidebar-collapsed .sidebar-toggle-open { opacity: 1; transform: none; }
+  }
+
   /* 页面进入：路由挂载时整体轻微上浮淡入；登录页品牌与表单卡依次进入 */
   .workspace-page { animation: m6-page-enter var(--dur-enter) var(--ease-out) backwards; }
   .auth-page > * { animation: m6-item-enter var(--dur-enter) var(--ease-out) backwards; }
@@ -65,14 +86,42 @@
     transform: translateX(3px);
   }
 
-  /* 弹层：遮罩淡入、面板轻微上浮；关闭保持即时，不阻塞交互 */
-  .student-release dialog[open] { animation: m6-dialog-enter var(--dur-enter) var(--ease-out) backwards; }
-  .student-release dialog[open]::backdrop { animation: m6-backdrop-enter var(--dur-enter) ease backwards; }
-
-  /* 筛选页签：选择态的颜色与下划线平滑切换 */
-  .student-release .filter-tabs button {
-    transition: color var(--dur-fast) ease, border-color var(--dur-fast) ease;
+  /* 弹层：面板与遮罩同向进退，不阻塞交互 */
+  :is(.workspace-dialog, .teacher-dialog, .feedback-drawer) {
+    opacity: 0;
+    transform: translateY(2px);
+    transition: opacity var(--dur-enter) var(--ease-out),
+      transform var(--dur-enter) var(--ease-out),
+      display var(--dur-enter) allow-discrete,
+      overlay var(--dur-enter) allow-discrete;
   }
+  :is(.workspace-dialog, .teacher-dialog, .feedback-drawer)[open] { opacity: 1; transform: none; }
+  :is(.workspace-dialog, .teacher-dialog, .feedback-drawer)::backdrop {
+    background: transparent;
+    transition: background-color var(--dur-enter) ease,
+      display var(--dur-enter) allow-discrete,
+      overlay var(--dur-enter) allow-discrete;
+  }
+  :is(.workspace-dialog, .teacher-dialog, .feedback-drawer)[open]::backdrop { background: var(--backdrop); }
+  .feedback-drawer { transform: translateX(12px); }
+  .feedback-drawer[open] { transform: none; }
+  @starting-style {
+    :is(.workspace-dialog, .teacher-dialog, .feedback-drawer)[open] { opacity: 0; transform: translateY(2px); }
+    .feedback-drawer[open] { transform: translateX(12px); }
+    :is(.workspace-dialog, .teacher-dialog, .feedback-drawer)[open]::backdrop { background: transparent; }
+  }
+
+  /* 筛选页签与分段控件：选择态颜色和边界平滑交接 */
+  .filter-tabs button,
+  .segmented button,
+  .teacher-tabs button {
+    transition: color var(--dur-fast) ease, background-color var(--dur-fast) ease, border-color var(--dur-fast) ease;
+  }
+  .chapter-fold summary::after { transition: transform var(--dur-move) var(--ease-out); }
+
+  /* 课程视图：同一张课程卡从旧格子移动到新格子，页面本身不淡入淡出 */
+  ::view-transition-group(*) { animation-duration: var(--dur-shell); animation-timing-function: var(--ease-shell); }
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
 
   /* 未读呼吸点：全站唯一循环动效，只动透明度 */
   .student-release .vc-inbox .notification-item.unread .notification-header .tag,
@@ -93,11 +142,32 @@
   0%, 100% { opacity: 1; }
   50% { opacity: .55; }
 }
-@keyframes m6-dialog-enter {
-  from { opacity: 0; transform: translateY(2px); }
-  to { opacity: 1; transform: none; }
-}
-@keyframes m6-backdrop-enter {
-  from { opacity: 0; }
-  to { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .authenticated-layout,
+  .workspace-sidebar,
+  .workspace-sidebar nav .nav-item > svg { transition: none !important; }
+  .workspace-brand strong,
+  .nav-label {
+    transform: translateY(-50%) !important;
+    transition: opacity 150ms ease !important;
+  }
+  .sidebar-collapsed :is(.workspace-brand strong, .nav-label) { opacity: 0; }
+  .sidebar-toggle-icons svg {
+    transform: none !important;
+    transition: opacity 150ms ease !important;
+  }
+  .sidebar-toggle-open { opacity: 0; }
+  .sidebar-collapsed .sidebar-toggle-close { opacity: 0; }
+  .sidebar-collapsed .sidebar-toggle-open { opacity: 1; }
+  :is(.workspace-dialog, .teacher-dialog, .feedback-drawer) {
+    opacity: 0;
+    transform: none !important;
+    transition: opacity 150ms ease, display 150ms allow-discrete, overlay 150ms allow-discrete !important;
+  }
+  :is(.workspace-dialog, .teacher-dialog, .feedback-drawer)[open] { opacity: 1; }
+  :is(.workspace-dialog, .teacher-dialog, .feedback-drawer)::backdrop {
+    background: transparent;
+    transition: background-color 150ms ease, display 150ms allow-discrete, overlay 150ms allow-discrete !important;
+  }
+  :is(.workspace-dialog, .teacher-dialog, .feedback-drawer)[open]::backdrop { background: var(--backdrop); }
 }

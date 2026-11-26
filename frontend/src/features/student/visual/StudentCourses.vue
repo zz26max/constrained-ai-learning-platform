@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { coursesApi, type MyCoursesQuery } from '../../../api'
 import { useAuthStore } from '../../../stores/auth'
@@ -56,6 +56,18 @@ const filteredCourses = computed(() => {
 const visibleCourses = computed(() => filteredCourses.value.slice((page.value - 1) * pageSize, page.value * pageSize))
 const totalPages = computed(() => Math.max(1, Math.ceil(filteredCourses.value.length / pageSize)))
 function goToPage(next: number) { page.value = next }
+function setViewMode(next: 'grid' | 'list') {
+  if (viewMode.value === next) return
+  const update = () => { viewMode.value = next }
+  if (!document.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    update()
+    return
+  }
+  document.startViewTransition(async () => {
+    update()
+    await nextTick()
+  })
+}
 watch([termId, courseStatus, keyword], () => { page.value = 1 })
 watch([termId, courseStatus], () => { void query.load() }, { immediate: true })
 const actions = useCourseActions(), inviteCode = ref(''), joinDialog = ref<HTMLDialogElement | null>(null), joinTrigger = ref<HTMLButtonElement | null>(null)
@@ -119,8 +131,8 @@ function progressAction(course: CourseSummaryDTO) {
         </div>
         <UiSelect v-model="termId" :options="termOptions" label="学期" />
         <div class="course-views" role="group" aria-label="课程显示方式">
-          <button type="button" aria-label="网格视图" :aria-pressed="viewMode === 'grid'" @click="viewMode = 'grid'"><AppIcon name="grid" :size="17" /></button>
-          <button type="button" aria-label="列表视图" :aria-pressed="viewMode === 'list'" @click="viewMode = 'list'"><AppIcon name="list" :size="18" /></button>
+          <button type="button" aria-label="网格视图" :aria-pressed="viewMode === 'grid'" @click="setViewMode('grid')"><AppIcon name="grid" :size="17" /></button>
+          <button type="button" aria-label="列表视图" :aria-pressed="viewMode === 'list'" @click="setViewMode('list')"><AppIcon name="list" :size="18" /></button>
         </div>
       </div>
     </div>
@@ -137,7 +149,7 @@ function progressAction(course: CourseSummaryDTO) {
         <UiButton v-if="keyword" variant="secondary" @click="search = ''">清除搜索</UiButton>
       </section>
       <ul v-else class="course-list" :class="'course-list--' + viewMode" aria-label="我的课程">
-        <li v-for="course in visibleCourses" :key="course.offeringId" class="course">
+        <li v-for="course in visibleCourses" :key="course.offeringId" class="course" :style="{ viewTransitionName: `course-${course.offeringId}` }">
           <CourseCover :mark="course.mark" class="course-art" />
           <div class="course-body">
             <div class="course-copy vx-course-copy">
@@ -240,6 +252,7 @@ function progressAction(course: CourseSummaryDTO) {
   background: transparent;
 }
 .course-views button[aria-pressed="true"] { color: var(--accent); background: var(--accent-subtle); }
+.course-views button { transition: color var(--dur-fast) ease, background-color var(--dur-fast) ease; }
 .sr-courses .course-list {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
