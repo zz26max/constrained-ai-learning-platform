@@ -146,6 +146,7 @@
   .authenticated-layout,
   .workspace-sidebar,
   .workspace-sidebar nav .nav-item > svg { transition: none !important; }
+  .sidebar-collapsed .workspace-sidebar nav .nav-item > svg { transform: translateX(2px); }
   .workspace-brand strong,
   .nav-label {
     transform: translateY(-50%) !important;
