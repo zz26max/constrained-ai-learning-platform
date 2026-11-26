@@ -111,6 +111,18 @@
     :is(.workspace-dialog, .teacher-dialog, .feedback-drawer)[open]::backdrop { background: transparent; }
   }
 
+  .lesson-sheet {
+    opacity: 0;
+    transition: opacity 160ms ease-out, display 160ms allow-discrete, overlay 160ms allow-discrete;
+  }
+  .lesson-sheet[open] { opacity: 1; }
+  .lesson-sheet-panel { transform: translateY(24px); transition: transform var(--dur-move) var(--ease-out); }
+  .lesson-sheet[open] .lesson-sheet-panel { transform: none; }
+  @starting-style {
+    .lesson-sheet[open] { opacity: 0; }
+    .lesson-sheet[open] .lesson-sheet-panel { transform: translateY(24px); }
+  }
+
   /* 筛选页签与分段控件：选择态颜色和边界平滑交接 */
   .filter-tabs button,
   .segmented button,
@@ -171,4 +183,7 @@
     transition: background-color 150ms ease, display 150ms allow-discrete, overlay 150ms allow-discrete !important;
   }
   :is(.workspace-dialog, .teacher-dialog, .feedback-drawer)[open]::backdrop { background: var(--backdrop); }
+  .lesson-sheet { opacity: 0; transition: none !important; }
+  .lesson-sheet[open] { opacity: 1; }
+  .lesson-sheet-panel { transform: none !important; transition: none !important; }
 }

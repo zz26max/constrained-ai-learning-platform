@@ -19,6 +19,7 @@ const MarkdownContent = () => h(Fragment, null, nodes.value)
 .safe-markdown :deep(h3) { font-size: 18px; }
 .safe-markdown :deep(h4), .safe-markdown :deep(h5), .safe-markdown :deep(h6) { font-size: 16px; }
 .safe-markdown :deep(p) { margin: 12px 0; }
+.safe-markdown :deep(p:lang(zh):not(:lang(en))) { max-width: 26em; text-align: justify; }
 .safe-markdown :deep(a) { color: var(--blue-text); text-decoration: underline; text-underline-offset: 3px; }
 .safe-markdown :deep(a:focus-visible), .safe-markdown :deep(.markdown-table-scroll:focus-visible) { outline: 3px solid var(--focus-ring); outline-offset: 3px; }
 .safe-markdown :deep(blockquote) { color: var(--muted); border-left: 3px solid var(--line); margin: 16px 0; padding: 1px 16px; }
@@ -31,7 +32,7 @@ const MarkdownContent = () => h(Fragment, null, nodes.value)
 .safe-markdown :deep(hr) { border: 0; border-top: 1px solid var(--line); margin: 22px 0; }
 .safe-markdown :deep(.markdown-table-scroll) { overflow-x: auto; margin: 16px 0; }
 .safe-markdown :deep(table) { border-collapse: collapse; width: 100%; }
-.safe-markdown :deep(th), .safe-markdown :deep(td) { padding: 9px 12px; border: 1px solid var(--line); text-align: left; min-width: 100px; }
+.safe-markdown :deep(th), .safe-markdown :deep(td) { padding: 9px 12px; border: 1px solid var(--line); text-align: left; min-width: 100px; font-variant-numeric: tabular-nums; }
 .safe-markdown :deep(th) { background: var(--canvas); font-weight: 600; }
 @media (max-width: 650px) {
   .safe-markdown { font-size: 14px; }

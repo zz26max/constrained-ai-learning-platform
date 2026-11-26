@@ -45,6 +45,9 @@ function normalResponse(operationId: string): ScriptedResponse {
 }
 
 beforeEach(() => {
+  const dialog = HTMLDialogElement.prototype
+  if (typeof dialog.showModal !== 'function') dialog.showModal = function showModal() { this.setAttribute('open', '') }
+  if (typeof dialog.close !== 'function') dialog.close = function close() { this.removeAttribute('open') }
   scripted = createScriptedTransport()
   scripted.setHandler(request => normalResponse(request.operationId))
   const client = new ApiClient(scripted.transport)
@@ -103,9 +106,29 @@ describe('P1-A 课程页面验收', () => {
   it('点击章内资料目录时聚焦资料标题，保留当前章节路由', async () => {
     const path = `/course/${P1A_IDS.offeringWeb}/chapter/${P1A_IDS.chapterWeb}`
     const { rendered, navigation } = await open(path)
-    await rendered.get('.mini-toc button').trigger('click')
+    const link = rendered.get('.mini-toc a')
+    expect(link.attributes('href')).toBe(`#resource-${P1A_IDS.resourceWeb}`)
+    await link.trigger('click')
     expect(document.activeElement).toBe(rendered.get(`#resource-${P1A_IDS.resourceWeb}`).element)
     expect(navigation.currentRoute.value.fullPath).toBe(path)
+  })
+
+  it('手机阅读导航分别打开章节目录和资料抽屉，并提供对应的关闭标签', async () => {
+    const { rendered } = await open(`/course/${P1A_IDS.offeringWeb}/chapter/${P1A_IDS.chapterWeb}`)
+    await rendered.get('.lesson-mobile-bar button').trigger('click')
+    await flushPromises()
+    expect(rendered.get('.lesson-sheet').attributes('open')).toBeDefined()
+    expect(rendered.get('.lesson-sheet').attributes('aria-label')).toBe('章节目录')
+    expect(rendered.get('.lesson-sheet-heading button').attributes('aria-label')).toBe('关闭章节目录')
+    await rendered.get('.lesson-sheet-heading button').trigger('click')
+    expect(rendered.get('.lesson-sheet').attributes('open')).toBeUndefined()
+
+    await rendered.get('.lesson-mobile-current').trigger('click')
+    await flushPromises()
+    expect(rendered.get('.lesson-sheet').attributes('open')).toBeDefined()
+    expect(rendered.get('.lesson-sheet').attributes('aria-label')).toBe('本章资料目录')
+    expect(rendered.get('.lesson-sheet-heading button').attributes('aria-label')).toBe('关闭资料目录')
+    expect(rendered.get('.lesson-outline-list').text()).toContain(P1A_FIXTURES.resource.title)
   })
 
   it('资料直达URL恢复课程与章节上下文，返回入口包含两个完整UUID', async () => {

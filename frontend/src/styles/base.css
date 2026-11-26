@@ -13,6 +13,27 @@ body {
   line-height: var(--lh-body);
 }
 
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+p,
+li {
+  text-wrap: pretty;
+}
+
+:lang(zh) {
+  text-autospace: normal;
+  text-spacing-trim: trim-start;
+}
+
+:lang(zh) :where(code, pre, kbd, samp, input, textarea, select) {
+  text-autospace: none;
+  text-spacing-trim: none;
+}
+
 button,
 a,
 input {
@@ -194,6 +215,7 @@ main h1:focus-visible {
 
 .button {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: center;
   gap: 8px;
@@ -201,6 +223,7 @@ main h1:focus-visible {
   padding: 8px 18px;
   border-radius: var(--radius-button);
   font-size: var(--fs-control);
+  white-space: nowrap;
   cursor: pointer;
   border: 1px solid transparent;
   text-decoration: none;
