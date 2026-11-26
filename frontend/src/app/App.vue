@@ -80,16 +80,16 @@ function skipToMain() { document.getElementById('main-content')?.focus() }
     <div :class="{'authenticated-layout':auth.phase === 'authenticated','sidebar-collapsed':auth.phase === 'authenticated' && sidebarCollapsed}">
       <button v-if="menuOpen" class="sidebar-backdrop" aria-label="关闭导航" @click="closeMenu" />
       <aside v-if="auth.phase === 'authenticated'" id="workspace-navigation" ref="navigation" class="workspace-sidebar" :class="{'is-open':menuOpen}" aria-label="知学导航" tabindex="-1">
-        <RouterLink class="workspace-brand" :to="defaultEntry(auth.identity)">
-          <span class="workspace-brand-mark"><AppIcon name="book" :size="18" /></span>
+        <RouterLink class="workspace-brand" data-kubai-trigger :to="defaultEntry(auth.identity)">
+          <span class="workspace-brand-mark"><AppIcon name="book" :size="18" trigger="parent" /></span>
           <strong>知学 LMS</strong>
         </RouterLink>
         <label v-if="dualRole" class="role-select"><span class="role-select-caption">工作空间</span><span class="role-select-compact" aria-hidden="true">{{roleLabel}}</span><select :value="role" aria-label="切换工作空间" @change="router.push(($event.target as HTMLSelectElement).value === 'teacher' ? '/teacher' : '/student/home')"><option value="student">学生工作空间</option><option value="teacher">教师工作空间</option></select></label>
         <p v-else class="sidebar-role">{{roleLabel}}工作空间</p>
         <nav aria-label="主导航">
           <RouterLink v-for="item in nav" :key="item.label" :to="item.to" custom v-slot="{href,navigate}">
-            <a :href="href" class="nav-item" :class="{'is-active':item.active()}" :aria-current="item.active() ? 'page' : undefined" :title="sidebarCollapsed || immersiveChapter ? item.label : undefined" @click="navigate">
-              <AppIcon :name="item.icon" /><span class="nav-label">{{ item.label }}</span>
+            <a :href="href" class="nav-item" data-kubai-trigger :class="{'is-active':item.active()}" :aria-current="item.active() ? 'page' : undefined" :title="sidebarCollapsed || immersiveChapter ? item.label : undefined" @click="navigate">
+              <AppIcon :name="item.icon" trigger="parent" /><span class="nav-label">{{ item.label }}</span>
             </a>
           </RouterLink>
         </nav>
