@@ -93,17 +93,17 @@ function skipToMain() { document.getElementById('main-content')?.focus() }
             </a>
           </RouterLink>
         </nav>
-        <div class="workspace-user"><span class="user-avatar">{{ auth.identity?.displayName.slice(0,1) }}</span><div><strong>{{ auth.identity?.displayName }}</strong><small>{{roleLabel}}</small></div><button class="button secondary" :disabled="loggingOut" @click="logout"><AppIcon class="logout-icon" name="logout" /><span class="logout-label">退出</span></button><p v-if="auth.logoutFailure" role="alert">{{ auth.logoutFailure }}</p></div>
+        <div class="workspace-user"><span class="user-avatar">{{ auth.identity?.displayName.slice(0,1) }}</span><div><strong>{{ auth.identity?.displayName }}</strong><small>{{roleLabel}}</small></div><button class="button secondary" data-kubai-trigger :disabled="loggingOut" @click="logout"><AppIcon class="logout-icon" name="logout" trigger="parent" /><span class="logout-label">退出</span></button><p v-if="auth.logoutFailure" role="alert">{{ auth.logoutFailure }}</p></div>
       </aside>
       <div class="workspace-body">
         <header v-if="auth.phase === 'authenticated'" class="workspace-topbar">
           <button v-if="!immersiveChapter" class="sidebar-toggle" aria-controls="workspace-navigation" :aria-expanded="!sidebarCollapsed" :aria-label="sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'" :title="sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'" @click="toggleSidebar"><span class="sidebar-toggle-icons" aria-hidden="true"><AppIcon class="sidebar-toggle-close" name="panelLeftClose" /><AppIcon class="sidebar-toggle-open" name="panelLeftOpen" /></span></button>
-          <button ref="menuTrigger" class="menu-toggle" aria-controls="workspace-navigation" :aria-expanded="menuOpen" aria-label="打开导航" @click="toggleMenu"><AppIcon name="menu" /></button>
+          <button ref="menuTrigger" class="menu-toggle" data-kubai-trigger aria-controls="workspace-navigation" :aria-expanded="menuOpen" aria-label="打开导航" @click="toggleMenu"><AppIcon name="menu" trigger="parent" /></button>
           <span v-if="!studentShell">{{roleLabel}}工作空间 <span class="crumb-divider">/</span> {{ location }}</span>
           <div class="topbar-account">
             <span class="muted">{{ termLabel }}</span>
-            <RouterLink v-if="studentShell" class="topbar-messages" to="/student/messages" :aria-label="messageEntryLabel">
-              <AppIcon name="bell" />
+            <RouterLink v-if="studentShell" class="topbar-messages" data-kubai-trigger to="/student/messages" :aria-label="messageEntryLabel">
+              <AppIcon name="bell" trigger="parent" />
               <span v-if="unreadMessages" class="topbar-unread" aria-hidden="true">{{ unreadMessages > 99 ? '99+' : unreadMessages }}</span>
             </RouterLink>
             <span class="user-avatar">{{ auth.identity?.displayName.slice(0,1) }}</span>
@@ -114,7 +114,7 @@ function skipToMain() { document.getElementById('main-content')?.focus() }
     </div>
     <nav v-if="auth.phase==='authenticated' && role==='student'" class="mobile-primary-nav" aria-label="手机主导航">
       <RouterLink v-for="item in [studentNav[0]!,studentNav[2]!,studentNav[1]!,studentNav[5]!]" :key="item.to" :to="item.to" :aria-current="item.active()?'page':undefined"><AppIcon :name="item.icon" />{{ item.label.replace('学习首页','首页').replace('我的','').replace('消息通知','消息') }}</RouterLink>
-      <button aria-controls="workspace-navigation" :aria-expanded="menuOpen" aria-label="更多导航" @click="toggleMenu"><AppIcon name="menu" />更多</button>
+      <button data-kubai-trigger aria-controls="workspace-navigation" :aria-expanded="menuOpen" aria-label="更多导航" @click="toggleMenu"><AppIcon name="menu" trigger="parent" />更多</button>
     </nav>
   </div>
 </template>
