@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: 个性化学习平台接口契约
-  version: 1.8.1
+  version: 1.9.0
   description: 设计基线 2026-10-11。实现状态以各 operation 的 x-implementation-status 为准，并由后端生产路由测试双向核对；本段不重复维护接口状态数量。
     x-contract-status：reviewed 表示静态契约审计，draft 表示尚未审定的草案，均不等于运行验收；implemented 不表示联调环境已部署。字段以此文件为唯一结构源；运行规则见 DEVELOPMENT.md，存储见 BACKEND.md。
 servers:
@@ -13,6 +13,7 @@ tags:
 - {name: student}
 - {name: teacher}
 - {name: health}
+- {name: ai}
 paths:
   /api/v1/auth/csrf-token:
     get:
@@ -3406,6 +3407,250 @@ paths:
         '422': {$ref: '#/components/responses/getCsrfToken_422'}
         '500': {$ref: '#/components/responses/getCsrfToken_500'}
         '503': {$ref: '#/components/responses/getCsrfToken_503'}
+  /api/v1/ai/capabilities:
+    get:
+      operationId: getAiCapabilities
+      summary: getAiCapabilities
+      description: '根据业务引用返回可用性。未开放的场景不读取对象或发送数据。作业已归档或策略禁用时仍可依法读取历史。'
+      tags: [ai]
+      x-phase: P2
+      x-implementation-status: implemented
+      x-contract-status: reviewed
+      x-permission: 已登录且业务对象授权，C1 仅作业场景开放
+      x-csrf-required: false
+      x-idempotency: none
+      parameters:
+      - name: scopeType
+        in: query
+        required: true
+        schema: {$ref: '#/components/schemas/AiScopeType'}
+      - name: objectId
+        in: query
+        required: false
+        schema: {$ref: '#/components/schemas/UUID'}
+      - name: offeringId
+        in: query
+        required: false
+        schema: {$ref: '#/components/schemas/UUID'}
+      - name: X-Request-ID
+        in: header
+        required: false
+        schema: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$', maxLength: 64, minLength: 1}
+      responses:
+        '200': {$ref: '#/components/responses/getAiCapabilities_200'}
+        '400': {$ref: '#/components/responses/getCsrfToken_400'}
+        '401': {$ref: '#/components/responses/logout_401'}
+        '403': {$ref: '#/components/responses/getMe_403'}
+        '404': {$ref: '#/components/responses/logout_404'}
+        '406': {$ref: '#/components/responses/getCsrfToken_406'}
+        '422': {$ref: '#/components/responses/getCsrfToken_422'}
+        '500': {$ref: '#/components/responses/getCsrfToken_500'}
+        '503': {$ref: '#/components/responses/getCsrfToken_503'}
+  /api/v1/ai/conversations:
+    get:
+      operationId: listAiConversations
+      summary: listAiConversations
+      description: '按授权业务作用域分页读取会话。C1 非作业场景返回 AI_DISABLED。'
+      tags: [ai]
+      x-phase: P2
+      x-implementation-status: implemented
+      x-contract-status: reviewed
+      x-permission: 已登录且业务对象授权，C1 仅作业场景开放
+      x-csrf-required: false
+      x-idempotency: none
+      parameters:
+      - name: scopeType
+        in: query
+        required: true
+        schema: {$ref: '#/components/schemas/AiScopeType'}
+      - name: objectId
+        in: query
+        required: false
+        schema: {$ref: '#/components/schemas/UUID'}
+      - name: offeringId
+        in: query
+        required: false
+        schema: {$ref: '#/components/schemas/UUID'}
+      - name: page
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 2147483647, default: 1}
+      - name: pageSize
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      - name: X-Request-ID
+        in: header
+        required: false
+        schema: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$', maxLength: 64, minLength: 1}
+      responses:
+        '200': {$ref: '#/components/responses/listAiConversations_200'}
+        '400': {$ref: '#/components/responses/getCsrfToken_400'}
+        '401': {$ref: '#/components/responses/logout_401'}
+        '403': {$ref: '#/components/responses/getMe_403'}
+        '404': {$ref: '#/components/responses/logout_404'}
+        '406': {$ref: '#/components/responses/getCsrfToken_406'}
+        '409': {$ref: '#/components/responses/createTutoringSession_409'}
+        '422': {$ref: '#/components/responses/getCsrfToken_422'}
+        '500': {$ref: '#/components/responses/getCsrfToken_500'}
+        '503': {$ref: '#/components/responses/getCsrfToken_503'}
+    post:
+      operationId: createAiConversation
+      summary: createAiConversation
+      description: '创建新会话；历史恢复使用列表返回的引用。C1 非作业场景返回 AI_DISABLED。'
+      tags: [ai]
+      x-phase: P2
+      x-implementation-status: implemented
+      x-contract-status: reviewed
+      x-permission: 已登录且业务对象授权，C1 仅作业场景开放
+      x-csrf-required: true
+      x-idempotency: none
+      parameters:
+      - name: X-Request-ID
+        in: header
+        required: false
+        schema: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$', maxLength: 64, minLength: 1}
+      - name: X-CSRF-Token
+        in: header
+        required: true
+        schema: {type: string, maxLength: 512, minLength: 1}
+      - name: Origin
+        in: header
+        required: true
+        schema: {type: string, format: uri}
+      responses:
+        '201': {$ref: '#/components/responses/createAiConversation_201'}
+        '400': {$ref: '#/components/responses/getCsrfToken_400'}
+        '401': {$ref: '#/components/responses/logout_401'}
+        '403': {$ref: '#/components/responses/logout_403'}
+        '404': {$ref: '#/components/responses/logout_404'}
+        '406': {$ref: '#/components/responses/getCsrfToken_406'}
+        '409': {$ref: '#/components/responses/createTutoringSession_409'}
+        '415': {$ref: '#/components/responses/login_415'}
+        '422': {$ref: '#/components/responses/getCsrfToken_422'}
+        '500': {$ref: '#/components/responses/getCsrfToken_500'}
+        '503': {$ref: '#/components/responses/getCsrfToken_503'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AiConversationWrite'}
+  /api/v1/ai/conversations/{conversationRef}/messages:
+    get:
+      operationId: listAiMessages
+      summary: listAiMessages
+      description: '本人会话消息按序号升序；到期正文不可读。'
+      tags: [ai]
+      x-phase: P2
+      x-implementation-status: implemented
+      x-contract-status: reviewed
+      x-permission: 已登录且业务对象授权，C1 仅作业场景开放
+      x-csrf-required: false
+      x-idempotency: none
+      parameters:
+      - name: conversationRef
+        in: path
+        required: true
+        schema: {$ref: '#/components/schemas/AiReference'}
+      - name: page
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 2147483647, default: 1}
+      - name: pageSize
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      - name: X-Request-ID
+        in: header
+        required: false
+        schema: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$', maxLength: 64, minLength: 1}
+      responses:
+        '200': {$ref: '#/components/responses/listAiMessages_200'}
+        '400': {$ref: '#/components/responses/getCsrfToken_400'}
+        '401': {$ref: '#/components/responses/logout_401'}
+        '403': {$ref: '#/components/responses/getMe_403'}
+        '404': {$ref: '#/components/responses/logout_404'}
+        '406': {$ref: '#/components/responses/getCsrfToken_406'}
+        '422': {$ref: '#/components/responses/getCsrfToken_422'}
+        '500': {$ref: '#/components/responses/getCsrfToken_500'}
+        '503': {$ref: '#/components/responses/getCsrfToken_503'}
+    post:
+      operationId: sendAiMessage
+      summary: sendAiMessage
+      description: '提交作业辅导请求，复用原作业政策、额度与单在途规则。已有在途请求时通过 pendingRequestRef 恢复轮询。'
+      tags: [ai]
+      x-phase: P2
+      x-implementation-status: implemented
+      x-contract-status: reviewed
+      x-permission: 已登录且业务对象授权，C1 仅作业场景开放
+      x-csrf-required: true
+      x-idempotency: natural
+      parameters:
+      - name: conversationRef
+        in: path
+        required: true
+        schema: {$ref: '#/components/schemas/AiReference'}
+      - name: X-Request-ID
+        in: header
+        required: false
+        schema: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$', maxLength: 64, minLength: 1}
+      - name: X-CSRF-Token
+        in: header
+        required: true
+        schema: {type: string, maxLength: 512, minLength: 1}
+      - name: Origin
+        in: header
+        required: true
+        schema: {type: string, format: uri}
+      responses:
+        '202': {$ref: '#/components/responses/sendAiMessage_202'}
+        '400': {$ref: '#/components/responses/getCsrfToken_400'}
+        '401': {$ref: '#/components/responses/logout_401'}
+        '403': {$ref: '#/components/responses/logout_403'}
+        '404': {$ref: '#/components/responses/logout_404'}
+        '406': {$ref: '#/components/responses/getCsrfToken_406'}
+        '409': {$ref: '#/components/responses/sendAiMessage_409'}
+        '415': {$ref: '#/components/responses/login_415'}
+        '422': {$ref: '#/components/responses/sendTutoringMessage_422'}
+        '429': {$ref: '#/components/responses/login_429'}
+        '500': {$ref: '#/components/responses/getCsrfToken_500'}
+        '503': {$ref: '#/components/responses/getCsrfToken_503'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AiMessageWrite'}
+  /api/v1/ai/requests/{requestRef}:
+    get:
+      operationId: getAiRequest
+      summary: getAiRequest
+      description: '查询本人原请求；保留真实 queued/running/completed/fallback/failed 状态。'
+      tags: [ai]
+      x-phase: P2
+      x-implementation-status: implemented
+      x-contract-status: reviewed
+      x-permission: 已登录且业务对象授权，C1 仅作业场景开放
+      x-csrf-required: false
+      x-idempotency: none
+      parameters:
+      - name: requestRef
+        in: path
+        required: true
+        schema: {$ref: '#/components/schemas/AiReference'}
+      - name: X-Request-ID
+        in: header
+        required: false
+        schema: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$', maxLength: 64, minLength: 1}
+      responses:
+        '200': {$ref: '#/components/responses/getAiRequest_200'}
+        '400': {$ref: '#/components/responses/getCsrfToken_400'}
+        '401': {$ref: '#/components/responses/logout_401'}
+        '403': {$ref: '#/components/responses/getMe_403'}
+        '404': {$ref: '#/components/responses/logout_404'}
+        '406': {$ref: '#/components/responses/getCsrfToken_406'}
+        '422': {$ref: '#/components/responses/getCsrfToken_422'}
+        '500': {$ref: '#/components/responses/getCsrfToken_500'}
+        '503': {$ref: '#/components/responses/getCsrfToken_503'}
   /api/v1/me/help-requests:
     post:
       operationId: createHelpRequest
@@ -6403,6 +6648,268 @@ components:
       required:
       - version
       - items
+    AiScopeType: {type: string, enum: [studentHome, courseOffering, courseChapter, courseResource, assignmentWork, publishedReview, studentRecords, studentRecordsSummary, teacherOfferingAnalytics]}
+    AiAction:
+      type: string
+      enum: [ask, concept, next_hint, explain, plan, review, interpret, suggest]
+      description: 仅 capabilities 明确返回的 action 可用；C1 作业仅提供既有 ask、concept、next_hint，不开放其余保留动作。
+    AiScopeRef:
+      type: object
+      additionalProperties: false
+      properties:
+        scopeType: {$ref: '#/components/schemas/AiScopeType'}
+        objectId:
+          anyOf:
+          - {$ref: '#/components/schemas/UUID'}
+          - {type: 'null'}
+        offeringId:
+          anyOf:
+          - {$ref: '#/components/schemas/UUID'}
+          - {type: 'null'}
+      required: [scopeType]
+      description: objectId 为对应作业、课程教学班、章节、资源、已发布反馈或记录教学班 UUID；首页及记录总览无 ID；offeringId 仅允许章节与资源引用。
+      allOf:
+      - if:
+          properties:
+            scopeType: {enum: [studentHome, studentRecordsSummary]}
+        then:
+          properties:
+            objectId: {type: 'null'}
+            offeringId: {type: 'null'}
+        else:
+          required: [objectId]
+          properties:
+            objectId: {$ref: '#/components/schemas/UUID'}
+      - if:
+          properties:
+            scopeType: {not: {enum: [courseChapter, courseResource]}}
+        then:
+          properties:
+            offeringId: {type: 'null'}
+      examples:
+      - {scopeType: assignmentWork, objectId: 00000000-0000-4000-8000-000000000001}
+      - {scopeType: studentHome}
+    AiReference:
+      type: string
+      maxLength: 44
+      pattern: '^(legacy:|general:)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+      description: 不透明引用，C1 仅返回及接受 legacy 命名空间；其他场景关闭，不接受原作业 UUID 直接作为引用。
+    AiCapabilitiesDTO:
+      type: object
+      additionalProperties: false
+      properties:
+        scopeRef: {$ref: '#/components/schemas/AiScopeRef'}
+        enabled: {type: boolean}
+        historyAvailable: {type: boolean}
+        allowedActions:
+          type: array
+          items: {$ref: '#/components/schemas/AiAction'}
+        maxHintLevel:
+          anyOf: [{type: integer, minimum: 1, maximum: 3}, {type: 'null'}]
+        boundaryText: {type: string, maxLength: 1000}
+      required: [scopeRef, enabled, historyAvailable, allowedActions, maxHintLevel, boundaryText]
+    AiConversationWrite:
+      type: object
+      additionalProperties: false
+      properties:
+        scopeRef: {$ref: '#/components/schemas/AiScopeRef'}
+      required: [scopeRef]
+    AiConversationDTO:
+      type: object
+      additionalProperties: false
+      properties:
+        conversationRef: {$ref: '#/components/schemas/AiReference'}
+        scopeRef: {$ref: '#/components/schemas/AiScopeRef'}
+        createdAt: {$ref: '#/components/schemas/Timestamp'}
+        status: {type: string, enum: [active, closed]}
+        pendingRequestRef:
+          anyOf:
+          - {$ref: '#/components/schemas/AiReference'}
+          - {type: 'null'}
+        lastMessageAt:
+          anyOf:
+          - {$ref: '#/components/schemas/Timestamp'}
+          - {type: 'null'}
+      required: [conversationRef, scopeRef, createdAt, status, pendingRequestRef, lastMessageAt]
+    AiMessageWrite:
+      type: object
+      additionalProperties: false
+      properties:
+        action: {$ref: '#/components/schemas/AiAction'}
+        message: {type: string, maxLength: 4000}
+        studentAttempt:
+          anyOf: [{type: string, maxLength: 8000}, {type: 'null'}]
+        workspaceRevision:
+          anyOf: [{type: integer, minimum: 1, maximum: 2147483647}, {type: 'null'}]
+      required: [action, message]
+      allOf:
+      - if:
+          properties:
+            action: {const: ask}
+        then:
+          properties:
+            message: {minLength: 1, pattern: '\S'}
+      examples:
+      - {action: ask, message: 这里应该怎样分析布局？}
+    AiAcceptedDTO:
+      type: object
+      additionalProperties: false
+      properties:
+        requestRef: {$ref: '#/components/schemas/AiReference'}
+        status: {type: string, const: queued}
+      required: [requestRef, status]
+    AiMessageDTO:
+      type: object
+      additionalProperties: false
+      properties:
+        id: {$ref: '#/components/schemas/UUID'}
+        requestRef: {$ref: '#/components/schemas/AiReference'}
+        sequence: {type: integer, minimum: 1, maximum: 2147483647}
+        role: {type: string, enum: [user, assistant]}
+        content:
+          anyOf: [{type: string}, {type: 'null'}]
+        createdAt: {$ref: '#/components/schemas/Timestamp'}
+        mode:
+          anyOf: [{type: string, enum: [concept, debug_hint, guided_question, fallback]}, {type: 'null'}]
+        hintLevel:
+          anyOf: [{type: integer, minimum: 1, maximum: 3}, {type: 'null'}]
+        policyVersion:
+          anyOf: [{type: integer, minimum: 1, maximum: 2147483647}, {type: 'null'}]
+        contentUnavailableReason:
+          anyOf:
+          - {$ref: '#/components/schemas/ContentUnavailableReason'}
+          - {type: 'null'}
+        citations:
+          type: array
+          items: {$ref: '#/components/schemas/CitationDTO'}
+          maxItems: 3
+      required: [id, requestRef, sequence, role, content, createdAt, mode, hintLevel, policyVersion, contentUnavailableReason, citations]
+    AiResultDTO:
+      type: object
+      additionalProperties: false
+      properties:
+        content:
+          anyOf: [{type: string}, {type: 'null'}]
+        citations:
+          type: array
+          items: {$ref: '#/components/schemas/CitationDTO'}
+          maxItems: 3
+        contentUnavailableReason:
+          anyOf:
+          - {$ref: '#/components/schemas/ContentUnavailableReason'}
+          - {type: 'null'}
+        mode:
+          anyOf: [{type: string, enum: [concept, debug_hint, guided_question, fallback]}, {type: 'null'}]
+        hintLevel:
+          anyOf: [{type: integer, minimum: 1, maximum: 3}, {type: 'null'}]
+        policyVersion:
+          anyOf: [{type: integer, minimum: 1, maximum: 2147483647}, {type: 'null'}]
+        generationPolicyVersion:
+          anyOf: [{type: integer, minimum: 1, maximum: 2147483647}, {type: 'null'}]
+        nextAction:
+          anyOf: [{type: string, enum: [try_and_report, review_concept, request_teacher_help, none]}, {type: 'null'}]
+      required: [content, citations, contentUnavailableReason, mode, hintLevel, policyVersion, generationPolicyVersion, nextAction]
+      description: 通用已审核结果；仅作业有提示层级等作业扩展字段，其他场景对应字段为 null。
+      allOf:
+      - if:
+          properties:
+            contentUnavailableReason: {const: retention_expired}
+        then:
+          properties:
+            content: {type: 'null'}
+        else:
+          properties:
+            content: {type: string}
+    AiRequestDTO:
+      type: object
+      additionalProperties: false
+      properties:
+        requestRef: {$ref: '#/components/schemas/AiReference'}
+        conversationRef: {$ref: '#/components/schemas/AiReference'}
+        status: {type: string, enum: [queued, running, completed, fallback, failed]}
+        result:
+          anyOf:
+          - {$ref: '#/components/schemas/AiResultDTO'}
+          - {type: 'null'}
+        error:
+          anyOf:
+          - {$ref: '#/components/schemas/TaskError'}
+          - {type: 'null'}
+        createdAt: {$ref: '#/components/schemas/Timestamp'}
+        completedAt:
+          anyOf:
+          - {$ref: '#/components/schemas/Timestamp'}
+          - {type: 'null'}
+      required: [requestRef, conversationRef, status, result, error, createdAt, completedAt]
+      description: 通用结果契约兼容已验收作业结果，保持原终态语义。非作业执行尚未开放。
+      allOf:
+      - if:
+          properties:
+            status: {enum: [queued, running]}
+        then:
+          properties:
+            result: {type: 'null'}
+            error: {type: 'null'}
+            completedAt: {type: 'null'}
+      - if:
+          properties:
+            status: {const: failed}
+        then:
+          properties:
+            result: {type: 'null'}
+            error: {$ref: '#/components/schemas/TaskError'}
+            completedAt: {$ref: '#/components/schemas/Timestamp'}
+      - if:
+          properties:
+            status: {enum: [completed, fallback]}
+        then:
+          properties:
+            result: {$ref: '#/components/schemas/AiResultDTO'}
+            completedAt: {$ref: '#/components/schemas/Timestamp'}
+    Error_AiUnifiedPending:
+      type: object
+      additionalProperties: false
+      properties:
+        code: {type: string, const: AI_REQUEST_IN_PROGRESS}
+        message: {type: string, minLength: 1, maxLength: 1000}
+        details:
+          type: object
+          additionalProperties: false
+          properties:
+            pendingRequestRef: {$ref: '#/components/schemas/AiReference'}
+          required: [pendingRequestRef]
+      required: [code, message, details]
+      description: 同本人同 canonical scope 已有在途请求，统一入口返回不透明引用；旧 API 仍返回 pendingRequestId。
+      x-http-status: 409
+    Failure_AiUnifiedPending:
+      type: object
+      additionalProperties: false
+      properties:
+        error: {$ref: '#/components/schemas/Error_AiUnifiedPending'}
+        requestId: {type: string, minLength: 1, maxLength: 64}
+      required: [error, requestId]
+    AiConversationPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/AiConversationDTO'}
+        page: {type: integer, minimum: 1, maximum: 2147483647}
+        pageSize: {type: integer, minimum: 1, maximum: 100}
+        total: {type: integer, minimum: 0}
+      required: [items, page, pageSize, total]
+    AiMessagePage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/AiMessageDTO'}
+        page: {type: integer, minimum: 1, maximum: 2147483647}
+        pageSize: {type: integer, minimum: 1, maximum: 100}
+        total: {type: integer, minimum: 0}
+      required: [items, page, pageSize, total]
     TutoringSessionDTO:
       type: object
       additionalProperties: false
@@ -9952,6 +10459,48 @@ components:
       required:
       - data
       - requestId
+    Response_getAiCapabilities:
+      type: object
+      additionalProperties: false
+      properties:
+        data: {$ref: '#/components/schemas/AiCapabilitiesDTO'}
+        requestId: {type: string, minLength: 1, maxLength: 64}
+      required: [data, requestId]
+    Response_listAiConversations:
+      type: object
+      additionalProperties: false
+      properties:
+        data: {$ref: '#/components/schemas/AiConversationPage'}
+        requestId: {type: string, minLength: 1, maxLength: 64}
+      required: [data, requestId]
+    Response_createAiConversation:
+      type: object
+      additionalProperties: false
+      properties:
+        data: {$ref: '#/components/schemas/AiConversationDTO'}
+        requestId: {type: string, minLength: 1, maxLength: 64}
+      required: [data, requestId]
+    Response_listAiMessages:
+      type: object
+      additionalProperties: false
+      properties:
+        data: {$ref: '#/components/schemas/AiMessagePage'}
+        requestId: {type: string, minLength: 1, maxLength: 64}
+      required: [data, requestId]
+    Response_sendAiMessage:
+      type: object
+      additionalProperties: false
+      properties:
+        data: {$ref: '#/components/schemas/AiAcceptedDTO'}
+        requestId: {type: string, minLength: 1, maxLength: 64}
+      required: [data, requestId]
+    Response_getAiRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        data: {$ref: '#/components/schemas/AiRequestDTO'}
+        requestId: {type: string, minLength: 1, maxLength: 64}
+      required: [data, requestId]
     Response_listTutoringSessions:
       type: object
       additionalProperties: false
@@ -11115,6 +11664,70 @@ components:
       content:
         application/json:
           schema: {$ref: '#/components/schemas/Response_getIssueTags'}
+    getAiCapabilities_200:
+      description: 统一 AI 接口响应
+      headers:
+        X-Request-ID: {$ref: '#/components/headers/XRequestID'}
+        Cache-Control: {$ref: '#/components/headers/CacheControl'}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Response_getAiCapabilities'}
+    listAiConversations_200:
+      description: 统一 AI 接口响应
+      headers:
+        X-Request-ID: {$ref: '#/components/headers/XRequestID'}
+        Cache-Control: {$ref: '#/components/headers/CacheControl'}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Response_listAiConversations'}
+    createAiConversation_201:
+      description: 统一 AI 接口响应
+      headers:
+        X-Request-ID: {$ref: '#/components/headers/XRequestID'}
+        Cache-Control: {$ref: '#/components/headers/CacheControl'}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Response_createAiConversation'}
+    listAiMessages_200:
+      description: 统一 AI 接口响应
+      headers:
+        X-Request-ID: {$ref: '#/components/headers/XRequestID'}
+        Cache-Control: {$ref: '#/components/headers/CacheControl'}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Response_listAiMessages'}
+    sendAiMessage_202:
+      description: 统一 AI 接口响应
+      headers:
+        X-Request-ID: {$ref: '#/components/headers/XRequestID'}
+        Cache-Control: {$ref: '#/components/headers/CacheControl'}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Response_sendAiMessage'}
+    getAiRequest_200:
+      description: 统一 AI 接口响应
+      headers:
+        X-Request-ID: {$ref: '#/components/headers/XRequestID'}
+        Cache-Control: {$ref: '#/components/headers/CacheControl'}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Response_getAiRequest'}
+    sendAiMessage_409:
+      description: 已有在途请求或作业当前状态拒绝请求
+      headers:
+        X-Request-ID: {$ref: '#/components/headers/XRequestID'}
+        Cache-Control: {$ref: '#/components/headers/CacheControl'}
+      content:
+        application/json:
+          schema:
+            oneOf:
+            - {$ref: '#/components/schemas/Failure_OFFERING_ARCHIVED'}
+            - {$ref: '#/components/schemas/Failure_WORKSPACE_CONFLICT'}
+            - {$ref: '#/components/schemas/Failure_AI_DISABLED'}
+            - {$ref: '#/components/schemas/Failure_AiUnifiedPending'}
+            - {$ref: '#/components/schemas/Failure_HINT_LIMIT_REACHED'}
+            - {$ref: '#/components/schemas/Failure_ASSIGNMENT_ARCHIVED'}
+            - {$ref: '#/components/schemas/Failure_SESSION_CLOSED'}
     listTutoringSessions_200:
       description: 200 `List<{id,assignmentId,createdAt,status,pendingRequestId,lastMessageAt}>`；按 `lastMessageAt` 降序，空时按
         `createdAt`，支持刷新恢复
@@ -11310,3 +11923,4 @@ x-change-log:
 - {version: 1.7.2, date: '2026-11-15', changes: ['判题查询及重复请求以当前规则版本为准。种子练习修正规则后，同一工作区可重测，历史报告仍可凭 checkId 读取。请求与响应结构沿用原有定义。']}
 - {version: 1.8.0, date: '2026-11-20', changes: ['新增 getTeacherDashboard：教师按学期一次取回本人全部授课教学班的待办聚合（每班 studentCount/activeAssignmentCount/pendingReviewCount/pendingHelpCount 与合计 totals）。计数口径与 getOfferingStats 同一视图；行按待批阅、待处理求助降序。']}
 - {version: 1.8.1, date: '2026-11-22', changes: ['TaskError 描述修订：POLICY_REJECTED 收窄为策略级拒绝（辅导未启用、动作或提示层级越界、策略中途变更）。学生输入不再因措辞或敏感内容被整体拒绝：命中敏感模式的片段在调用供应商前摘除，越界提问交由输出闸门与生成式兜底处理，fallback 的 content 为按上下文拼装的引导语。字段、枚举与路径不变，设计见 docs/features/tutoring-v2-soft-restriction.md。']}
+- {version: 1.9.0, date: '2026-11-28', changes: ['R9-C1 新增六个统一 AI 操作；作业仍由原辅导服务与旧表唯一写入，保留旧入口及错误契约。新场景暂未开放；使用不透明会话及请求引用。']}

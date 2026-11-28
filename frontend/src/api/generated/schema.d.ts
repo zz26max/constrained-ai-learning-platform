@@ -1440,6 +1440,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ai/capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * getAiCapabilities
+         * @description 根据业务引用返回可用性。未开放的场景不读取对象或发送数据。作业已归档或策略禁用时仍可依法读取历史。
+         */
+        get: operations["getAiCapabilities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * listAiConversations
+         * @description 按授权业务作用域分页读取会话。C1 非作业场景返回 AI_DISABLED。
+         */
+        get: operations["listAiConversations"];
+        put?: never;
+        /**
+         * createAiConversation
+         * @description 创建新会话；历史恢复使用列表返回的引用。C1 非作业场景返回 AI_DISABLED。
+         */
+        post: operations["createAiConversation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/conversations/{conversationRef}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * listAiMessages
+         * @description 本人会话消息按序号升序；到期正文不可读。
+         */
+        get: operations["listAiMessages"];
+        put?: never;
+        /**
+         * sendAiMessage
+         * @description 提交作业辅导请求，复用原作业政策、额度与单在途规则。已有在途请求时通过 pendingRequestRef 恢复轮询。
+         */
+        post: operations["sendAiMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/requests/{requestRef}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * getAiRequest
+         * @description 查询本人原请求；保留真实 queued/running/completed/fallback/failed 状态。
+         */
+        get: operations["getAiRequest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/help-requests": {
         parameters: {
             query?: never;
@@ -3002,6 +3090,128 @@ export interface components {
         IssueTagsDTO: {
             version: number;
             items: components["schemas"]["IssueTag"][];
+        };
+        /** @enum {string} */
+        AiScopeType: "studentHome" | "courseOffering" | "courseChapter" | "courseResource" | "assignmentWork" | "publishedReview" | "studentRecords" | "studentRecordsSummary" | "teacherOfferingAnalytics";
+        /**
+         * @description 仅 capabilities 明确返回的 action 可用；C1 作业仅提供既有 ask、concept、next_hint，不开放其余保留动作。
+         * @enum {string}
+         */
+        AiAction: "ask" | "concept" | "next_hint" | "explain" | "plan" | "review" | "interpret" | "suggest";
+        /**
+         * @description objectId 为对应作业、课程教学班、章节、资源、已发布反馈或记录教学班 UUID；首页及记录总览无 ID；offeringId 仅允许章节与资源引用。
+         * @example {
+         *       "scopeType": "assignmentWork",
+         *       "objectId": "00000000-0000-4000-8000-000000000001"
+         *     }
+         * @example {
+         *       "scopeType": "studentHome"
+         *     }
+         */
+        AiScopeRef: {
+            scopeType: components["schemas"]["AiScopeType"];
+            objectId?: components["schemas"]["UUID"] | null;
+            offeringId?: components["schemas"]["UUID"] | null;
+        } & (unknown & unknown);
+        /** @description 不透明引用，C1 仅返回及接受 legacy 命名空间；其他场景关闭，不接受原作业 UUID 直接作为引用。 */
+        AiReference: string;
+        AiCapabilitiesDTO: {
+            scopeRef: components["schemas"]["AiScopeRef"];
+            enabled: boolean;
+            historyAvailable: boolean;
+            allowedActions: components["schemas"]["AiAction"][];
+            maxHintLevel: number | null;
+            boundaryText: string;
+        };
+        AiConversationWrite: {
+            scopeRef: components["schemas"]["AiScopeRef"];
+        };
+        AiConversationDTO: {
+            conversationRef: components["schemas"]["AiReference"];
+            scopeRef: components["schemas"]["AiScopeRef"];
+            createdAt: components["schemas"]["Timestamp"];
+            /** @enum {string} */
+            status: "active" | "closed";
+            pendingRequestRef: components["schemas"]["AiReference"] | null;
+            lastMessageAt: components["schemas"]["Timestamp"] | null;
+        };
+        /**
+         * @example {
+         *       "action": "ask",
+         *       "message": "这里应该怎样分析布局？"
+         *     }
+         */
+        AiMessageWrite: {
+            action: components["schemas"]["AiAction"];
+            message: string;
+            studentAttempt?: string | null;
+            workspaceRevision?: number | null;
+        } & unknown;
+        AiAcceptedDTO: {
+            requestRef: components["schemas"]["AiReference"];
+            /** @constant */
+            status: "queued";
+        };
+        AiMessageDTO: {
+            id: components["schemas"]["UUID"];
+            requestRef: components["schemas"]["AiReference"];
+            sequence: number;
+            /** @enum {string} */
+            role: "user" | "assistant";
+            content: string | null;
+            createdAt: components["schemas"]["Timestamp"];
+            mode: ("concept" | "debug_hint" | "guided_question" | "fallback") | null;
+            hintLevel: number | null;
+            policyVersion: number | null;
+            contentUnavailableReason: components["schemas"]["ContentUnavailableReason"] | null;
+            citations: components["schemas"]["CitationDTO"][];
+        };
+        /** @description 通用已审核结果；仅作业有提示层级等作业扩展字段，其他场景对应字段为 null。 */
+        AiResultDTO: {
+            content: string | null;
+            citations: components["schemas"]["CitationDTO"][];
+            contentUnavailableReason: components["schemas"]["ContentUnavailableReason"] | null;
+            mode: ("concept" | "debug_hint" | "guided_question" | "fallback") | null;
+            hintLevel: number | null;
+            policyVersion: number | null;
+            generationPolicyVersion: number | null;
+            nextAction: ("try_and_report" | "review_concept" | "request_teacher_help" | "none") | null;
+        } & unknown;
+        /** @description 通用结果契约兼容已验收作业结果，保持原终态语义。非作业执行尚未开放。 */
+        AiRequestDTO: {
+            requestRef: components["schemas"]["AiReference"];
+            conversationRef: components["schemas"]["AiReference"];
+            /** @enum {string} */
+            status: "queued" | "running" | "completed" | "fallback" | "failed";
+            result: components["schemas"]["AiResultDTO"] | null;
+            error: components["schemas"]["TaskError"] | null;
+            createdAt: components["schemas"]["Timestamp"];
+            completedAt: components["schemas"]["Timestamp"] | null;
+        } & (unknown & unknown & unknown);
+        /** @description 同本人同 canonical scope 已有在途请求，统一入口返回不透明引用；旧 API 仍返回 pendingRequestId。 */
+        Error_AiUnifiedPending: {
+            /** @constant */
+            code: "AI_REQUEST_IN_PROGRESS";
+            message: string;
+            details: {
+                pendingRequestRef: components["schemas"]["AiReference"];
+            };
+        };
+        Failure_AiUnifiedPending: {
+            error: components["schemas"]["Error_AiUnifiedPending"];
+            requestId: string;
+        };
+        AiConversationPage: {
+            items: components["schemas"]["AiConversationDTO"][];
+            page: number;
+            pageSize: number;
+            total: number;
+        };
+        AiMessagePage: {
+            items: components["schemas"]["AiMessageDTO"][];
+            page: number;
+            pageSize: number;
+            total: number;
         };
         TutoringSessionDTO: {
             id: components["schemas"]["UUID"];
@@ -5019,6 +5229,30 @@ export interface components {
             data: components["schemas"]["IssueTagsDTO"];
             requestId: string;
         };
+        Response_getAiCapabilities: {
+            data: components["schemas"]["AiCapabilitiesDTO"];
+            requestId: string;
+        };
+        Response_listAiConversations: {
+            data: components["schemas"]["AiConversationPage"];
+            requestId: string;
+        };
+        Response_createAiConversation: {
+            data: components["schemas"]["AiConversationDTO"];
+            requestId: string;
+        };
+        Response_listAiMessages: {
+            data: components["schemas"]["AiMessagePage"];
+            requestId: string;
+        };
+        Response_sendAiMessage: {
+            data: components["schemas"]["AiAcceptedDTO"];
+            requestId: string;
+        };
+        Response_getAiRequest: {
+            data: components["schemas"]["AiRequestDTO"];
+            requestId: string;
+        };
         Response_listTutoringSessions: {
             data: components["schemas"]["TutoringSessionPage"];
             requestId: string;
@@ -6353,6 +6587,83 @@ export interface components {
             };
             content: {
                 "application/json": components["schemas"]["Response_getIssueTags"];
+            };
+        };
+        /** @description 统一 AI 接口响应 */
+        getAiCapabilities_200: {
+            headers: {
+                "X-Request-ID": components["headers"]["XRequestID"];
+                "Cache-Control": components["headers"]["CacheControl"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Response_getAiCapabilities"];
+            };
+        };
+        /** @description 统一 AI 接口响应 */
+        listAiConversations_200: {
+            headers: {
+                "X-Request-ID": components["headers"]["XRequestID"];
+                "Cache-Control": components["headers"]["CacheControl"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Response_listAiConversations"];
+            };
+        };
+        /** @description 统一 AI 接口响应 */
+        createAiConversation_201: {
+            headers: {
+                "X-Request-ID": components["headers"]["XRequestID"];
+                "Cache-Control": components["headers"]["CacheControl"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Response_createAiConversation"];
+            };
+        };
+        /** @description 统一 AI 接口响应 */
+        listAiMessages_200: {
+            headers: {
+                "X-Request-ID": components["headers"]["XRequestID"];
+                "Cache-Control": components["headers"]["CacheControl"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Response_listAiMessages"];
+            };
+        };
+        /** @description 统一 AI 接口响应 */
+        sendAiMessage_202: {
+            headers: {
+                "X-Request-ID": components["headers"]["XRequestID"];
+                "Cache-Control": components["headers"]["CacheControl"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Response_sendAiMessage"];
+            };
+        };
+        /** @description 统一 AI 接口响应 */
+        getAiRequest_200: {
+            headers: {
+                "X-Request-ID": components["headers"]["XRequestID"];
+                "Cache-Control": components["headers"]["CacheControl"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Response_getAiRequest"];
+            };
+        };
+        /** @description 已有在途请求或作业当前状态拒绝请求 */
+        sendAiMessage_409: {
+            headers: {
+                "X-Request-ID": components["headers"]["XRequestID"];
+                "Cache-Control": components["headers"]["CacheControl"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Failure_OFFERING_ARCHIVED"] | components["schemas"]["Failure_WORKSPACE_CONFLICT"] | components["schemas"]["Failure_AI_DISABLED"] | components["schemas"]["Failure_AiUnifiedPending"] | components["schemas"]["Failure_HINT_LIMIT_REACHED"] | components["schemas"]["Failure_ASSIGNMENT_ARCHIVED"] | components["schemas"]["Failure_SESSION_CLOSED"];
             };
         };
         /** @description 200 `List<{id,assignmentId,createdAt,status,pendingRequestId,lastMessageAt}>`；按 `lastMessageAt` 降序，空时按 `createdAt`，支持刷新恢复 */
@@ -8854,6 +9165,175 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["getTutoringRequest_200"];
+            400: components["responses"]["getCsrfToken_400"];
+            401: components["responses"]["logout_401"];
+            403: components["responses"]["getMe_403"];
+            404: components["responses"]["logout_404"];
+            406: components["responses"]["getCsrfToken_406"];
+            422: components["responses"]["getCsrfToken_422"];
+            500: components["responses"]["getCsrfToken_500"];
+            503: components["responses"]["getCsrfToken_503"];
+        };
+    };
+    getAiCapabilities: {
+        parameters: {
+            query: {
+                scopeType: components["schemas"]["AiScopeType"];
+                objectId?: components["schemas"]["UUID"];
+                offeringId?: components["schemas"]["UUID"];
+            };
+            header?: {
+                "X-Request-ID"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["getAiCapabilities_200"];
+            400: components["responses"]["getCsrfToken_400"];
+            401: components["responses"]["logout_401"];
+            403: components["responses"]["getMe_403"];
+            404: components["responses"]["logout_404"];
+            406: components["responses"]["getCsrfToken_406"];
+            422: components["responses"]["getCsrfToken_422"];
+            500: components["responses"]["getCsrfToken_500"];
+            503: components["responses"]["getCsrfToken_503"];
+        };
+    };
+    listAiConversations: {
+        parameters: {
+            query: {
+                scopeType: components["schemas"]["AiScopeType"];
+                objectId?: components["schemas"]["UUID"];
+                offeringId?: components["schemas"]["UUID"];
+                page?: number;
+                pageSize?: number;
+            };
+            header?: {
+                "X-Request-ID"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["listAiConversations_200"];
+            400: components["responses"]["getCsrfToken_400"];
+            401: components["responses"]["logout_401"];
+            403: components["responses"]["getMe_403"];
+            404: components["responses"]["logout_404"];
+            406: components["responses"]["getCsrfToken_406"];
+            409: components["responses"]["createTutoringSession_409"];
+            422: components["responses"]["getCsrfToken_422"];
+            500: components["responses"]["getCsrfToken_500"];
+            503: components["responses"]["getCsrfToken_503"];
+        };
+    };
+    createAiConversation: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Request-ID"?: string;
+                "X-CSRF-Token": string;
+                Origin: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiConversationWrite"];
+            };
+        };
+        responses: {
+            201: components["responses"]["createAiConversation_201"];
+            400: components["responses"]["getCsrfToken_400"];
+            401: components["responses"]["logout_401"];
+            403: components["responses"]["logout_403"];
+            404: components["responses"]["logout_404"];
+            406: components["responses"]["getCsrfToken_406"];
+            409: components["responses"]["createTutoringSession_409"];
+            415: components["responses"]["login_415"];
+            422: components["responses"]["getCsrfToken_422"];
+            500: components["responses"]["getCsrfToken_500"];
+            503: components["responses"]["getCsrfToken_503"];
+        };
+    };
+    listAiMessages: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+            };
+            header?: {
+                "X-Request-ID"?: string;
+            };
+            path: {
+                conversationRef: components["schemas"]["AiReference"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["listAiMessages_200"];
+            400: components["responses"]["getCsrfToken_400"];
+            401: components["responses"]["logout_401"];
+            403: components["responses"]["getMe_403"];
+            404: components["responses"]["logout_404"];
+            406: components["responses"]["getCsrfToken_406"];
+            422: components["responses"]["getCsrfToken_422"];
+            500: components["responses"]["getCsrfToken_500"];
+            503: components["responses"]["getCsrfToken_503"];
+        };
+    };
+    sendAiMessage: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Request-ID"?: string;
+                "X-CSRF-Token": string;
+                Origin: string;
+            };
+            path: {
+                conversationRef: components["schemas"]["AiReference"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiMessageWrite"];
+            };
+        };
+        responses: {
+            202: components["responses"]["sendAiMessage_202"];
+            400: components["responses"]["getCsrfToken_400"];
+            401: components["responses"]["logout_401"];
+            403: components["responses"]["logout_403"];
+            404: components["responses"]["logout_404"];
+            406: components["responses"]["getCsrfToken_406"];
+            409: components["responses"]["sendAiMessage_409"];
+            415: components["responses"]["login_415"];
+            422: components["responses"]["sendTutoringMessage_422"];
+            429: components["responses"]["login_429"];
+            500: components["responses"]["getCsrfToken_500"];
+            503: components["responses"]["getCsrfToken_503"];
+        };
+    };
+    getAiRequest: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Request-ID"?: string;
+            };
+            path: {
+                requestRef: components["schemas"]["AiReference"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["getAiRequest_200"];
             400: components["responses"]["getCsrfToken_400"];
             401: components["responses"]["logout_401"];
             403: components["responses"]["getMe_403"];

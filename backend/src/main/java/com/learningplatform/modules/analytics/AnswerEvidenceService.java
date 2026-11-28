@@ -105,8 +105,20 @@ public class AnswerEvidenceService {
                 store.clearFailure(key("write", checkId));
             }
         } catch (DuplicateKeyException conflict) {
-            // 唯一键兜底：视为已写入（并发或重放）
-            store.clearFailure(key("write", checkId));
+            // 唯一键冲突有两种成因：1) 同一条 check 已写入（真幂等）；2) 不同 check 并发抢占
+            // 同一 (student, assignment, kp) 的 current 槽位 —— 此时本行尚未落库，必须重试一次。
+            if (store.evidenceExists(checkId)) {
+                store.clearFailure(key("write", checkId));
+                return;
+            }
+            try {
+                if (recordOnce(checkId)) {
+                    store.clearFailure(key("write", checkId));
+                }
+            } catch (RuntimeException retryFailure) {
+                store.recordFailure(key("write", checkId), "write",
+                        retryFailure.getClass().getSimpleName(), clock.instant(), maxAttempts);
+            }
         } catch (RuntimeException failure) {
             LOG.warn("Evidence write failed checkId={} type={}", checkId, failure.getClass().getSimpleName());
             store.recordFailure(key("write", checkId), "write", failure.getClass().getSimpleName(),

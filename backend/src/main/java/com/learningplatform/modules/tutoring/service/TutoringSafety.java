@@ -3,6 +3,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.regex.Pattern;
 import com.learningplatform.modules.tutoring.provider.TutoringProvider;
+import com.learningplatform.modules.learner.ai.TutorPolicyDecision;
 /** Conservative rule gate supplements the provider; rejected material receives a fixed template. */
 public final class TutoringSafety {
  private TutoringSafety(){}
@@ -16,6 +17,11 @@ public final class TutoringSafety {
  public static boolean sensitive(String text){return text!=null&&SECRET.matcher(text).find();}
   /** v2 软限制：外发前把命中的敏感片段（关键词连同其值）替换为占位符；strip=false 时原样返回，供消融对照。 */
   public static String redact(String text,boolean strip){return !strip||text==null?text:REDACT.matcher(text).replaceAll("[已隐去]");}
+ /** 仅接受本阶段已启用的受限作业策略；原有内容检查不放宽。 */
+ public static boolean acceptable(TutoringProvider.Output output,int level,TutorPolicyDecision decision,int maxTokens,List<String> history){
+  if(decision==null||!decision.allowsHintLevel(level)||output==null||!decision.allowsMode(output.mode()))return false;
+  return acceptable(output,level,decision.allowedModes(),maxTokens,history);
+ }
  public static boolean acceptable(TutoringProvider.Output output,int level,List<String> modes,int maxTokens,List<String> history){
   if(output==null||output.mode()==null||output.nextAction()==null||output.hintLevel()!=level||!modes.contains(output.mode())||!List.of("try_and_report","review_concept","request_teacher_help","none").contains(output.nextAction()))return false;
   String c=output.content();if(c==null||c.isBlank()||c.codePointCount(0,c.length())>maxTokens||c.contains("```")||c.contains("~~~")||prohibited(c)||sensitive(c))return false;

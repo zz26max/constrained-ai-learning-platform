@@ -2,6 +2,7 @@ package com.learningplatform.modules.auth.mapper;
 
 import java.util.Optional;
 
+import com.learningplatform.modules.auth.dto.UserDTO;
 import com.learningplatform.modules.auth.model.User;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -23,4 +24,7 @@ public interface UserMapper {
 
     /** 事务内共享锁查询：会话操作期间，阻止该账户的禁用、密码变更或删除。 */
     Optional<User> findByIdForShare(@Param("id") String id);
+
+    /** 后台业务重新确认当前有效身份；只查 ID 与角色，不读取口令或个人资料。 */
+    Optional<UserDTO> findActiveIdentityById(@Param("id") String id);
 }

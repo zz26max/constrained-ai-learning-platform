@@ -17,14 +17,22 @@ import com.learningplatform.modules.tutoring.mapper.TutoringMapper;
 import static com.learningplatform.modules.tutoring.service.TutoringJson.map;
 @Service
 public class TutoringService {
- /** 演示/实验可调：每用户每日、每分钟上限；默认值与 DEVELOPMENT 第 7.1 节一致。 */
- @org.springframework.beans.factory.annotation.Value("${AI_DAILY_USER_LIMIT:30}") private int dailyUserLimit=30;
- @org.springframework.beans.factory.annotation.Value("${AI_MINUTE_LIMIT:3}") private int minuteLimit=3;
+  private final com.learningplatform.modules.learner.ai.AiScenarioResolver scenarioResolver;
+  private final com.learningplatform.modules.learner.ai.TutorPolicyResolver tutorPolicyResolver;
+ private final com.learningplatform.modules.learner.ai.AiAdmission admission;
  final TutoringMapper db;final TutoringJson json;final Clock clock;final AssignmentMapper assignments;final CourseAccess access;
  private final AssignmentPolicyBindingService policyBinding;
- public TutoringService(TutoringMapper db,TutoringJson json,Clock clock,AssignmentMapper assignments,CourseAccess access,AssignmentPolicyBindingService policyBinding){this.db=db;this.json=json;this.clock=clock;this.assignments=assignments;this.access=access;this.policyBinding=policyBinding;}
+ public TutoringService(TutoringMapper db,TutoringJson json,Clock clock,AssignmentMapper assignments,CourseAccess access,AssignmentPolicyBindingService policyBinding,com.learningplatform.modules.learner.ai.AiScenarioResolver scenarioResolver,com.learningplatform.modules.learner.ai.TutorPolicyResolver tutorPolicyResolver,com.learningplatform.modules.learner.ai.AiAdmission admission){this.scenarioResolver=scenarioResolver;this.tutorPolicyResolver=tutorPolicyResolver;this.db=db;this.json=json;this.clock=clock;this.assignments=assignments;this.access=access;this.policyBinding=policyBinding;this.admission=admission;}
  public Map<String,Object> policy(UserDTO user,String assignmentId,boolean teacher){var a=assignment(assignmentId);var c=teacher?access.requireTeacher(user,a.offeringId(),false):access.requireReader(user,a.offeringId());if(!teacher&&"student".equals(c.member().role())&&"draft".equals(a.status()))throw CourseAccess.notFound();return currentPolicy(a);}
  public Map<String,Object> currentPolicy(Assignment a){var row=a.currentAiPolicyId()==null?null:db.one(FIND_POLICY,a.currentAiPolicyId());if(row==null)return defaults(a.id());var result=json.read(row.get("config"));result.put("assignmentId",a.id());result.put("version",row.get("version"));result.put("boundaryText",boundary());return result;}
+ /** Unified entry capability detection, without creating a session or broadening history access. */
+ public Map<String,Object> capabilities(UserDTO user,String assignmentId){
+  var a=assignment(assignmentId);var ctx=access.requireStudent(user,a.offeringId(),false);
+  if("draft".equals(a.status()))throw CourseAccess.notFound();
+  var policy=currentPolicy(a);var decision=tutorPolicyResolver.resolve(scenarioResolver.resolveForAssignment(user,a,true),policy);
+  boolean enabled="active".equals(ctx.offering().status())&&decision.supportsAssignmentTutoring();
+  return map("enabled",enabled,"historyAvailable",true,"allowedActions",enabled?policy.get("allowedActions"):List.of(),"maxHintLevel",enabled?decision.maxHintLevel():null,"boundaryText",boundary());
+ }
  public static String boundary(){return "允许概念解释、排错方向与引导提问，禁止完整核心实现和代码块。";}
  public static Map<String,Object> defaults(String assignmentId){return map("assignmentId",assignmentId,"version",0,"enabled",false,"allowedActions",List.of("ask","concept","next_hint"),"allowedModes",List.of("concept","debug_hint","guided_question"),"restrictCompleteSolution",true,"allowCodeBlocks",false,"maxHintLevel",3,"requireAttemptFromLevel",2,"dailyUserLimit",30,"dailyAssignmentLimit",12,"perMinuteLimit",3,"maxOutputTokens",800,"boundaryText",boundary());}
  @Transactional(isolation=Isolation.READ_COMMITTED,rollbackFor=Exception.class)
@@ -57,19 +65,22 @@ public class TutoringService {
  @Transactional(isolation=Isolation.READ_COMMITTED,rollbackFor=Exception.class)
  public Map<String,Object> send(UserDTO user,String sessionId,Map<String,Object> body){
   var s=ownedSession(user,sessionId);String aid=(String)s.get("assignment_id");var a=assignment(aid);var policy=writeAccess(user,a);if(!"active".equals(s.get("status")))throw conflict("SESSION_CLOSED");validateWrite(body);
+  var scenario=scenarioResolver.resolveForAssignment(user,a,true);
+  var decision=tutorPolicyResolver.resolve(scenario,policy);
+  if(!decision.supportsAssignmentTutoring())throw AssignmentInput.invalid();
   String action=(String)body.get("action");if(!((List<?>)policy.get("allowedActions")).contains(action))throw AssignmentInput.invalid();
   var pending=db.one(FIND_PENDING_REQUEST,user.id(),aid);if(pending!=null)throw pending((String)pending.get("id"));
-  var progress=db.one(FIND_PROGRESS,user.id(),aid);int highest=progress==null?0:((Number)progress.get("highest_delivered_hint_level")).intValue();
-  int level="concept".equals(action)?1:"next_hint".equals(action)?highest+1:Math.max(1,highest);if(level>((Number)policy.get("maxHintLevel")).intValue())throw conflict("HINT_LIMIT_REACHED");
-  String attempt=(String)body.get("studentAttempt");if(level>=((Number)policy.get("requireAttemptFromLevel")).intValue()&&(attempt==null||attempt.isBlank()))throw new BusinessException(HttpStatus.UNPROCESSABLE_ENTITY,"ATTEMPT_REQUIRED","请描述实际尝试。");
-  Instant now=clock.instant(),day=now.atZone(ZoneId.of("Asia/Shanghai")).toLocalDate().atStartOfDay(ZoneId.of("Asia/Shanghai")).toInstant();
-  int minuteUsed=db.count(COUNT_MINUTE_BUDGET,user.id(),now.minusSeconds(60));
-  long dayUsed=db.count(COUNT_USER_BUDGET,user.id(),day);
-  long assignmentUsed=db.count(COUNT_ASSIGNMENT_BUDGET,user.id(),aid,day);
-  if(minuteUsed>=minuteLimit)throw new BusinessException(HttpStatus.TOO_MANY_REQUESTS,"RATE_LIMITED","请求过于频繁，请等待约 1 分钟后再试。",Map.of("scope","minute"),60);
-  if(dayUsed>=dailyUserLimit||assignmentUsed>=((Number)policy.get("dailyAssignmentLimit")).intValue())throw new BusinessException(HttpStatus.TOO_MANY_REQUESTS,"RATE_LIMITED","今日辅导额度已用完，请明天再试或向教师求助。",Map.of("scope","daily"),3600);
+  // Workspace saves can hold the workspace row then acquire user FK locks. Follow that order.
   Integer revision=body.get("workspaceRevision")==null?null:AssignmentInput.integer(body,"workspaceRevision");String snapshot=null;
   if(revision!=null){var w=assignments.findWorkspaceForUpdate(aid,user.id());if(w==null||w.revision()!=revision)throw new BusinessException(HttpStatus.CONFLICT,"WORKSPACE_CONFLICT","工作区版本已变化。",Map.of("currentRevision",w==null?0:w.revision()));var files=assignments.getWorkspaceFiles(w.id());snapshot=json.write(files.stream().map(f->map("path",f.filePath(),"content",f.content())).toList());if(snapshot.getBytes(StandardCharsets.UTF_8).length>16384)throw AssignmentInput.invalidField("workspaceRevision","工作区超过 16 KiB。请取消附带工作区，或选取少量代码放入问题中。");}
+  admission.lockUser(user.id());
+  pending=db.one(FIND_PENDING_REQUEST,user.id(),aid);if(pending!=null)throw pending((String)pending.get("id"));
+  var progress=db.one(FIND_PROGRESS,user.id(),aid);int highest=progress==null?0:((Number)progress.get("highest_delivered_hint_level")).intValue();
+  int level="concept".equals(action)?1:"next_hint".equals(action)?highest+1:Math.max(1,highest);
+  if(!decision.allowsHintLevel(level))throw conflict("HINT_LIMIT_REACHED");
+  String attempt=(String)body.get("studentAttempt");if(level>=((Number)policy.get("requireAttemptFromLevel")).intValue()&&(attempt==null||attempt.isBlank()))throw new BusinessException(HttpStatus.UNPROCESSABLE_ENTITY,"ATTEMPT_REQUIRED","请描述实际尝试。");
+  Instant now=clock.instant();
+  admission.checkAssignment(user.id(),aid,((Number)policy.get("dailyAssignmentLimit")).intValue(),now);
   String id=uuid();try{db.update(INSERT_REQUEST,id,sessionId,user.id(),aid,action,body.get("content"),attempt,revision,snapshot,level,now.plus(90,ChronoUnit.DAYS),now,now);}catch(DuplicateKeyException e){var p=db.one(FIND_PENDING_AFTER_CONFLICT,user.id(),aid);if(p==null)throw e;throw pending((String)p.get("id"));}
   addMessage(sessionId,id,"student",(String)body.get("content"),null,null,null,now);return map("tutoringRequestId",id,"status","queued");
  }

@@ -21,6 +21,16 @@
         </constructor>
     </resultMap>
 
+    <resultMap id="activeIdentity" type="com.learningplatform.modules.auth.dto.UserDTO">
+        <constructor>
+            <idArg name="id" column="id" javaType="java.lang.String"/>
+            <arg name="username" column="username" javaType="java.lang.String"/>
+            <arg name="displayName" column="display_name" javaType="java.lang.String"/>
+            <arg name="roles" column="roles" javaType="java.util.List"
+                 typeHandler="com.learningplatform.modules.auth.mapper.typehandler.UserRolesTypeHandler"/>
+        </constructor>
+    </resultMap>
+
     <!-- #{username} 交给 PreparedStatement 绑定，用户名只作为值，不作为 SQL 片段执行。 -->
     <select id="findByUsername" resultMap="user">
         SELECT id, username, display_name, password_hash, roles, status, created_at, updated_at
@@ -34,6 +44,11 @@
         SELECT id, username, display_name, password_hash, roles, status, created_at, updated_at
         FROM users WHERE id = #{id}
         FOR SHARE
+    </select>
+
+    <select id="findActiveIdentityById" resultMap="activeIdentity">
+        SELECT id, NULL AS username, NULL AS display_name, roles
+        FROM users WHERE id = #{id} AND status = 'active'
     </select>
 
     <!-- 只接收哈希，不接收明文密码；角色和时间复用查询时的类型转换规则。 -->

@@ -55,7 +55,7 @@ class AnswerEvidenceMigrationIT {
     static void migrate() {
         var dataSource = new DriverManagerDataSource(MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword());
         Flyway flyway = Flyway.configure().dataSource(dataSource).load();
-        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(23);
+        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(25);
         jdbc = new JdbcTemplate(dataSource);
     }
 

@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Map;
+import java.util.List;
 
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -11,6 +12,8 @@ import ch.qos.logback.core.read.ListAppender;
 import com.learningplatform.modules.analytics.service.LearningEventService;
 import com.learningplatform.modules.courses.mapper.AssignmentMapper;
 import com.learningplatform.modules.courses.model.AssignmentRows.Assignment;
+import com.learningplatform.modules.learner.ai.AiContext;
+import com.learningplatform.modules.learner.ai.AiScenario;
 import com.learningplatform.modules.tutoring.mapper.TutoringMapper;
 import com.learningplatform.modules.tutoring.provider.TutoringProvider;
 import org.junit.jupiter.api.AfterEach;
@@ -31,6 +34,7 @@ class TutoringWorkerTest {
     private final TutoringMapper db=mock(TutoringMapper.class);
     private final TutoringProvider provider=mock(TutoringProvider.class);
     private final AssignmentMapper assignments=mock(AssignmentMapper.class);
+    private final TutoringContextService contextService=mock(TutoringContextService.class);
     private final Logger logger=(Logger)LoggerFactory.getLogger(TutoringWorker.class);
     private final ListAppender<ILoggingEvent> appender=new ListAppender<>();
     private TutoringWorker worker;
@@ -39,7 +43,9 @@ class TutoringWorkerTest {
         appender.start();
         logger.addAppender(appender);
         worker=new TutoringWorker(service,db,new TutoringJson(tools.jackson.databind.json.JsonMapper.builder().findAndAddModules().build()),Clock.fixed(NOW,ZoneOffset.UTC),assignments,
-                provider,mock(PlatformTransactionManager.class),mock(LearningEventService.class),false);
+                provider,mock(PlatformTransactionManager.class),mock(LearningEventService.class),
+                new com.learningplatform.modules.learner.ai.AiScenarioResolver(),
+                new com.learningplatform.modules.learner.ai.TutorPolicyResolver(),contextService,false);
         when(db.update(eq(CLAIM_REQUEST),any(),any(),eq(ID))).thenReturn(1);
         var assignment=mock(Assignment.class);
         when(service.assignment("assignment")).thenReturn(assignment);
@@ -56,6 +62,9 @@ class TutoringWorkerTest {
         when(db.one(FIND_DELIVERY_MEMBERSHIP,"student","offering"))
                 .thenReturn(Map.of("member_status","active","offering_status","active"));
         when(provider.available()).thenReturn(true);
+        when(contextService.assemble(eq("student"),eq(assignment),eq(AiScenario.ASSIGNMENT_TUTORING),anyList()))
+                .thenReturn(new AiContext("student","offering",AiScenario.ASSIGNMENT_TUTORING,true,
+                        "assignment","published",true,List.of(),List.of(),List.of()));
         when(db.update(eq(RESERVE_PROVIDER_CALL),eq("policy"),any(),eq(ID))).thenReturn(1);
     }
 
@@ -83,6 +92,14 @@ class TutoringWorkerTest {
         when(service.assignment("assignment")).thenThrow(new IllegalStateException("SECRET_TOKEN"));
         worker.execute(ID);
         assertFailure("execute","INTERNAL_ERROR",IllegalStateException.class);
+        verifyNoInteractions(provider);
+    }
+
+    @Test void disabledOrMissingDecisionNeverInvokesProvider() {
+        var policy=TutoringService.defaults("assignment");
+        when(service.currentPolicy(any())).thenReturn(policy);
+        worker.execute(ID);
+        verify(db).update(eq(FAIL_REQUEST),eq("POLICY_REJECTED"),any(),any(),eq(ID));
         verifyNoInteractions(provider);
     }
 
