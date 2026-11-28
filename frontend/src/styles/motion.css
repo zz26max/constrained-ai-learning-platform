@@ -123,6 +123,28 @@
     .lesson-sheet[open] .lesson-sheet-panel { transform: translateY(24px); }
   }
 
+  .ai-launcher { transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease; }
+  .ai-launcher-enter-active, .ai-launcher-leave-active {
+    transition: opacity 160ms ease, transform 200ms var(--ease-out), display 200ms allow-discrete;
+  }
+  .ai-launcher-enter-from, .ai-launcher-leave-to { opacity: 0; transform: translateY(8px) scale(.96); }
+  .ai-launcher-enter-to, .ai-launcher-leave-from { opacity: 1; transform: none; }
+  .ai-host-enter-active, .ai-host-leave-active {
+    will-change: transform, opacity;
+    transition: opacity 280ms var(--ease-out), transform var(--ai-duration) var(--ai-ease),
+      display var(--ai-duration) allow-discrete;
+  }
+  .ai-host-enter-from, .ai-host-leave-to { opacity: 0; transform: translateX(var(--ai-travel)); }
+  .ai-host-enter-to, .ai-host-leave-from { opacity: 1; transform: none; }
+  .ai-host-backdrop-enter-active, .ai-host-backdrop-leave-active {
+    transition: opacity 280ms ease, display var(--ai-duration) allow-discrete;
+  }
+  .ai-host-backdrop-enter-from, .ai-host-backdrop-leave-to { opacity: 0; }
+  .ai-host-backdrop-enter-to, .ai-host-backdrop-leave-from { opacity: 1; }
+  @media (max-width: 767px) {
+    .ai-host-enter-from, .ai-host-leave-to { transform: translateY(64px); }
+  }
+
   /* 筛选页签与分段控件：选择态颜色和边界平滑交接 */
   .filter-tabs button,
   .segmented button,
@@ -186,4 +208,22 @@
   .lesson-sheet { opacity: 0; transition: none !important; }
   .lesson-sheet[open] { opacity: 1; }
   .lesson-sheet-panel { transform: none !important; transition: none !important; }
+  .ai-launcher { transition: background-color 150ms ease, border-color 150ms ease !important; }
+  .ai-launcher-enter-active, .ai-launcher-leave-active {
+    transform: none !important;
+    transition: opacity 150ms ease, display 150ms allow-discrete !important;
+  }
+  .ai-launcher-enter-from, .ai-launcher-leave-to { opacity: 0; }
+  .ai-launcher-enter-to, .ai-launcher-leave-from { opacity: 1; }
+  .ai-host-enter-active, .ai-host-leave-active {
+    transform: none !important;
+    transition: opacity 150ms ease, display 150ms allow-discrete !important;
+  }
+  .ai-host-enter-from, .ai-host-leave-to { opacity: 0; }
+  .ai-host-enter-to, .ai-host-leave-from { opacity: 1; }
+  .ai-host-backdrop-enter-active, .ai-host-backdrop-leave-active {
+    transition: opacity 150ms ease, display 150ms allow-discrete !important;
+  }
+  .ai-host-backdrop-enter-from, .ai-host-backdrop-leave-to { opacity: 0; }
+  .ai-host-backdrop-enter-to, .ai-host-backdrop-leave-from { opacity: 1; }
 }

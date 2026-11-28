@@ -48,7 +48,7 @@
 .student-release .vc-process {display:inline-flex;align-items:center;gap:6px;font-weight:600;color:var(--sr-ink);background:none;padding:0}
 .student-release .vc-process>i {width:7px;height:7px;border-radius:50%;background:var(--sr-brand)}
 .student-release .vc-process[data-state=NOT_STARTED]>i {background:var(--sr-line-strong)}
-.student-release .vc-process:is([data-state=SUBMITTED],[data-state=REVIEWED])>i {background:#247052}
+.student-release .vc-process:is([data-state=SUBMITTED],[data-state=REVIEWED])>i {background:var(--sr-green)}
 .student-release .vc-permission {color:var(--sr-muted);background:none;border:0;padding:0}
 .student-release .vc-permission.is-late {color:var(--sr-warn);font-weight:600}
 /* 章节进度（课程页） */
@@ -94,12 +94,7 @@
 /* ===== 我的作业：细分隔线行，截止 / 作业与课程 / 状态 / 动作 ===== */
 .student-release .sr-tasks .page-head {margin:0 0 8px}
 .student-release .sr-tasks .page-summary {font-size:13px}
-.student-release .sr-tasks .filter-tabs {display:flex;gap:4px;margin:0 0 12px;box-shadow:inset 0 -1px 0 var(--sr-line);overflow-x:auto;scrollbar-width:none}
-.student-release .sr-tasks .filter-tabs button {display:inline-flex;align-items:center;min-height:42px;padding:0 12px;border:0;border-bottom:2px solid transparent;background:none;color:var(--sr-muted);font-size:14px;white-space:nowrap;flex:none}
-.student-release .sr-tasks .filter-tabs button:hover:not([aria-pressed=true]) {color:var(--sr-ink)}
-.student-release .sr-tasks .filter-tabs button[aria-pressed=true] {color:var(--sr-ink);font-weight:600;border-bottom-color:var(--sr-brand)}
-.student-release .sr-tasks .filter-tabs button span {margin-left:6px;color:var(--sr-muted);font-size:12px;font-weight:400;font-variant-numeric:tabular-nums}
-.student-release .sr-tasks .filter-tabs button[aria-pressed=true] span {color:var(--sr-brand)}
+.student-release :is(.sr-tasks,.sr-messages,.sr-help-list) .filter-tabs {margin-bottom:12px}
 .student-release .student-tasks .task-toolbar {display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 20px;margin:0 0 12px}
 .student-release .student-tasks .task-toolbar>.ui-select:first-child {width:min(320px,100%)}
 .student-release .student-tasks .task-toolbar>.ui-select:nth-child(2) {width:172px}
@@ -364,10 +359,7 @@
 .student-release .sr-calendar .calendar-dialog h2 {overflow-wrap:anywhere}
 
 /* ===== 消息：按日分组的细分隔线行，未读同时用底色、侧线和文字标记 ===== */
-.student-release .sr-messages .filter-tabs {display:flex;gap:4px;margin:0 0 12px;box-shadow:inset 0 -1px 0 var(--sr-line);overflow-x:auto;scrollbar-width:none}
-.student-release .sr-messages .filter-tabs button {display:inline-flex;align-items:center;min-height:42px;padding:0 12px;border:0;border-bottom:2px solid transparent;background:none;color:var(--sr-muted);font-size:14px;white-space:nowrap;flex:none}
-.student-release .sr-messages .filter-tabs button:hover:not([aria-pressed=true]) {color:var(--sr-ink)}
-.student-release .sr-messages .filter-tabs button[aria-pressed=true] {color:var(--sr-ink);font-weight:600;border-bottom-color:var(--sr-brand)}
+
 .student-release .sr-messages .msg-list {list-style:none;display:grid;margin:0;padding:0}
 .student-release .sr-messages .notification-date {padding:26px 0 4px;font-size:13px;color:var(--sr-muted)}
 .student-release .sr-messages .notification-date:first-child {padding-top:2px}
@@ -405,10 +397,7 @@
 /* ===== 求助列表 / 详情 / 发起：同一条无框行与表单语言 ===== */
 .student-release :is(.sr-help-list,.sr-help-detail,.sr-help-create) .page-head {margin:0 0 16px}
 .student-release :is(.sr-help-list,.sr-help-create) .page-summary {margin-top:2px;font-size:14px}
-.student-release .sr-help-list .filter-tabs {display:flex;gap:4px;margin:0 0 8px;box-shadow:inset 0 -1px 0 var(--sr-line);overflow-x:auto;scrollbar-width:none}
-.student-release .sr-help-list .filter-tabs button {display:inline-flex;align-items:center;min-height:42px;padding:0 12px;border:0;border-bottom:2px solid transparent;background:none;color:var(--sr-muted);font-size:14px;white-space:nowrap;flex:none}
-.student-release .sr-help-list .filter-tabs button:hover:not([aria-pressed=true]) {color:var(--sr-ink)}
-.student-release .sr-help-list .filter-tabs button[aria-pressed=true] {color:var(--sr-ink);font-weight:600;border-bottom-color:var(--sr-brand)}
+
 .student-release .sr-help-list .rows {list-style:none;display:grid;margin:0;padding:0}
 .student-release .sr-help-list .row {display:flex;align-items:center;gap:16px;padding:16px 0;color:var(--sr-ink);min-width:0}
 .student-release .sr-help-list .row:hover b {color:var(--sr-brand)}
@@ -484,11 +473,11 @@
 .student-release .sr-workspace .ws-head .page-eyebrow a {color:var(--sr-muted)}
 .student-release .sr-workspace .ws-head .page-eyebrow a:hover {color:var(--sr-brand)}
 .student-release .sr-workspace .save-st {font-size:12px;color:var(--sr-muted);font-variant-numeric:tabular-nums}
-.student-release .sr-workspace .ws-head-actions {display:flex;align-items:center;gap:8px;margin-left:auto}
-.student-release .sr-workspace .ws-head-actions .button.secondary {min-height:36px;padding:0 14px;font-size:13px}
-.student-release .sr-workspace .ws-head-actions .quiet-btn {min-height:36px;padding:0 10px;font-size:13px}
-.student-release .sr-workspace .ws-head-actions .quiet-btn[aria-pressed=true] {color:var(--sr-brand);font-weight:600}
-.student-release .sr-workspace .ws-head-actions .button.primary {min-height:36px;padding:0 16px;font-size:14px}
+.student-release .sr-workspace .ws-head-actions {display:flex;align-items:center;gap:12px;margin-left:auto}
+.student-release .sr-workspace .ws-head-actions .ws-run {gap:7px;min-height:38px;padding:0 14px;font-size:13px}
+.student-release .sr-workspace .ws-head-actions .ws-submit {gap:12px;min-height:38px;padding:0 16px;font-size:14px;font-weight:650;box-shadow:0 2px 5px rgb(40 83 188 / 18%)}
+.student-release .sr-workspace .ws-head-actions .ws-submit svg {transition:transform 160ms ease}
+.student-release .sr-workspace .ws-head-actions .ws-submit:hover:not(:disabled) svg {transform:translateX(2px)}
 .student-release .sr-workspace .notice {margin:0 0 14px;padding:10px 14px;border-radius:var(--sr-r-s);font-size:13px}
 .student-release .sr-workspace>.button.secondary {margin:0 0 14px}
 .student-release .sr-workspace .conflict {margin:0 0 18px;padding:16px 18px;border:1px solid var(--sr-line);border-radius:var(--sr-r-m);background:var(--sr-surface)}
@@ -510,10 +499,18 @@
 .student-release .sr-workspace .teacher-dialog .notice {margin:10px 0;font-size:13px}
 
 /* ===== IDE 分栏：左题目 + 右编辑器（含底部输出 + 右侧 AI）===== */
-.student-release .sr-workspace .ws-ide-grid {display:flex;gap:24px;align-items:stretch;min-height:calc(100dvh - 180px)}
-.student-release .sr-workspace .ws-problem {flex:0 0 340px;min-width:0;padding:16px;border:1px solid var(--sr-line);border-radius:var(--sr-r-m);background:var(--sr-surface);font-size:14px;line-height:1.7;overflow-y:auto}
-.student-release .sr-workspace .ws-problem-enter-active,.student-release .sr-workspace .ws-problem-leave-active {transition:opacity .2s ease,transform .2s ease}
-.student-release .sr-workspace .ws-problem-enter-from,.student-release .sr-workspace .ws-problem-leave-to {opacity:0;transform:translateX(-20px)}
+.student-release .sr-workspace .ws-ide-grid {display:flex;gap:24px;align-items:stretch;height:calc(100dvh - 260px);min-height:520px}
+.student-release .sr-workspace .ws-problem {flex:0 0 340px;min-width:0;display:flex;flex-direction:column;border:1px solid var(--sr-line);border-radius:var(--sr-r-m);background:var(--sr-surface);font-size:14px;line-height:1.7;overflow:hidden;transition:flex-basis 240ms var(--ease-out,ease)}
+.student-release .sr-workspace .ws-problem.is-collapsed {flex-basis:48px}
+.student-release .sr-workspace .ws-problem-head {flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:0 10px 0 16px;border-bottom:1px solid var(--sr-line);font-size:13px;font-weight:650;color:var(--sr-ink)}
+.student-release .sr-workspace .ws-problem.is-collapsed .ws-problem-head {flex-direction:column;justify-content:flex-start;gap:8px;height:100%;padding:10px 4px;border-bottom:0}
+.student-release .sr-workspace .ws-problem.is-collapsed .ws-problem-head>span {display:none}
+.student-release .sr-workspace .ws-problem-toggle {display:inline-flex;align-items:center;justify-content:center;flex:none;width:32px;height:32px;padding:0;border:0;border-radius:var(--sr-r-s);background:transparent;color:var(--sr-muted);cursor:pointer}
+.student-release .sr-workspace .ws-problem-toggle:hover {background:var(--sr-sunken);color:var(--sr-brand)}
+.student-release .sr-workspace .ws-problem-toggle:focus-visible {outline:2px solid var(--sr-brand);outline-offset:2px}
+.student-release .sr-workspace .ws-problem-body {flex:1;min-height:0;padding:16px;overflow-y:auto}
+.student-release .sr-workspace .ws-problem-enter-active,.student-release .sr-workspace .ws-problem-leave-active {transition:opacity .18s ease,transform .24s var(--ease-out,ease)}
+.student-release .sr-workspace .ws-problem-enter-from,.student-release .sr-workspace .ws-problem-leave-to {opacity:0;transform:translateX(-16px)}
 .student-release .sr-workspace .ws-prob-compact {display:flex;flex-wrap:wrap;gap:8px 12px;margin:0 0 14px;padding-bottom:12px;border-bottom:1px solid var(--sr-line);font-size:12px;color:var(--sr-muted)}
 .student-release .sr-workspace .ws-prob-due {font-weight:600}
 .student-release .sr-workspace .ws-prob-due[data-tone=late] {color:var(--red)}
@@ -534,24 +531,32 @@
 .student-release .sr-workspace .ws-prob-link:hover {text-decoration:underline;text-underline-offset:3px}
 
 /* 作答区：编辑器列 + AI 侧边栏 */
-.student-release .sr-workspace .ws-work {flex:1;min-width:0;display:flex;flex-direction:column}
+.student-release .sr-workspace .ws-work {flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
 .student-release .sr-workspace .ws-work-inner {display:flex;flex:1;min-height:0;gap:0}
-.student-release .sr-workspace .ws-editor-col {flex:1;min-width:0;display:flex;flex-direction:column;min-height:0}
+.student-release .sr-workspace .ws-editor-col {flex:1;min-width:0;display:flex;flex-direction:column;min-height:0;overflow-y:auto}
+.student-release .sr-workspace .ws-code-shell {flex:1;min-height:0;display:flex;flex-direction:column}
+.student-release .sr-workspace .ws-code-shell .workspace-editor {min-height:0}
+.student-release .sr-workspace .ws-editor-col.has-output .editor {border-bottom-left-radius:0;border-bottom-right-radius:0}
 .student-release .sr-workspace .file-tabs {display:flex;gap:2px;padding:0 6px;border:1px solid var(--sr-line);border-bottom:0;border-radius:var(--sr-r-m) var(--sr-r-m) 0 0;background:var(--sr-sunken);overflow-x:auto;scrollbar-width:none}
 .student-release .sr-workspace .file-tab {display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border:0;border-bottom:2px solid transparent;background:none;color:var(--sr-muted);font:13px/1.4 Consolas,'Cascadia Code',monospace;white-space:nowrap;flex:none;cursor:pointer}
 .student-release .sr-workspace .file-tab:hover {color:var(--sr-ink)}
 .student-release .sr-workspace .file-tab[aria-selected=true] {background:var(--sr-surface);color:var(--sr-ink);border-bottom-color:var(--sr-brand)}
 .student-release .sr-workspace .editor {flex:1;min-height:0;border:1px solid var(--sr-line);border-radius:0 0 var(--sr-r-m) var(--sr-r-m);background:var(--sr-surface);overflow:hidden}
 
-/* 底部输出面板 */
-.student-release .sr-workspace .ws-output {flex:0 0 auto;max-height:320px;overflow:hidden;border:1px solid var(--sr-line);border-radius:var(--sr-r-m);background:var(--sr-surface);margin-top:12px}
-.student-release .sr-workspace .ws-output-enter-active,.student-release .sr-workspace .ws-output-leave-active {transition:max-height .25s ease,opacity .2s ease}
-.student-release .sr-workspace .ws-output-enter-from,.student-release .sr-workspace .ws-output-leave-to {max-height:0;opacity:0;margin-top:0}
-.student-release .sr-workspace .ws-output-head {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 12px;border-bottom:1px solid var(--sr-line);background:var(--sr-sunken);font-size:12px}
-.student-release .sr-workspace .ws-output-head .meta {color:var(--sr-muted)}
-.student-release .sr-workspace .ws-output-close {min-height:28px;padding:0 8px;border:0;border-radius:var(--sr-r-s);background:none;color:var(--sr-brand);font-size:12px;cursor:pointer}
-.student-release .sr-workspace .ws-output-close:hover {background:var(--sr-brand-soft)}
-.student-release .sr-workspace .ws-output .preview {margin-top:0;border:0;border-radius:0}
+/* 底部输出面板与编辑器共享固定工作区高度 */
+.student-release .sr-workspace .ws-output {flex:0 0 clamp(260px,38%,360px);min-height:0;display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--sr-line);border-radius:var(--sr-r-m);background:var(--sr-surface);margin-top:12px}
+.student-release .sr-workspace .ws-output-enter-active,.student-release .sr-workspace .ws-output-leave-active {transition:opacity .18s ease,transform .24s var(--ease-out,ease)}
+.student-release .sr-workspace .ws-output-enter-from,.student-release .sr-workspace .ws-output-leave-to {opacity:0;transform:translateY(12px)}
+.student-release .sr-workspace .ws-output-head {flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:36px;padding:0 12px;border-bottom:1px solid var(--sr-line);background:var(--sr-sunken);font-size:12px}
+.student-release .sr-workspace .ws-output-title {display:inline-flex;align-items:baseline;gap:8px;color:var(--sr-ink);font-weight:600}
+.student-release .sr-workspace .ws-output-title small {color:var(--sr-muted);font-size:11px;font-weight:400}
+.student-release .sr-workspace .ws-output-actions {display:flex;align-items:center;gap:4px}
+.student-release .sr-workspace .ws-output-rerun,.student-release .sr-workspace .ws-output-close {min-height:28px;padding:0 8px;border:0;border-radius:var(--sr-r-s);background:none;color:var(--sr-brand);font-size:12px;cursor:pointer}
+.student-release .sr-workspace .ws-output-rerun:hover,.student-release .sr-workspace .ws-output-close:hover {background:var(--sr-brand-soft)}
+.student-release .sr-workspace .ws-output .preview-bar {display:none}
+.student-release .sr-workspace .ws-output .preview {flex:1;min-height:0;display:flex;flex-direction:column;margin-top:0;border:0;border-radius:0}
+.student-release .sr-workspace .ws-output .preview-bar,.student-release .sr-workspace .ws-output .preview-status {flex:none}
+.student-release .sr-workspace .ws-output .preview iframe {flex:1;height:100%;min-height:0}
 
 /* 右侧 AI 侧边栏 */
 .student-release .sr-workspace .ws-tutor-inline {flex:0 0 380px;min-width:0;display:flex;flex-direction:column;border-left:1px solid var(--sr-line);background:var(--sr-surface);overflow:hidden}
@@ -668,6 +673,8 @@
   .student-release .sr-help-create .share {padding:14px}
   .student-release .sr-help-create .form-foot {justify-content:space-between}
   .student-release .sr-workspace .ws-head .grow {flex:1 0 100%}
+  .student-release .sr-workspace .ws-head-actions {width:100%;flex-wrap:wrap;justify-content:space-between;gap:10px}
+  .student-release .sr-workspace .ws-head-actions .ws-submit {margin-left:auto}
   .student-release .sr-workspace .save-st {margin-right:auto}
   .student-release .sr-workspace .workspace-editor {min-height:360px}
   .student-release .sr-workspace .ws-prob-state {margin-left:0}
@@ -695,9 +702,17 @@
   .student-release .student-tasks .task-table-row>.button {grid-area:action}
   .student-release .sr-assignment .detail-grid {grid-template-columns:minmax(0,1fr);gap:32px}
   .student-release .sr-assignment .status-box {position:static}
-  .student-release .sr-workspace .ws-ide-grid {flex-direction:column;min-height:auto}
-  .student-release .sr-workspace .ws-problem {flex:0 0 auto;max-height:none;overflow:visible}
+  .student-release .sr-workspace .ws-ide-grid {flex-direction:column;height:auto;min-height:0}
+  .student-release .sr-workspace .ws-problem,.student-release .sr-workspace .ws-problem.is-collapsed {flex:0 0 auto;width:100%}
+  .student-release .sr-workspace .ws-problem.is-collapsed .ws-problem-head {flex-direction:row;justify-content:space-between;height:auto;padding:0 10px 0 16px}
+  .student-release .sr-workspace .ws-problem.is-collapsed .ws-problem-head>span {display:inline}
+  .student-release .sr-workspace .ws-problem-body {overflow:visible}
   .student-release .sr-workspace .ws-work-inner {flex-direction:column}
+  .student-release .sr-workspace .ws-editor-col {overflow:visible}
+  .student-release .sr-workspace .ws-code-shell {flex:none;min-height:420px}
+  .student-release .sr-workspace .ws-code-shell .workspace-editor {min-height:360px}
+  .student-release .sr-workspace .ws-editor-col.has-output .ws-code-shell {display:none}
+  .student-release .sr-workspace .ws-output {flex:none;height:min(65vh,560px);margin-top:0}
   .student-release .sr-workspace .ws-tutor-inline {flex:0 0 auto;max-height:400px;border-left:0;border-top:1px solid var(--sr-line)}
   .student-release .sr-records .records-grid {grid-template-columns:minmax(0,1fr);gap:36px}
   .student-release .sr-calendar .vx-time-grid {grid-template-columns:minmax(0,1fr);gap:28px}

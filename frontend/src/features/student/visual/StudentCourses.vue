@@ -195,21 +195,7 @@ function progressAction(course: CourseSummaryDTO) {
   padding-block-end: var(--space-3);
   border-bottom: 1px solid var(--line);
 }
-.course-controls :deep(.filter-tabs) { flex-wrap: wrap; gap: var(--space-1); margin: 0; padding: 0; }
-.course-controls :deep(.filter-tabs button) {
-  min-height: var(--min-touch);
-  padding-inline: var(--space-3);
-  border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  background: transparent;
-  font-size: var(--fs-control);
-}
-.course-controls :deep(.filter-tabs button[aria-pressed="true"]) {
-  border-bottom-color: var(--accent);
-  color: var(--ink);
-  background: transparent;
-}
+.course-controls :deep(.filter-tabs) { flex-wrap: wrap; margin: 0 0 0 -5px; padding: 4px 5px; }
 .course-tools {
   display: flex;
   flex-wrap: wrap;
@@ -217,14 +203,14 @@ function progressAction(course: CourseSummaryDTO) {
   gap: var(--space-2);
   min-width: 0;
 }
-.course-search { position: relative; flex: 1 1 156px; min-width: 124px; }
+.course-search { position: relative; display: flex; flex: 1 1 156px; min-width: 124px; }
 .course-search svg {
   position: absolute;
   inset: 14px auto auto var(--space-3);
   color: var(--muted);
   pointer-events: none;
 }
-.course-search input { width: 100%; padding-inline-start: var(--space-6); }
+.course-search input { display: block; width: 100%; min-width: 0; padding-inline-start: var(--space-6); }
 .course-tools :deep(.ui-select) { flex: 1 1 150px; min-width: 126px; }
 .course-tools :deep(.ui-select-label) {
   position: absolute;
@@ -236,6 +222,7 @@ function progressAction(course: CourseSummaryDTO) {
 .course-views {
   display: flex;
   flex: 0 0 auto;
+  overflow: hidden;
   border: 1px solid var(--line);
   border-radius: var(--radius-control);
   background: var(--surface);
@@ -247,10 +234,13 @@ function progressAction(course: CourseSummaryDTO) {
   min-height: var(--min-touch);
   padding: 0;
   border: 0;
-  border-radius: var(--radius-control);
+  border-radius: 0;
   color: var(--muted);
   background: transparent;
 }
+.course-views button + button { border-left: 1px solid var(--line); }
+.course-views button:first-child { border-radius: calc(var(--radius-control) - 1px) 0 0 calc(var(--radius-control) - 1px); }
+.course-views button:last-child { border-radius: 0 calc(var(--radius-control) - 1px) calc(var(--radius-control) - 1px) 0; }
 .course-views button[aria-pressed="true"] { color: var(--accent); background: var(--accent-subtle); }
 .course-views button { transition: color var(--dur-fast) ease, background-color var(--dur-fast) ease; }
 .sr-courses .course-list {

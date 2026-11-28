@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { isUuid } from '../assignments/format'
 import TeacherAnalyticsCore from './analytics/TeacherAnalyticsCore.vue'
+import { useAiScope } from '../ai/use-ai-scope'
 
 const route = useRoute()
 const id = computed(() => {
@@ -10,6 +11,7 @@ const id = computed(() => {
   return typeof value === 'string' && isUuid(value) ? value : ''
 })
 const valid = computed(() => id.value !== '')
+useAiScope(() => valid.value ? { scopeRef: { scopeType: 'teacherOfferingAnalytics', objectId: id.value }, title: '学习分析', description: '分析只依据本教学班已发生的平台行为和已发布评价。' } : null)
 </script>
 
 <template>

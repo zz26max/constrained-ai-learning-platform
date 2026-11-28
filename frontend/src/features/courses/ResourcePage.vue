@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { watch } from 'vue'
+import { watch, computed } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { coursesApi } from '../../api'
 import ApiState from '../../components/ApiState.vue'
@@ -8,6 +8,7 @@ import UiNotice from '../../components/ui/UiNotice.vue'
 import { usePageQuery } from './use-page-query'
 import { isUuid } from './format'
 import { trackLearningEvent } from '../analytics/reporter'
+import { useAiScope } from '../ai/use-ai-scope'
 const route = useRoute(), api = coursesApi()
 const query = usePageQuery(async signal => {
   const id = route.params['resourceId']
@@ -19,6 +20,11 @@ const query = usePageQuery(async signal => {
 })
 watch(() => query.data.value, data => {
   if (data) trackLearningEvent({ type: 'resource_opened', offeringId: data.offering.id, resourceId: data.resource.id })
+})
+useAiScope(() => {
+  const data = query.data.value
+  if (data === null || data.resource.id !== route.params['resourceId']) return null
+  return { scopeRef: { scopeType: 'courseResource', objectId: data.resource.id, offeringId: data.offering.id }, title: data.resource.title, description: '围绕这份讲义提问；引用只来自当前教学班已发布的课程资料。', citationOfferingId: data.offering.id }
 })
 watch(() => route.fullPath, () => { void query.load() }, { immediate: true })
 </script>

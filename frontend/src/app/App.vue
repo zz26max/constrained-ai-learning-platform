@@ -6,10 +6,13 @@ import { useAuthStore } from '../stores/auth'
 import { useNotificationsStore } from '../stores/notifications'
 import { defaultEntry, isInternalPath } from './router'
 import AppIcon from '../components/AppIcon.vue'
+import AiAssistantHost from '../features/ai/AiAssistantHost.vue'
+import { useAiStore } from '../features/ai/use-ai-store'
 
 const props = defineProps<{studentVisual?:boolean}>()
 const auth = useAuthStore(), router = useRouter(), route = useRoute()
 const notifications = useNotificationsStore()
+const ai = useAiStore()
 const loggingOut = ref(false), menuOpen = ref(false), menuTrigger = ref<HTMLButtonElement | null>(null)
 const sidebarCollapsed = ref(localStorage.getItem('zhixue.sidebar.collapsed') === 'true')
 watch(sidebarCollapsed, collapsed => localStorage.setItem('zhixue.sidebar.collapsed', String(collapsed)))
@@ -18,6 +21,12 @@ const dualRole = computed(() => auth.identity?.roles.includes('student') && auth
 const role = computed(() => route.path.startsWith('/teacher') ? 'teacher' : auth.identity?.roles.includes('student') ? 'student' : auth.identity?.roles.includes('teacher') ? 'teacher' : 'account')
 const adminAccount = computed(() => role.value === 'account' && auth.identity?.roles.includes('admin'))
 const roleLabel = computed(() => role.value === 'teacher' ? '教师' : role.value === 'student' ? '学生' : adminAccount.value ? '管理员' : '账号')
+const aiAvailable = computed(() => auth.phase === 'authenticated' && (role.value === 'student' || role.value === 'teacher') && ai.context !== null && !ai.context.inline)
+let previousAiRole: string | null = null
+watch(role, next => {
+  if (previousAiRole !== null && previousAiRole !== next) ai.resetSession()
+  previousAiRole = next
+}, { immediate: true })
 const studentNav = [
   {to:'/student/home', label:'学习首页', icon:'home', active: () => route.path === '/student/home'},
   {to:'/course', label:'我的课程', icon:'book', active: () => route.path.startsWith('/course') || route.path.startsWith('/resource') || route.path.startsWith('/student/notices') || route.path.includes('/notices')},
@@ -74,7 +83,7 @@ async function logout() {
 function skipToMain() { document.getElementById('main-content')?.focus() }
 </script>
 <template>
-  <div class="app-shell" :class="{'student-space':auth.phase==='authenticated' && role==='student','student-release':studentShell,'immersive-chapter':immersiveChapter,'chapter-reading':route.name === 'chapter'}">
+  <div class="app-shell" :class="{'student-space':auth.phase==='authenticated' && role==='student','student-release':studentShell,'immersive-chapter':immersiveChapter,'chapter-reading':route.name === 'chapter','ai-desktop-open':aiAvailable && ai.open}">
     <a class="skip-link" href="#" @click.prevent="skipToMain">跳到主要内容</a>
     <header v-if="API_MODE === 'mock'" class="mock-banner" role="status">模拟模式 · 全部数据为虚构，不访问真实接口</header>
     <div :class="{'authenticated-layout':auth.phase === 'authenticated','sidebar-collapsed':auth.phase === 'authenticated' && sidebarCollapsed}">
@@ -116,5 +125,6 @@ function skipToMain() { document.getElementById('main-content')?.focus() }
       <RouterLink v-for="item in [studentNav[0]!,studentNav[2]!,studentNav[1]!,studentNav[5]!]" :key="item.to" :to="item.to" :aria-current="item.active()?'page':undefined"><AppIcon :name="item.icon" />{{ item.label.replace('学习首页','首页').replace('我的','').replace('消息通知','消息') }}</RouterLink>
       <button data-kubai-trigger aria-controls="workspace-navigation" :aria-expanded="menuOpen" aria-label="更多导航" @click="toggleMenu"><AppIcon name="menu" trigger="parent" />更多</button>
     </nav>
+    <AiAssistantHost v-if="aiAvailable" />
   </div>
 </template>

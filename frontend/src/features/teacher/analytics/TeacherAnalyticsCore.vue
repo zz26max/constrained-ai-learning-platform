@@ -144,7 +144,35 @@ const masterySegments = computed(() => MASTERY_ORDER.map(state => ({
   label: MASTERY_LABELS[state],
   count: masteryDistribution.value?.[DISTRIBUTION_FIELDS[state]] ?? 0,
 })))
-const masteryRate = computed(() => formatPercent(masteryData.value?.summary.masteryRate))
+const masteryRate = computed(() => {
+  const d = masteryData.value
+  // 无知识点评价证据时不可判断，显示占位而不是 0%
+  if (d === null || d.assessedStudentCount === 0) return '—'
+  return formatPercent(d.summary.masteryRate)
+})
+// 评价覆盖率：分母明确为班级学生数
+const coverage = computed(() => {
+  const d = masteryData.value
+  if (!d || d.studentCount <= 0) return null
+  return `${d.assessedStudentCount} / ${d.studentCount}`
+})
+// 优先巩固：按需练习人数降序；分母为已评价学生数，并单独列出证据不足人数
+const priorityPoints = computed(() => [...masteryItems.value]
+  .filter(item => item.distribution.needsPractice > 0)
+  .sort((a, b) => b.distribution.needsPractice - a.distribution.needsPractice)
+  .slice(0, 5)
+  .map(item => ({
+    item,
+    insufficient: item.distribution.insufficientEvidence,
+    ratio: item.assessedStudentCount > 0
+      ? `${item.distribution.needsPractice} / ${item.assessedStudentCount} 名已评价学生`
+      : `${item.distribution.needsPractice} 人（该知识点无已评价学生）`,
+  })))
+// 无教师评价：明确“无法判断”，不等同未掌握
+const noAssessment = computed(() => {
+  const d = masteryData.value
+  return d !== null && d.studentCount > 0 && d.assessedStudentCount === 0
+})
 const masteryHeight = computed(() => Math.min(440, Math.max(170, masteryItems.value.length * 48 + 24)))
 const masteryEmpty = computed<{ title: string; description: string } | null>(() => {
   const data = masteryData.value
@@ -248,9 +276,31 @@ const masteryOption = computed<EChartsCoreOption>(() => {
         <div><dt>学生</dt><dd>{{ masteryData.studentCount }}<small>人</small></dd></div>
         <div><dt>知识点</dt><dd>{{ masteryData.knowledgePointCount }}<small>个</small></dd></div>
         <div><dt>已有教师证据</dt><dd>{{ masteryData.assessedStudentCount }}<small>人</small></dd></div>
+          <div><dt>评价覆盖</dt><dd>{{ coverage ?? '—' }}<small>人</small></dd></div>
         <div><dt>基本掌握率</dt><dd>{{ masteryRate }}<small>展示用</small></dd></div>
       </dl>
-      <div v-if="masteryEmpty" class="analytics-empty">
+      <p v-if="noAssessment" class="analytics-note" role="status">
+          本班尚无教师知识点评价证据，<b>无法判断掌握情况</b>；证据不足不等于未掌握。
+        </p>
+        <section v-if="priorityPoints.length" class="analytics-priority" aria-label="优先需要巩固的知识点">
+          <h3>优先需要巩固</h3>
+          <ul>
+            <li v-for="entry in priorityPoints" :key="entry.item.knowledgePointId">
+              <b>{{ entry.item.title }}</b>
+              <span class="meta">需练习 {{ entry.ratio }}<template v-if="entry.insufficient > 0"> · 证据不足 {{ entry.insufficient }} / {{ entry.item.studentCount }} 人（全班）</template></span>
+            </li>
+          </ul>
+          <p class="analytics-note">
+            需练习 = 该知识点需要练习人数 / 该知识点已有教师评价证据人数；需练习人数是学生人数，不是错误发生次数。
+            证据不足 = 该知识点证据不足人数 / 全班学生数。已有评价的学生也可能处于证据不足状态。
+          </p>
+        </section>
+        <p class="analytics-note">
+          基本掌握率 = 基本掌握的学生与知识点组合数 / 全部学生与知识点组合数；评价覆盖 = 有知识点评价证据的学生数 / 全班学生数。
+          不同分母的统计值分别计算，不合并。
+        </p>
+        <p class="analytics-note">班级级共性错误统计当前接口未提供，本页不做推断。</p>
+        <div v-if="masteryEmpty" class="analytics-empty">
         <h3>{{ masteryEmpty.title }}</h3>
         <p>{{ masteryEmpty.description }}</p>
       </div>
@@ -309,7 +359,15 @@ const masteryOption = computed<EChartsCoreOption>(() => {
   font-size: 12px;
   color: var(--muted);
 }
-.analytics-meta {
+.analytics-note {
+    margin: 8px 0;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .analytics-priority ul { margin: 8px 0; padding-left: 18px; }
+  .analytics-priority li { margin: 6px 0; }
+  .analytics-priority .meta { margin-left: 8px; font-size: 12px; color: var(--muted); }
+  .analytics-meta {
   font-size: 12px;
   color: var(--muted);
   white-space: nowrap;

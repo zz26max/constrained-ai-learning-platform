@@ -39,8 +39,11 @@ const icons = {
 }
 const activeIcon = computed(() => icons[props.name as keyof typeof icons] ?? BookOpen)
 const panelPaths: Record<string, string> = {
+  plus: 'M12 5v14 M5 12h14',
+  spark: 'm12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z',
   panelLeftClose: 'M3 4h18v16H3z M9 4v16 M15 9l-3 3 3 3',
   panelLeftOpen: 'M3 4h18v16H3z M9 4v16 M12 9l3 3-3 3',
+  play: 'm9 6 9 6-9 6V6Z',
 }
 </script>
 

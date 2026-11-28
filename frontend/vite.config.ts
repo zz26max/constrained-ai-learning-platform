@@ -89,6 +89,7 @@ export default defineConfig(({ command, mode }) => {
     test: {
       environment: 'happy-dom',
       globals: false,
+      setupFiles: ['./tests/setup.ts'],
       include: ['tests/**/*.test.ts'],
       // worker 线程池：forks 池依赖子进程管道，在受限沙箱内被拒；
       // threads 池跨平台受支持，本测试集不依赖进程级隔离。

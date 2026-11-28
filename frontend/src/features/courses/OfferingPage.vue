@@ -8,6 +8,7 @@ import UiNotice from '../../components/ui/UiNotice.vue'
 import { usePageQuery } from './use-page-query'
 import type { ChapterSummaryDTO } from '../../api/courses'
 import { formatShortTime, isUuid } from './format'
+import { useAiScope } from '../ai/use-ai-scope'
 const route = useRoute(), api = coursesApi()
 const query = usePageQuery(async signal => {
   const id = route.params['offeringId']
@@ -16,8 +17,13 @@ const query = usePageQuery(async signal => {
   if (chapters.data.offeringId !== id) throw new Error('章节目录与课程不一致，请重新加载。')
   return { offering: offering.data, chapters: chapters.data }
 })
-const resume = usePageQuery(async signal => {
+useAiScope(() => {
   const offering = query.data.value?.offering
+  return offering && offering.id === route.params['offeringId']
+    ? { scopeRef: { scopeType: 'courseOffering', objectId: offering.id }, title: offering.title, description: '可以询问课程内容与学习安排；不会根据页面内容推断你的掌握程度。' }
+    : null
+})
+const resume = usePageQuery(async signal => {  const offering = query.data.value?.offering
   if (!offering) return null
   const courses = await allPages(async (page, pageSize, signal) => (await api.listMyCourses({ page, pageSize, termId: offering.termId, status: 'all' }, { signal })).data, signal)
   return courses.find(c => c.offeringId === offering.id) ?? null

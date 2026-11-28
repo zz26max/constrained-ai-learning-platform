@@ -13,7 +13,8 @@ import { usePageQuery } from './use-page-query'
 import { useCourseActions } from './use-course-actions'
 import { formatShortTime, isUuid, resourceBody, statusLabel } from './format'
 import { trackLearningEvent } from '../analytics/reporter'
-import TutoringPanel from '../tutoring/TutoringPanel.vue'
+import { useAiScope } from '../ai/use-ai-scope'
+import AiAssistantPanel from '../ai/AiAssistantPanel.vue'
 import { useAuthStore } from '../../stores/auth'
 const route = useRoute(), api = coursesApi(), actions = useCourseActions()
 const auth = useAuthStore()
@@ -56,6 +57,14 @@ const inlineTutorAvailable = computed(() => auth.config?.features.aiTutoring ===
 const assistance = computed(() => inlineTutorAvailable.value
   ? query.data.value?.chapter.assignments.find(assignment => assignment.id === assistanceId.value)
   : undefined)
+useAiScope(() => {
+  const data = query.data.value
+  if (data === null) return null
+  const assignment = assistance.value
+  return assignment
+    ? { scopeRef: { scopeType: 'assignmentWork', objectId: assignment.id }, title: assignment.title, description: '基于作业要求和你的实际尝试给出引导，不直接生成可提交答案。', citationOfferingId: data.offering.id, helpAssignmentId: assignment.id, hasTeacher: (data.offering.teachers?.length ?? 0) > 0, inline: true }
+    : { scopeRef: { scopeType: 'courseChapter', objectId: data.chapter.id, offeringId: data.offering.id }, title: data.chapter.title, description: '围绕本章内容提问；需要作业辅导时，请从章内作业明确选择。', citationOfferingId: data.offering.id }
+})
 const chapters = computed(() => directory.data.value ?? [])
 const currentChapterIndex = computed(() => chapters.value.findIndex(chapter => chapter.id === route.params['chapterId']))
 const previousChapter = computed(() => currentChapterIndex.value > 0 ? chapters.value[currentChapterIndex.value - 1] : undefined)
@@ -345,7 +354,7 @@ async function openAssistant(id: string): Promise<void> {
               <p class="lesson-assignment-title">{{ assistance.title }}</p>
               <p><RouterLink :to="{ name: 'student-tutoring', params: { id: assistance.id } }">打开完整辅导页</RouterLink></p>
               <div class="sr-tutoring lesson-inline-tutor">
-                <TutoringPanel :key="assistance.id" :assignment-id="assistance.id" :offering-id="query.data.value.offering.id" embedded />
+                <AiAssistantPanel :key="assistance.id" embedded @close="assistanceId = null" />
               </div>
             </template>
             <p v-else-if="inlineTutorAvailable">从下方选一项作业，查看辅导。</p>
@@ -601,23 +610,10 @@ async function openAssistant(id: string): Promise<void> {
 .lesson-points li { padding: var(--space-1) var(--space-2); background: var(--sunken); border-radius: var(--radius-control); color: var(--muted); font-size: var(--fs-micro); }
 .lesson-support-section .lesson-assignment-title { color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
 .lesson-inline-tutor { margin-top: var(--space-2); }
-.sr-chapter .lesson-inline-tutor :deep(.tutor-grid) { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
-.sr-chapter .lesson-inline-tutor :deep(.chat-col) { gap: var(--space-2); }
-.sr-chapter .lesson-inline-tutor :deep(.chat) { min-height: 0; max-height: min(280px, 42dvh); }
-.sr-chapter .lesson-inline-tutor :deep(.chat-empty-text) { padding: var(--space-2) 0; text-align: start; font-size: var(--fs-meta); }
-.sr-chapter .lesson-inline-tutor :deep(.chat-empty) { padding: var(--space-2) 0; }
-.sr-chapter .lesson-inline-tutor :deep(.composer) { padding: var(--space-3); }
-.lesson-inline-tutor :deep(.quick-asks) { display: flex; flex-wrap: wrap; gap: var(--space-1); }
-.lesson-inline-tutor :deep(.quick-ask) {
-  min-height: var(--min-touch);
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--line-control);
-  border-radius: var(--radius-control);
-  color: var(--ink);
-  background: var(--surface);
-  font-size: var(--fs-micro);
-}
-.lesson-inline-tutor :deep(.quick-ask:hover:not(:disabled)) { background: var(--accent-subtle); color: var(--accent); }
+.lesson-inline-tutor :deep(.ai-panel) { height: min(520px, 70dvh); min-height: 360px; }
+.lesson-inline-tutor :deep(.ai-thread) { min-height: 0; }
+.lesson-inline-tutor :deep(.ai-composer) { padding: var(--space-3); }
+.lesson-inline-tutor :deep(.ai-quick-actions) { gap: var(--space-1); }
 
 @container (min-width: 720px) {
   .lesson-layout { grid-template-columns: 186px minmax(0, 1fr); }

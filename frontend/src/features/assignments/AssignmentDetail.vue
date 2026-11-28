@@ -14,6 +14,7 @@ import { formatShortTime } from '../courses/format'
 import { assignmentStateLabel, assignmentTypeLabel, dueInfo, isUuid } from './format'
 import { deadlineLabel } from './task-presentation'
 import { targetRoute } from '../notifications/target-route'
+import { useAiScope } from '../ai/use-ai-scope'
 
 const route = useRoute()
 const api = assignmentsApi()
@@ -122,6 +123,19 @@ const viewedFeedback = computed(() => {
     || !isUuid(assignment.offeringId)
     || review.assignmentId !== assignment.id || review.offeringId !== assignment.offeringId) return null
   return { id: review.id, offeringId: assignment.offeringId }
+})
+useAiScope(() => {
+  const assignment = detail.value
+  if (assignment === null || assignment.id !== assignmentId.value) return null
+  const review = viewedFeedback.value
+  return {
+    scopeRef: review ? { scopeType: 'publishedReview', objectId: review.id } : { scopeType: 'assignmentWork', objectId: assignment.id },
+    title: review ? '教师评价复盘' : assignment.title,
+    description: review ? '围绕这份已发布评价复盘；不会修改教师给出的评价或成绩。' : '基于作业要求和你的实际尝试给出引导，不直接生成可提交答案。',
+    citationOfferingId: assignment.offeringId,
+    helpAssignmentId: assignment.id,
+    hasTeacher: offeringQuery.status.value === 'success' && offeringQuery.data.value?.id === assignment.offeringId ? hasTeacher.value : undefined,
+  }
 })
 const recommendationSource = computed(() => archived.value ? null : viewedFeedback.value)
 const recommendationQuery = usePageQuery(async signal => {

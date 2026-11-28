@@ -8,6 +8,7 @@ import { usePageQuery } from '../../courses/use-page-query'
 import { isUuid } from '../../assignments/format'
 import ApiState from '../../../components/ApiState.vue'
 import TeacherAnalyticsCore from './TeacherAnalyticsCore.vue'
+import { useAiScope } from '../../ai/use-ai-scope'
 
 // 学习分析一级入口：先选教学班再展示分析主体，选择保存在 ?offering=（与教学日历同款约定）。
 const route = useRoute()
@@ -30,6 +31,9 @@ const selection = computed(() => {
 })
 
 watch(() => auth.identity?.id, () => { void options.load() }, { immediate: true })
+useAiScope(() => selection.value.state === 'selected'
+  ? { scopeRef: { scopeType: 'teacherOfferingAnalytics', objectId: selection.value.id }, title: '学习分析', description: '分析只依据本教学班已发生的平台行为和已发布评价。' }
+  : null)
 
 function update(patch: Record<string, string>): void {
   void router.push({ query: { ...route.query, ...patch } })

@@ -4,6 +4,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { evidenceApi } from '../../api/evidence'
 import ApiState from '../../components/ApiState.vue'
 import { usePageQuery } from '../courses/use-page-query'
+import { useAiScope } from '../ai/use-ai-scope'
 import {
   MATRIX_NOTES,
   SCOPE_NOTICE,
@@ -16,6 +17,7 @@ import {
 
 const route = useRoute()
 const router = useRouter()
+useAiScope(() => ({ scopeRef: { scopeType: 'studentRecordsSummary' }, title: '学习证据', description: '这里只汇总平台已经记录的学习行为与判题证据，不推断考试成绩。' }))
 const PAGE_SIZE = 20
 
 const page = computed(() => {

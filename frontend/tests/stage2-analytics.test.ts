@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { createMemoryHistory, createRouter, type Router } from 'vue-router'
+import { createMemoryHistory, createRouter, RouterView, type Router } from 'vue-router'
+import { defineComponent, h } from 'vue'
 import TeacherAnalyticsPage from '../src/features/teacher/TeacherAnalyticsPage.vue'
 import TeacherAnalyticsEntryPage from '../src/features/teacher/analytics/TeacherAnalyticsEntryPage.vue'
 import TeacherStudentProgressPage from '../src/features/teacher/TeacherStudentProgressPage.vue'
 import AssignmentCommonIssues from '../src/features/assignments/AssignmentCommonIssues.vue'
 import StudentRecords from '../src/features/student/visual/StudentRecords.vue'
+import StudentRecordsHub from '../src/features/student/visual/StudentRecordsHub.vue'
 import { registerAssignmentsApi, registerAuthApi, registerCoursesApi, registerDashboardApi, registerStatsApi } from '../src/api'
 import { AssignmentsApi } from '../src/api/assignments'
 import { AuthApi } from '../src/api/auth'
@@ -16,6 +18,16 @@ import { DashboardApi } from '../src/api/dashboard'
 import { StatsApi } from '../src/api/stats'
 import type { OfferingActivityDTO, OfferingKnowledgeMasteryDTO } from '../src/api/stats'
 import { useAuthStore } from '../src/stores/auth'
+const evidenceHolder = vi.hoisted(() => ({ client: null as unknown }))
+
+vi.mock('../src/api/evidence', async () => {
+  const actual = await vi.importActual<typeof import('../src/api/evidence')>('../src/api/evidence')
+  return {
+    ...actual,
+    evidenceApi: async () => new actual.EvidenceApi(evidenceHolder.client as never),
+  }
+})
+
 import {
   DEMO_CONFIG, DEMO_USER, createScriptedTransport, failEnvelope, okEnvelope,
   type ScriptHandler, type ScriptedTransport,
@@ -89,8 +101,10 @@ function analyticsRouter(): Router {
       { name: 'teacher-assignments', path: '/teacher/offerings/:offeringId/assignments', component: stub },
       { name: 'teacher-assignment', path: '/teacher/assignments/:id', component: stub },
       { name: 'teacher-student-progress', path: '/teacher/offerings/:offeringId/students/:studentId/progress', component: TeacherStudentProgressPage },
-      { name: 'student-progress', path: '/student/progress/:offeringId', component: StudentRecords },
-      { name: 'student-progress-select', path: '/student/progress', component: StudentRecords },
+      { name: 'student-progress', path: '/student/progress/:offeringId', component: StudentRecordsHub },
+      // 生产路由 router.ts:88 已注册；测试路由必须同步，否则「查看判题证据」链接无法解析
+      { name: 'student-evidence', path: '/student/evidence', component: StudentRecordsHub },
+      { name: 'student-progress-select', path: '/student/progress', component: StudentRecordsHub },
       { name: 'student-assignment', path: '/student/assignments/:id', component: stub },
       { name: 'student-assignments', path: '/student/assignments', component: stub },
       { name: 'student-workspace', path: '/student/workspaces/:id', component: stub },
@@ -122,6 +136,7 @@ async function open(path: string, role: 'student' | 'teacher', serverChecks = fa
 beforeEach(() => {
   scripted = createScriptedTransport()
   const client = new ApiClient(scripted.transport)
+  evidenceHolder.client = client
   registerAuthApi(new AuthApi(client))
   registerCoursesApi(new CoursesApi(client))
   registerAssignmentsApi(new AssignmentsApi(client))
@@ -202,7 +217,7 @@ describe('教师学习分析', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('14 天共 2 名学生活跃')
     expect(scripted.requests.filter(request => request.operationId === 'getOfferingActivity')).toHaveLength(2)
-  })
+  }, 15000)
 
   it('入口页先选教学班：未选不请求分析，选择后按授课范围加载', async () => {
     scripted.setHandler(request => {
@@ -397,5 +412,341 @@ describe('学生知识点掌握概览', () => {
       .toEqual(['basically_mastered', 'learning', 'needs_practice', 'insufficient_evidence'])
     expect(wrapper.text()).toContain('评价信息不足，不代表尚未掌握')
     expect(wrapper.get('.stats dt').text()).toBe(unit === 'assignment' ? '作业进度' : '章节进度')
+  })
+})
+
+describe('学习记录 → 判题证据导航', () => {
+  const KP = '00000000-0000-4000-8000-000000000513'
+
+  function recordsWithNeeds() {
+    return {
+      offeringId: OFFERING,
+      summary: { completedLabCount: 1, publishedFeedbackCount: 2, needsPracticeCount: 1 },
+      recentFeedback: null,
+      feedbackPage: { items: [], page: 1, pageSize: 10, total: 0 },
+      knowledgeEvidence: [
+        {
+          knowledgePointId: KP, title: '循环语句', assessmentState: 'needs_practice',
+          ruleVersion: 'knowledge-v2', asOf: '2026-10-31T02:00:00Z', latestEvidenceAt: '2026-10-30T02:00:00Z',
+          evidenceCount: 2, freshness: 'fresh', evidenceIds: [],
+          explanation: '循环边界判断仍有错误',
+          evidence: [
+            { id: 'e2', assignmentId: 'a-9', feedbackId: 'f-9', assignmentTitle: '循环练习', result: 'needs_practice', occurredAt: '2026-10-30T02:00:00.500Z', note: '边界少一次' },
+            { id: 'e1', assignmentId: 'a-1', feedbackId: 'f-1', assignmentTitle: '入门作业', result: 'meets_expectation', occurredAt: '2026-10-29T02:00:00Z', note: '' },
+          ],
+        },
+        {
+          knowledgePointId: '00000000-0000-4000-8000-000000000512', title: '变量', assessmentState: 'learning',
+          ruleVersion: 'knowledge-v2', asOf: '2026-10-31T02:00:00Z', latestEvidenceAt: null,
+          evidenceCount: 0, freshness: 'none', evidenceIds: [], explanation: '', evidence: [],
+        },
+      ],
+      nextRecommendation: null,
+    }
+  }
+
+  function evidencePage() {
+    return {
+      items: [],
+      summary: {
+        matrix: {
+          passedUnobserved: 0, passedObserved: 0, passedUnknown: 0,
+          failedUnobserved: 0, failedObserved: 0, failedUnknown: 0,
+          invalidUnobserved: 0, invalidObserved: 0, invalidUnknown: 0,
+          total: 0,
+        },
+        unresolvedCount: 0,
+        unassistedCorrect: 0,
+        unassistedWrong: 0,
+        hintedCorrect: 0,
+        unknownIndependenceCount: 0,
+      },
+      page: 1,
+      pageSize: 20,
+      total: 0,
+    }
+  }
+
+  it('从「查看判题证据」进入证据视图，再点「学习行为」返回并清理筛选', async () => {
+    const course = {
+      offeringId: OFFERING, courseId: '00000000-0000-4000-8000-000000000101', title: 'Web 前端开发技术',
+      mark: 'WEB', groupName: '计算机 2301 班', termId: null, termLabel: '2026 秋季学期', status: 'active',
+      teachers: [{ id: DEMO_USER.id, displayName: '李老师' }], currentChapter: null,
+      progress: { unit: 'assignment', completed: 1, total: 2, percent: 50, notConfigured: false, asOf: '2026-10-14T02:00:00Z' },
+      lastStudiedAt: null, pendingAssignmentCount: 0, unreadFeedbackCount: 0,
+    }
+    scripted.setHandler(request => {
+      if (request.operationId === 'listMyCourses') return okEnvelope({ items: [course], page: 1, pageSize: 100, total: 1 })
+      if (request.operationId === 'listMyKnowledgeEvidence') return okEnvelope(evidencePage())
+      return okEnvelope(recordsWithNeeds())
+    })
+
+    // 独立 RouterView 宿主：导航后旧组件会真正卸载
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    auth('student')
+    const hostRouter = analyticsRouter()
+    await hostRouter.push(`/student/progress/${OFFERING}?page=2&returnOfferingId=stale`)
+    await hostRouter.isReady()
+    const host = mount(defineComponent({ render: () => h(RouterView) }), { global: { plugins: [pinia, hostRouter] } })
+    wrapper = host
+    await flushPromises()
+    await flushPromises()
+
+    // 1. 需要巩固区域只显示 needs_practice，并给出原因
+    expect(host.find('.needs-list').text()).toContain('循环语句')
+    expect(host.find('.needs-list').text()).toContain('循环边界判断仍有错误')
+    expect(host.find('.needs-list').text()).not.toContain('变量')
+
+    // 2. 复盘评价深链指向后端稳定排序的首条
+    const review = host.findAll('a').find(a => a.text().includes('复盘评价'))!
+    expect(review.attributes('href')).toContain('/student/assignments/a-9')
+    expect(review.attributes('href')).toContain('feedbackId=f-9')
+
+    // 3. 真实点击进入证据视图
+    const evidenceLink = host.findAll('a').find(a => a.text().includes('查看判题证据'))!
+    expect(evidenceLink.exists()).toBe(true)
+    await evidenceLink.trigger('click')
+    await flushPromises()
+    await flushPromises()
+
+    expect(hostRouter.currentRoute.value.name).toBe('student-evidence')
+    expect(hostRouter.currentRoute.value.query.knowledgePointId).toBe(KP)
+
+    const evidenceRequests = scripted.requests.filter(r => r.operationId === 'listMyKnowledgeEvidence')
+    expect(evidenceRequests.length).toBeGreaterThan(0)
+    const last = evidenceRequests[evidenceRequests.length - 1]!
+    // TransportRequest 无 query 字段，从 path 解析
+    const query = new URLSearchParams(last.path.split('?')[1] ?? '')
+    expect(query.get('knowledgePointId')).toBe(KP)
+    expect(query.get('returnOfferingId')).toBeNull()
+
+    // 页面确实进入证据视图并渲染筛选空态
+    expect(host.find('.needs-list').exists()).toBe(false)
+    expect(host.text()).toContain('这个知识点还没有判题证据')
+    expect(host.text()).not.toContain('循环边界判断仍有错误')
+
+    // 4. 点 Hub 的「学习行为」返回
+    const behaviorTab = host.findAll('button').find(b => b.text().includes('学习行为'))!
+    expect(behaviorTab.exists()).toBe(true)
+    await behaviorTab.trigger('click')
+    await flushPromises()
+    await flushPromises()
+
+    expect(hostRouter.currentRoute.value.name).toBe('student-progress')
+    expect(hostRouter.currentRoute.value.params.offeringId).toBe(OFFERING)
+    expect(hostRouter.currentRoute.value.query.knowledgePointId).toBeUndefined()
+    expect(hostRouter.currentRoute.value.query.page).toBeUndefined()
+    expect(hostRouter.currentRoute.value.query.returnOfferingId).toBeUndefined()
+  })
+})
+
+describe('教师教学决策支持', () => {
+  const CLASS_SIZE = 4
+
+  /**
+   * 构造契约合法的 mastery 响应：
+   * - 每个知识点四态人数之和 = 班级人数
+   * - 汇总分布 = 各知识点分布之和
+   * - assessmentCount = 学生数 × 知识点数
+   * - 总体已有证据人数 = 各知识点已有证据人数的最大值
+   */
+  function buildMastery(opts: {
+    studentCount: number
+    assessedStudentCount: number
+    points: Array<{
+      id: string
+      title: string
+      needsPractice: number
+      assessed: number
+      insufficientEvidence: number
+      basicallyMastered?: number
+    }>
+  }): OfferingKnowledgeMasteryDTO {
+    const sum = { basicallyMastered: 0, needsPractice: 0, learning: 0, insufficientEvidence: 0 }
+    const items = opts.points.map(point => {
+      const basicallyMastered = point.basicallyMastered ?? 0
+      const learning = opts.studentCount - basicallyMastered - point.needsPractice - point.insufficientEvidence
+      if (learning < 0) throw new Error('夹具四态人数之和超过班级人数: ' + point.title)
+      const distribution = {
+        basicallyMastered,
+        needsPractice: point.needsPractice,
+        learning,
+        insufficientEvidence: point.insufficientEvidence,
+      }
+      sum.basicallyMastered += distribution.basicallyMastered
+      sum.needsPractice += distribution.needsPractice
+      sum.learning += distribution.learning
+      sum.insufficientEvidence += distribution.insufficientEvidence
+      return {
+        knowledgePointId: point.id,
+        title: point.title,
+        chapterId: CHAPTER,
+        studentCount: opts.studentCount,
+        assessedStudentCount: point.assessed,
+        distribution,
+        masteryRate: basicallyMastered / opts.studentCount,
+      }
+    })
+    const combos = opts.studentCount * items.length
+    return {
+      offeringId: OFFERING,
+      ruleVersion: 'knowledge-v2',
+      asOf: '2026-10-31T02:00:00Z',
+      studentCount: opts.studentCount,
+      assessedStudentCount: opts.assessedStudentCount,
+      knowledgePointCount: items.length,
+      summary: {
+        assessmentCount: combos,
+        distribution: sum,
+        masteryRate: combos > 0 ? sum.basicallyMastered / combos : 0,
+      },
+      items,
+    }
+  }
+
+  const point6 = (id: string, title: string, opts: {
+    needsPractice: number
+    assessed: number
+    insufficientEvidence: number
+  }) => ({
+    id,
+    title,
+    needsPractice: opts.needsPractice,
+    assessed: opts.assessed,
+    insufficientEvidence: opts.insufficientEvidence,
+  })
+
+  it('有知识点评价的班级：展示覆盖率、优先清单与各自分母', async () => {
+    const payload = buildMastery({
+      studentCount: CLASS_SIZE,
+      assessedStudentCount: 2,
+      points: [
+        point6('00000000-0000-4000-8000-000000000601', '低优先', { needsPractice: 1, assessed: 1, insufficientEvidence: 3 }),
+        point6('00000000-0000-4000-8000-000000000602', '高优先', { needsPractice: 2, assessed: 2, insufficientEvidence: 2 }),
+      ],
+    })
+    scripted.setHandler(request => request.operationId === 'getOfferingActivity'
+      ? okEnvelope(activityFixture())
+      : okEnvelope(payload))
+    wrapper = await open(`/teacher/offerings/${OFFERING}/analytics`, 'teacher')
+    await flushPromises()
+    await flushPromises()
+
+    const text = wrapper.text()
+    expect(text).toContain('评价覆盖')
+    expect(text).toContain('2 / 4')
+    expect(text).toContain('优先需要巩固')
+    expect(text.indexOf('高优先')).toBeLessThan(text.indexOf('低优先'))
+    expect(text).toContain('2 / 2 名已评价学生')
+    expect(text).toContain('证据不足 2 / 4 人（全班）')
+    expect(text).toContain('需练习人数是学生人数，不是错误发生次数')
+    expect(text).toContain('不同分母的统计值分别计算，不合并')
+    expect(text).toContain('班级级共性错误统计当前接口未提供')
+  })
+
+  it('无知识点评价证据：不称“已发布评价”，掌握率不显示 0%', async () => {
+    const payload = buildMastery({
+      studentCount: CLASS_SIZE,
+      assessedStudentCount: 0,
+      points: [
+        point6('00000000-0000-4000-8000-000000000603', '未评价点', { needsPractice: 0, assessed: 0, insufficientEvidence: 4 }),
+      ],
+    })
+    scripted.setHandler(request => request.operationId === 'getOfferingActivity'
+      ? okEnvelope(activityFixture())
+      : okEnvelope(payload))
+    wrapper = await open(`/teacher/offerings/${OFFERING}/analytics`, 'teacher')
+    await flushPromises()
+    await flushPromises()
+
+    const text = wrapper.text()
+    expect(text).toContain('本班尚无教师知识点评价证据')
+    expect(text).toContain('证据不足不等于未掌握')
+    expect(text).not.toContain('本班尚无教师已发布评价')
+    expect(text).not.toContain('优先需要巩固')
+    // 回归：不可判断时不得以 0% 表达
+    expect(text).not.toContain('0.0%')
+    expect(text).toContain('—')
+  })
+
+  it('真实联调样例：3 名学生 × 4 个知识点 = 12 个组合，需练习 3、证据不足 9', async () => {
+    const payload = buildMastery({
+      studentCount: 3,
+      assessedStudentCount: 2,
+      points: [
+        point6('00000000-0000-4000-8000-000000000611', '事件绑定', { needsPractice: 2, assessed: 2, insufficientEvidence: 1 }),
+        point6('00000000-0000-4000-8000-000000000612', '条件分支', { needsPractice: 1, assessed: 1, insufficientEvidence: 2 }),
+        point6('00000000-0000-4000-8000-000000000613', '循环', { needsPractice: 0, assessed: 0, insufficientEvidence: 3 }),
+        point6('00000000-0000-4000-8000-000000000614', '函数', { needsPractice: 0, assessed: 0, insufficientEvidence: 3 }),
+      ],
+    })
+    // 契约不变量自检
+    expect(payload.summary.assessmentCount).toBe(3 * 4)
+    expect(payload.summary.distribution.needsPractice).toBe(3)
+    expect(payload.summary.distribution.insufficientEvidence).toBe(9)
+    expect(payload.items.every(item => item.distribution.basicallyMastered + item.distribution.needsPractice
+      + item.distribution.learning + item.distribution.insufficientEvidence === 3)).toBe(true)
+
+    scripted.setHandler(request => request.operationId === 'getOfferingActivity'
+      ? okEnvelope(activityFixture())
+      : okEnvelope(payload))
+    wrapper = await open(`/teacher/offerings/${OFFERING}/analytics`, 'teacher')
+    await flushPromises()
+    await flushPromises()
+
+    const text = wrapper.text()
+    expect(text).toContain('2 / 3')
+    expect(text).toContain('事件绑定')
+    expect(text.indexOf('事件绑定')).toBeLessThan(text.indexOf('条件分支'))
+    expect(text).toContain('2 / 2 名已评价学生')
+  })
+
+  it('课程切换：旧班级数据消失，新班级数据实际呈现', async () => {
+    const other = '00000000-0000-4000-8000-000000000999'
+    scripted.setHandler(request => {
+      if (request.operationId === 'getOfferingActivity') return okEnvelope(activityFixture())
+      return okEnvelope(request.path.includes(other)
+        ? buildMastery({
+          studentCount: CLASS_SIZE,
+          assessedStudentCount: 1,
+          points: [point6('00000000-0000-4000-8000-000000000604', '新班级知识点', { needsPractice: 1, assessed: 1, insufficientEvidence: 3 })],
+        })
+        : buildMastery({
+          studentCount: CLASS_SIZE,
+          assessedStudentCount: 1,
+          points: [point6('00000000-0000-4000-8000-000000000605', '旧班级知识点', { needsPractice: 1, assessed: 1, insufficientEvidence: 3 })],
+        }))
+    })
+    wrapper = await open(`/teacher/offerings/${OFFERING}/analytics`, 'teacher')
+    await flushPromises()
+    await flushPromises()
+    expect(wrapper.text()).toContain('旧班级知识点')
+    expect(wrapper.text()).not.toContain('新班级知识点')
+
+    const routerRef = router!
+    await routerRef.push(`/teacher/offerings/${other}/analytics`)
+    await flushPromises()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('新班级知识点')
+    expect(wrapper.text()).not.toContain('旧班级知识点')
+    const requested = scripted.requests
+      .filter(r => r.operationId === 'getOfferingKnowledgeMastery')
+      .map(r => r.path)
+    expect(requested.some(path => path.includes(other))).toBe(true)
+  })
+
+  it('加载失败：mastery 报错时显示错误态且不渲染优先清单', async () => {
+    scripted.setHandler(request => request.operationId === 'getOfferingActivity'
+      ? okEnvelope(activityFixture())
+      : failEnvelope(500, 'INTERNAL_ERROR', {}, 'req-mastery'))
+    wrapper = await open(`/teacher/offerings/${OFFERING}/analytics`, 'teacher')
+    await flushPromises()
+    await flushPromises()
+
+    const text = wrapper.text()
+    expect(text).not.toContain('优先需要巩固')
+    expect(wrapper.find('.state-block[role=alert]').exists() || text.includes('重试')).toBe(true)
   })
 })

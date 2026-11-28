@@ -1,7 +1,7 @@
 /* All exploration rules stay inside the three candidate pages. */
 :where(.student-space) .vx-page{--vx-accent:#2853bc;--vx-soft:#eef2ff;--vx-ink:#192c4d;--vx-muted:#53647b;--vx-line:#d9e1ed;--vx-paper:#fff;color:var(--vx-ink);font-size:14px;line-height:1.65}
 :where(.student-space) .vx-page [data-family=code],:where(.student-space) .vx-page[data-family=code]{--vx-accent:#2853bc;--vx-soft:#eef2ff}
-:where(.student-space) .vx-page [data-family=data],:where(.student-space) .vx-page[data-family=data]{--vx-accent:#1b6b65;--vx-soft:#eaf5f1}
+:where(.student-space) .vx-page [data-family=data],:where(.student-space) .vx-page[data-family=data]{--vx-accent:#244eae;--vx-soft:#eef2ff}
 :where(.student-space) .vx-page [data-family=systems],:where(.student-space) .vx-page[data-family=systems]{--vx-accent:#5a527e;--vx-soft:#f0eef7}
 :where(.student-space) .vx-page [data-family=explore],:where(.student-space) .vx-page[data-family=explore]{--vx-accent:#805e1e;--vx-soft:#faf3e4}
 :where(.student-space) .vx-page [data-family=neutral]{--vx-accent:#53647b;--vx-soft:#edf1f5}

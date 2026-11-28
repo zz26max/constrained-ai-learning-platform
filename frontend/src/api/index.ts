@@ -5,6 +5,7 @@ import { DashboardApi } from './dashboard'
 import { NoticesApi } from './notices'
 import { StatsApi } from './stats'
 import { TutoringApi } from './tutoring'
+import { AiApi } from './ai'
 import { ApiClient } from './client'
 import { realTransport } from './real-transport'
 import type { ApiMode } from '../app/api-mode'
@@ -16,6 +17,7 @@ let registeredDashboard: DashboardApi | null = null
 let registeredNotices: NoticesApi | null = null
 let registeredStats: StatsApi | null = null
 let registeredTutoring: TutoringApi | null = null
+let registeredAi: AiApi | null = null
 
 export function registerCoursesApi(api: CoursesApi): void {
   registeredCourses = api
@@ -131,17 +133,38 @@ export async function createDefaultTutoringApi(): Promise<TutoringApi> {
   return new TutoringApi(new ApiClient(realTransport))
 }
 
+export function registerAiApi(api: AiApi): void {
+  registeredAi = api
+}
+
+export function aiApi(): AiApi {
+  if (registeredAi === null) {
+    throw new Error('AiApi 尚未注册：请先在应用启动时调用 registerAiApi()。')
+  }
+  return registeredAi
+}
+
+export async function createDefaultAiApi(): Promise<AiApi> {
+  if (import.meta.env.VITE_API_MODE === 'mock') {
+    const { mockTransport } = await import('../mocks/index')
+    return new AiApi(new ApiClient(mockTransport))
+  }
+  return new AiApi(new ApiClient(realTransport))
+}
+
 export { CoursesApi } from './courses'
 export { AssignmentsApi } from './assignments'
 export { DashboardApi } from './dashboard'
 export { NoticesApi } from './notices'
 export { StatsApi } from './stats'
 export { TutoringApi } from './tutoring'
+export { AiApi } from './ai'
 export type * from './courses'
 export type * from './assignments'
 export type * from './dashboard'
 export type * from './notices'
 export type * from './stats'
+export type * from './ai'
 
 /** 应用启动时注册默认 AuthApi（main.ts）；测试中可注册脚本化实例。 */
 export function registerAuthApi(api: AuthApi): void {

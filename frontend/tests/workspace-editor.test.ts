@@ -4,11 +4,12 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, type Router } from 'vue-router'
 import App from '../src/app/App.vue'
 import { createAppRouter } from '../src/app/router'
-import { registerAssignmentsApi, registerAuthApi, registerCoursesApi, registerTutoringApi } from '../src/api'
+import { registerAssignmentsApi, registerAiApi, registerAuthApi, registerCoursesApi, registerTutoringApi } from '../src/api'
 import { AuthApi } from '../src/api/auth'
 import { ApiClient } from '../src/api/client'
 import { AssignmentsApi } from '../src/api/assignments'
 import { CoursesApi } from '../src/api/courses'
+import { AiApi } from '../src/api/ai'
 import { TutoringApi } from '../src/api/tutoring'
 import { useAuthStore } from '../src/stores/auth'
 import { clearWorkspaceRecovery } from '../src/features/assignments/workspace-recovery'
@@ -34,7 +35,7 @@ function normalResponse(request: Parameters<ScriptHandler>[0]): ScriptedResponse
   const body = request.body ? JSON.parse(request.body) as Record<string, unknown> : {}
   const assignment = request.path.includes(ASSIGNMENT_B) ? ASSIGNMENT_B : ASSIGNMENT
   switch (request.operationId) {
-    case 'getOffering': return okEnvelope({ id: CHECK_ID, teachers: hasTeacher ? [DEMO_USER] : [] })
+    case 'getOffering': return okEnvelope({ id: request.path.split('/').at(-1), teachers: hasTeacher ? [DEMO_USER] : [] })
     case 'getWorkspace': return okEnvelope({
       assignmentId: assignment, revision: 1, files: [{ path: 'index.html', content: '<p>v1</p>' }], activeFile: 'index.html',
       savedAt: '2026-10-14T02:00:00Z', canSave: true, saveBlockedReason: null,
@@ -52,21 +53,18 @@ function normalResponse(request: Parameters<ScriptHandler>[0]): ScriptedResponse
       ...assignmentOverride,
     })
     case 'getAssignmentCheck': return okEnvelope({ configured: false, check: null })
-    case 'getAiPolicy': return okEnvelope({
-      assignmentId: ASSIGNMENT, version: 1, enabled: true,
-      allowedActions: ['ask', 'concept', 'next_hint'], allowedModes: ['concept', 'debug_hint', 'guided_question'],
-      restrictCompleteSolution: true, allowCodeBlocks: false, maxHintLevel: 3, requireAttemptFromLevel: 2,
-      dailyUserLimit: 30, dailyAssignmentLimit: 12, perMinuteLimit: 3, maxOutputTokens: 800,
-      boundaryText: '引导模式：只解释概念和排查方向。',
+    case 'getAiCapabilities': return okEnvelope({
+      scopeRef: { scopeType: 'assignmentWork', objectId: assignment }, enabled: true, historyAvailable: true,
+      allowedActions: ['ask', 'concept', 'next_hint'], maxHintLevel: 3, boundaryText: '引导模式',
     })
-    case 'listTutoringSessions': return okEnvelope({
-      items: [{ id: TUTOR_SESSION, assignmentId: ASSIGNMENT, createdAt: '2026-10-14T02:00:00Z', status: 'active', pendingRequestId: null, lastMessageAt: null }],
+    case 'listAiConversations': return okEnvelope({
+      items: [{ conversationRef: `legacy:${TUTOR_SESSION}`, scopeRef: { scopeType: 'assignmentWork', objectId: assignment }, createdAt: '2026-10-14T02:00:00Z', status: 'active', pendingRequestRef: null, lastMessageAt: null }],
       page: 1, pageSize: 20, total: 1,
     })
-    case 'listTutoringMessages': return okEnvelope({ items: [], page: 1, pageSize: 50, total: 0 })
-    case 'sendTutoringMessage': return { status: 202, body: { data: { tutoringRequestId: TUTOR_REQUEST, status: 'queued' }, requestId: 'req-ai' } }
-    case 'getTutoringRequest': return okEnvelope({
-      id: TUTOR_REQUEST, sessionId: TUTOR_SESSION, status: 'completed', result: null, error: null,
+    case 'listAiMessages': return okEnvelope({ items: [], page: 1, pageSize: 20, total: 0 })
+    case 'sendAiMessage': return { status: 202, body: { data: { requestRef: `general:${TUTOR_REQUEST}`, status: 'queued' }, requestId: 'req-ai' } }
+    case 'getAiRequest': return okEnvelope({
+      requestRef: `general:${TUTOR_REQUEST}`, conversationRef: `legacy:${TUTOR_SESSION}`, status: 'completed', result: null, error: null,
       createdAt: '2026-10-14T02:00:00Z', completedAt: '2026-10-14T02:00:01Z',
     })
     case 'saveWorkspace':
@@ -128,6 +126,7 @@ beforeEach(() => {
   registerCoursesApi(new CoursesApi(client))
   registerAssignmentsApi(new AssignmentsApi(client))
   registerTutoringApi(new TutoringApi(client))
+  registerAiApi(new AiApi(client))
 })
 
 afterEach(() => {
@@ -277,11 +276,14 @@ describe('正式提交资格以服务端 canSubmit 为准（B6）', () => {
   })
 })
 
-const aiButton = (page: VueWrapper) => page.findAll('button').find(item => item.text() === 'AI')
+const aiButton = (page: VueWrapper) => page.findAll('button').find(item => item.attributes('aria-label') === '学习助手')
 
 async function openTutor(page: VueWrapper): Promise<void> {
-  await aiButton(page)!.trigger('click')
-  await flushPromises()
+  const panel = page.get('#ai-assistant-panel')
+  if (!panel.isVisible()) {
+    await aiButton(page)!.trigger('click')
+    await flushPromises()
+  }
   await flushPromises()
 }
 
@@ -314,49 +316,84 @@ describe('工作区题面与实时求助', () => {
     expect(problem.text()).toContain('60')
     expect(page.find('.ws-work').exists()).toBe(true)
     expect(page.findAll('button').some(item => item.text() === '运行')).toBe(true)
+    expect(page.find('.ws-head-actions').text()).not.toContain('AI')
+    expect(page.find('.ws-head-actions .ws-view-tools').exists()).toBe(false)
+    expect(page.find('.ws-head-actions .ws-submit').exists()).toBe(true)
+    expect(page.find('.ws-problem .ws-problem-toggle').exists()).toBe(true)
+  })
+
+  it('题目开关留在题目面板内，收起后仍可重新展开', async () => {
+    const page = await openWorkspace()
+    const problem = page.get('.ws-problem')
+    const toggle = problem.get('.ws-problem-toggle')
+
+    await toggle.trigger('click')
+    expect(problem.classes()).toContain('is-collapsed')
+    expect(problem.find('#workspace-problem-body').exists()).toBe(false)
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+
+    await toggle.trigger('click')
+    expect(problem.classes()).not.toContain('is-collapsed')
+    expect(problem.get('#workspace-problem-body').text()).toContain('把卡片改成两列')
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+  })
+
+  it('窄屏运行时聚焦预览并收起题目，关闭后保留编辑器内容', async () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation(query => ({ matches: query === '(max-width: 1100px)' }) as MediaQueryList)
+    const page = await openWorkspace()
+    await page.get<HTMLTextAreaElement>('textarea.workspace-editor').setValue('<p>保留的代码</p>')
+
+    await page.findAll('button').find(button => button.text() === '运行')!.trigger('click')
+    expect(page.get('.ws-problem').classes()).toContain('is-collapsed')
+    expect(page.find('.ws-output').exists()).toBe(true)
+
+    await page.get('button[aria-label="关闭运行结果"]').trigger('click')
+    expect(page.find('button[aria-label="关闭运行结果"]').exists()).toBe(false)
+    expect(page.get<HTMLTextAreaElement>('textarea.workspace-editor').element.value).toBe('<p>保留的代码</p>')
   })
 
   it('首次打开时加载 AI 求助，收起后保留提问草稿与附带选项', async () => {
     const page = await openWorkspace()
-    expect(page.find('.ws-tutor-inline').exists()).toBe(false)
-    expect(requestsOf('getAiPolicy')).toHaveLength(0)
-    expect(requestsOf('listTutoringSessions')).toHaveLength(0)
+    expect(page.get('#ai-assistant-panel').isVisible()).toBe(false)
+    expect(requestsOf('getAiCapabilities')).toHaveLength(1)
+    expect(requestsOf('listAiConversations')).toHaveLength(1)
 
     await openTutor(page)
-    expect(page.find('.ws-tutor-inline').exists()).toBe(true)
-    expect(requestsOf('getAiPolicy')).toHaveLength(1)
-    expect(requestsOf('listTutoringSessions')).toHaveLength(1)
+    expect(page.get('#ai-assistant-panel').isVisible()).toBe(true)
+    expect(requestsOf('getAiCapabilities')).toHaveLength(2)
+    expect(requestsOf('listAiConversations')).toHaveLength(2)
 
-    const question = page.get<HTMLTextAreaElement>('.composer textarea:first-of-type')
-    const attempt = page.findAll<HTMLTextAreaElement>('.composer textarea')[1]!
-    const attachment = page.get<HTMLInputElement>('.composer input[type="checkbox"]')
+    const question = page.get<HTMLTextAreaElement>('.ai-composer textarea')
+    const attempt = page.get<HTMLTextAreaElement>('.ai-attempt textarea')
+    const attachment = page.get<HTMLInputElement>('.ai-attempt input[type="checkbox"]')
     await question.setValue('还没发送的问题')
     await attempt.setValue('已经检查过一列布局')
     await attachment.setValue(true)
-    await page.find('.ws-tutor-inline-close').trigger('click')
-    expect(page.get('.ws-tutor-inline').isVisible()).toBe(false)
+    await page.get('#ai-assistant-panel button[aria-label="关闭学习助手"]').trigger('click')
+    expect(page.get('#ai-assistant-panel').isVisible()).toBe(false)
     await openTutor(page)
-    expect(page.get('.ws-tutor-inline').isVisible()).toBe(true)
-    expect(question.element.value).toBe('还没发送的问题')
-    expect(attempt.element.value).toBe('已经检查过一列布局')
-    expect(attachment.element.checked).toBe(true)
-    expect(requestsOf('getAiPolicy')).toHaveLength(1)
-    expect(requestsOf('listTutoringSessions')).toHaveLength(1)
+    expect(page.get('#ai-assistant-panel').isVisible()).toBe(true)
+    expect(page.get<HTMLTextAreaElement>('.ai-composer textarea').element.value).toBe('还没发送的问题')
+    expect(page.get<HTMLTextAreaElement>('.ai-attempt textarea').element.value).toBe('已经检查过一列布局')
+    expect(page.get<HTMLInputElement>('.ai-attempt input[type="checkbox"]').element.checked).toBe(true)
+    expect(requestsOf('getAiCapabilities')).toHaveLength(3)
+    expect(requestsOf('listAiConversations')).toHaveLength(3)
   })
 
   it('发送求助前先保存最新内容，并以保存后的 revision 请求 AI', async () => {
     const page = await openWorkspace()
     await page.find('textarea.workspace-editor').setValue('AI_LATEST_CODE')
     await openTutor(page)
-    await page.get('.ws-tutor-inline input[type="checkbox"]').setValue(true)
-    await page.find('.ws-tutor-inline textarea[placeholder="描述现象与具体疑问"]').setValue('这段代码为什么没生效？')
-    await page.find('.ws-tutor-inline form.composer').trigger('submit')
+    await page.get('.ai-attempt input[type="checkbox"]').setValue(true)
+    await page.get('.ai-attempt textarea').setValue('已经检查过 flex 方向')
+    await page.get('.ai-composer textarea').setValue('这段代码为什么没生效？')
+    await page.findAll('.ai-composer button').find(button => button.text() === '发送')!.trigger('click')
     await flushPromises()
 
     const saves = requestsOf('saveWorkspace')
     expect(saves).toHaveLength(1)
     expect((bodyOf(saves[0]!)['files'] as { content: string }[])[0]?.content).toBe('AI_LATEST_CODE')
-    const sends = requestsOf('sendTutoringMessage')
+    const sends = requestsOf('sendAiMessage')
     expect(sends).toHaveLength(1)
     expect(bodyOf(sends[0]!)['workspaceRevision']).toBe(2)
     expect(scripted.requests.indexOf(saves[0]!)).toBeLessThan(scripted.requests.indexOf(sends[0]!))
@@ -367,15 +404,16 @@ describe('工作区题面与实时求助', () => {
     hasTeacher = true
     const page = await openWorkspace()
     await openTutor(page)
-    const followUp = page.get('.tutor-follow-up a')
+    const followUp = page.get('.ai-follow-up a')
     expect(followUp.text()).toBe('问老师')
     expect(followUp.attributes('href')).toContain(`/student/assignments/${ASSIGNMENT}/help`)
-    await page.get('.ws-tutor-inline input[type="checkbox"]').setValue(true)
-    await page.get('.ws-tutor-inline textarea[placeholder="描述现象与具体疑问"]').setValue('应该从哪里开始检查？')
-    await page.get('.ws-tutor-inline form.composer').trigger('submit')
+    await page.get('.ai-attempt input[type="checkbox"]').setValue(true)
+    await page.get('.ai-attempt textarea').setValue('还没确定从哪里开始')
+    await page.get('.ai-composer textarea').setValue('应该从哪里开始检查？')
+    await page.findAll('.ai-composer button').find(button => button.text() === '发送')!.trigger('click')
     await flushPromises()
     expect(bodyOf(requestsOf('saveWorkspace')[0]!)).toMatchObject({ baseRevision: 0, files: [{ path: 'index.html', content: '<p>v1</p>' }] })
-    expect(bodyOf(requestsOf('sendTutoringMessage')[0]!)['workspaceRevision']).toBe(1)
+    expect(bodyOf(requestsOf('sendAiMessage')[0]!)['workspaceRevision']).toBe(1)
   })
 
   it('最新修改保存失败时不发送求助，并在侧边栏内提示原因', async () => {
@@ -383,13 +421,14 @@ describe('工作区题面与实时求助', () => {
     const page = await openWorkspace()
     await page.find('textarea.workspace-editor').setValue('WILL_NOT_SAVE')
     await openTutor(page)
-    await page.get('.ws-tutor-inline input[type="checkbox"]').setValue(true)
-    await page.find('.ws-tutor-inline textarea[placeholder="描述现象与具体疑问"]').setValue('先保存再问我')
-    await page.find('.ws-tutor-inline form.composer').trigger('submit')
+    await page.get('.ai-attempt input[type="checkbox"]').setValue(true)
+    await page.get('.ai-attempt textarea').setValue('保存时遇到了冲突')
+    await page.get('.ai-composer textarea').setValue('先保存再问我')
+    await page.findAll('.ai-composer button').find(button => button.text() === '发送')!.trigger('click')
     await flushPromises()
 
-    expect(requestsOf('sendTutoringMessage')).toHaveLength(0)
-    expect(page.find('.ws-tutor-inline .field-error').text()).toContain('最新修改尚未保存，暂不能请求 AI 辅导。')
+    expect(requestsOf('sendAiMessage')).toHaveLength(0)
+    expect(page.get('.ai-messages-status').text()).toContain('最新修改尚未保存，暂不能请求 AI 辅导。')
   })
 
   it('较大工作区仍可只提问或插入选中代码，不附带整个工作区', async () => {
@@ -399,21 +438,22 @@ describe('工作区题面与实时求助', () => {
     await editor.setValue(`${snippet}\n${'填充内容'.repeat(5000)}`)
     editor.element.setSelectionRange(0, snippet.length)
     await openTutor(page)
-    const question = page.get('.ws-tutor-inline textarea[placeholder="描述现象与具体疑问"]')
+    const question = page.get('.ai-composer textarea')
     await question.setValue('为什么布局没有变化？')
-    await page.get('.ws-tutor-inline input[type="checkbox"]').setValue(true)
-    const composer = page.get('.ws-tutor-inline form.composer')
-    await composer.trigger('submit')
-    expect(page.get('.ws-tutor-inline .field-error').text()).toContain('工作区超过 16 KiB')
-    expect(requestsOf('sendTutoringMessage')).toHaveLength(0)
+    await page.get('.ai-attempt input[type="checkbox"]').setValue(true)
+    await page.get('.ai-attempt textarea').setValue('只讨论选中的布局代码')
+    await page.findAll('.ai-composer button').find(button => button.text() === '发送')!.trigger('click')
+    expect(page.get('.ai-messages-status').text()).toContain('工作区超过 16 KiB')
+    expect(requestsOf('sendAiMessage')).toHaveLength(0)
 
-    await page.findAll('.ws-tutor-inline button').find(button => button.text() === '插入选中代码')!.trigger('click')
-    await composer.trigger('submit')
+    await page.findAll('.ai-attempt button').find(button => button.text() === '插入编辑器中的选中内容')!.trigger('click')
+    await page.get('.ai-attempt input[type="checkbox"]').setValue(false)
+    await page.findAll('.ai-composer button').find(button => button.text() === '发送')!.trigger('click')
     await flushPromises()
-    const body = bodyOf(requestsOf('sendTutoringMessage')[0]!)
-    expect(body['content']).toContain(snippet)
-    expect(body['content']).not.toContain('填充内容')
-    expect(body['workspaceRevision']).toBeUndefined()
+    const body = bodyOf(requestsOf('sendAiMessage')[0]!)
+    expect(body['studentAttempt']).toContain(snippet)
+    expect(body['studentAttempt']).not.toContain('填充内容')
+    expect(body['workspaceRevision']).toBeNull()
   })
 })
 
@@ -421,12 +461,13 @@ describe('在辅导中阅读引用讲义', () => {
   const resourceDialog = '.tutoring-resource-dialog'
 
   function withCitations(request: Parameters<ScriptHandler>[0]): ScriptedResponse {
-    if (request.operationId === 'listTutoringMessages') return okEnvelope({
+    if (request.operationId === 'listAiMessages') return okEnvelope({
       items: [{
-        id: 'answer-1', role: 'assistant', mode: 'debug_hint', hintLevel: 1,
+        id: 'answer-1', requestRef: 'general:answer-1', sequence: 1, role: 'assistant', mode: 'debug_hint', hintLevel: 1,
+        createdAt: '2026-10-14T02:00:00Z', policyVersion: 1, contentUnavailableReason: null,
         content: '先检查父容器的布局。', citations: [FIRST_RESOURCE, SECOND_RESOURCE],
       }],
-      page: 1, pageSize: 50, total: 1,
+      page: 1, pageSize: 20, total: 1,
     })
     return normalResponse(request)
   }
@@ -439,7 +480,7 @@ describe('在辅导中阅读引用讲义', () => {
   }
 
   async function openFirstLecture(page: VueWrapper): Promise<void> {
-    const citation = page.get<HTMLButtonElement>('.msg-cites .cite:first-of-type')
+    const citation = page.get<HTMLButtonElement>('.ai-citations button:first-of-type')
     citation.element.focus()
     await citation.trigger('click')
     await flushPromises()
@@ -452,7 +493,7 @@ describe('在辅导中阅读引用讲义', () => {
     const editor = page.get<HTMLTextAreaElement>('textarea.workspace-editor')
     await openTutor(page)
     expect(requestsOf('getResource')).toHaveLength(0)
-    const question = page.get<HTMLTextAreaElement>('.tutoring-panel textarea')
+    const question = page.get<HTMLTextAreaElement>('.ai-panel textarea')
     await question.setValue('还有一段没想明白，先留着问题。')
     await editor.setValue('<p>还在编辑</p>')
     editor.element.setSelectionRange(3, 8)
@@ -466,18 +507,18 @@ describe('在辅导中阅读引用讲义', () => {
     expect(router!.currentRoute.value.fullPath).toBe(routeBefore)
     await dialog.get('button.secondary').trigger('click')
     expect(page.find(resourceDialog).exists()).toBe(false)
-    expect(document.activeElement).toBe(page.get('.msg-cites .cite:first-of-type').element)
+    expect(document.activeElement).toBe(page.get('.ai-citations button:first-of-type').element)
 
     await openFirstLecture(page)
     await page.get(`${resourceDialog} button.primary`).trigger('click')
     expect(page.find(resourceDialog).exists()).toBe(false)
-    expect(page.get('.ws-tutor-inline').isVisible()).toBe(true)
+    expect(page.get('#ai-assistant-panel').isVisible()).toBe(true)
     expect(document.activeElement).toBe(editor.element)
     expect(editor.element.value).toBe('<p>还在编辑</p>')
     expect([editor.element.selectionStart, editor.element.selectionEnd]).toEqual([3, 8])
     expect(question.element.value).toBe('还有一段没想明白，先留着问题。')
     expect(requestsOf('getWorkspace')).toHaveLength(1)
-    expect(requestsOf('sendTutoringMessage')).toHaveLength(0)
+    expect(requestsOf('sendAiMessage')).toHaveLength(0)
   })
 
   it('窄屏继续编辑时收起底部辅导，重新打开后仍有未发送的草稿', async () => {
@@ -486,14 +527,14 @@ describe('在辅导中阅读引用讲义', () => {
     const page = await openWorkspace()
     const editor = page.get<HTMLTextAreaElement>('textarea.workspace-editor')
     await openTutor(page)
-    const question = page.get<HTMLTextAreaElement>('.composer textarea')
+    const question = page.get<HTMLTextAreaElement>('.ai-composer textarea')
     await question.setValue('暂存的窄屏提问')
     editor.element.setSelectionRange(2, 5)
 
     await openFirstLecture(page)
     await page.get(`${resourceDialog} button.primary`).trigger('click')
 
-    expect(page.get('.ws-tutor-inline').isVisible()).toBe(false)
+    expect(page.get('#ai-assistant-panel').isVisible()).toBe(false)
     expect(document.activeElement).toBe(editor.element)
     expect([editor.element.selectionStart, editor.element.selectionEnd]).toEqual([2, 5])
     await openTutor(page)
@@ -512,7 +553,7 @@ describe('在辅导中阅读引用讲义', () => {
     await openFirstLecture(page)
     expect(page.get(`${resourceDialog} [role="status"]`).text()).toContain('正在加载')
     await page.get(`${resourceDialog} button.secondary`).trigger('click')
-    await page.get('.msg-cites .cite:last-of-type').trigger('click')
+    await page.get('.ai-citations li:last-of-type button').trigger('click')
     await flushPromises()
     completeFirst?.(lecture(FIRST_RESOURCE))
     await flushPromises()

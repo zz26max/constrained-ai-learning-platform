@@ -21,7 +21,9 @@ import { retainWorkspace, takeWorkspace } from './workspace-recovery'
 import { trackLearningEvent, EDITOR_FILES, type EditorFile } from '../analytics/reporter'
 import { onTablistKeydown } from '../../components/tabs'
 import WebPreview from './WebPreview.vue'
-import TutoringPanel from '../tutoring/TutoringPanel.vue'
+import AppIcon from '../../components/AppIcon.vue'
+import { useAiScope } from '../ai/use-ai-scope'
+import { useAiStore } from '../ai/use-ai-store'
 import { indent, newline, outdent, type TextEdit } from './editor-text'
 import { highlightEditorSource } from './editor-syntax'
 import { isSelfStudyCourse, nextSelfStudyPractice, passedSelfCheck, useSelfStudyPractices } from './self-study-practices'
@@ -31,6 +33,7 @@ const router = useRouter()
 const api = assignmentsApi()
 const auth = useAuthStore()
 const actions = useAssignmentActions()
+const ai = useAiStore()
 
 const assignmentId = computed(() => {
   const id = route.params.id
@@ -68,12 +71,9 @@ const reflection = ref('')
 const confirmSubmit = ref(false)
 const submitting = ref(false)
 const submitFailure = ref<string | null>(null)
-const tutorOpen = ref(false)
-const tutorMounted = ref(false)
 const outputOpen = ref(false)
 const problemVisible = ref(true)
 const previewRef = ref<{ run: () => void } | null>(null)
-const outputRef = ref<HTMLElement | null>(null)
 const editorRef = ref<HTMLTextAreaElement | null>(null)
 const editorScroll = ref({ top: 0, left: 0 })
 function syncEditorScroll(event: Event): void {
@@ -99,11 +99,6 @@ const { state: saveState, scheduleSave, cancelPending, flush, recover, resolveCo
   1500,
   async () => (await api.getWorkspace(editingAssignmentId)).data,
 )
-
-watch([assignmentId, () => auth.identity?.id], () => {
-  tutorOpen.value = false
-  tutorMounted.value = false
-}, { flush: 'sync' })
 
 watch(() => route.params.id, async () => {
   const generation = ++loadGeneration
@@ -364,25 +359,14 @@ function openSubmitDialog(): void {
   submitDialog.value?.showModal()
 }
 
-async function runPreview(): Promise<void> {
+function runPreview(): void {
+  if (window.matchMedia('(max-width: 1100px)').matches) problemVisible.value = false
   outputOpen.value = true
   previewRef.value?.run()
-  await nextTick()
-  outputRef.value?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' })
-}
-
-function toggleTutor(): void {
-  tutorMounted.value = true
-  tutorOpen.value = !tutorOpen.value
-}
-
-function closeTutor(): void {
-  tutorOpen.value = false
 }
 
 function resumeEditing(): void {
-  // 对应学生端工作区中辅导面板改为底部浮层的断点。
-  if (window.matchMedia('(max-width: 767px)').matches) closeTutor()
+  if (window.matchMedia('(max-width: 767px)').matches) ai.closePanel()
   editorRef.value?.focus()
 }
 
@@ -406,6 +390,26 @@ function selectedCodeForAi(): string {
   const editor = editorRef.value
   return editor ? editor.value.slice(editor.selectionStart, editor.selectionEnd) : ''
 }
+
+useAiScope(() => {
+  const assignment = detail.value
+  if (assignment?.id !== assignmentId.value || !assignmentId.value) return null
+  return {
+    scopeRef: { scopeType: 'assignmentWork', objectId: assignment.id },
+    title: assignment.title,
+    description: '辅导会参考你的问题、实际尝试和课程资料。附上工作区时会先保存最新代码。',
+    citationOfferingId: assignment.offeringId,
+    helpAssignmentId: assignment.id,
+    hasTeacher: offeringQuery.status.value === 'success' && offeringQuery.data.value?.id === assignment.offeringId
+      ? offeringQuery.data.value.teachers.length > 0 : undefined,
+    workspace: canSave.value && !readOnly.value ? {
+      label: assignment.title,
+      prepare: prepareWorkspaceForAi,
+      selectedCode: selectedCodeForAi,
+      resumeEditing,
+    } : undefined,
+  }
+})
 
 function closeSubmitDialog(): void {
   if (frozen.value) return
@@ -465,15 +469,10 @@ onBeforeUnmount(() => {
         <span v-else-if="saveState.lastSavedRevision > 0">r{{ saveState.lastSavedRevision }}</span>
       </span>
       <div class="ws-head-actions">
-        <UiButton
-          variant="quiet"
-          :aria-pressed="problemVisible"
-          @click="problemVisible = !problemVisible"
-          title="题目面板"
-        >
-          题目
+        <UiButton v-if="isWebLab" class="ws-run" variant="secondary" title="预览网页效果" @click="runPreview">
+          <AppIcon name="play" :size="15" />
+          <span>运行</span>
         </UiButton>
-        <UiButton v-if="isWebLab" variant="secondary" title="预览网页效果" @click="runPreview">运行</UiButton>
         <UiButton
           v-if="check.configured.value"
           :variant="selfStudy ? 'primary' : 'secondary'"
@@ -483,21 +482,13 @@ onBeforeUnmount(() => {
           {{ check.preparing.value ? '准备检查…' : check.status.value === 'error' ? '重新检查' : '自动检查' }}
         </UiButton>
         <UiButton
-          variant="quiet"
-          :disabled="frozen"
-          :aria-pressed="tutorOpen"
-          aria-controls="workspace-tutor"
-          @click="toggleTutor"
-          title="AI 求助"
-        >
-          AI
-        </UiButton>
-        <UiButton
+          class="ws-submit"
           :variant="selfStudy ? 'secondary' : 'primary'"
           :disabled="!canSubmit"
           @click="openSubmitDialog"
         >
-          提交作业
+          <span>提交作业</span>
+          <AppIcon name="arrowRight" :size="17" />
         </UiButton>
       </div>
     </header>
@@ -533,39 +524,56 @@ onBeforeUnmount(() => {
 
     <template v-if="query.status.value === 'success' && query.data.value">
       <div class="ws-ide-grid">
-        <Transition name="ws-problem">
-          <aside v-if="problemVisible" class="ws-problem" aria-label="题目与要求">
-            <div class="ws-prob-compact">
-              <span v-if="due.hasDue" class="ws-prob-due" :data-tone="due.overdue ? 'late' : ''">{{ due.relative }}</span>
-              <span v-if="attemptsText" class="ws-prob-attempts">{{ attemptsText }}</span>
+        <aside class="ws-problem" :class="{ 'is-collapsed': !problemVisible }" aria-label="题目与要求">
+          <div class="ws-problem-head">
+            <span>题目</span>
+            <button
+              type="button"
+              class="ws-problem-toggle"
+              :aria-expanded="problemVisible"
+              aria-controls="workspace-problem-body"
+              :aria-label="problemVisible ? '收起题目' : '显示题目'"
+              :title="problemVisible ? '收起题目' : '显示题目'"
+              @click="problemVisible = !problemVisible"
+            >
+              <AppIcon :name="problemVisible ? 'panelLeftClose' : 'panelLeftOpen'" :size="17" />
+            </button>
+          </div>
+          <Transition name="ws-problem">
+            <div v-if="problemVisible" id="workspace-problem-body" class="ws-problem-body">
+              <div class="ws-prob-compact">
+                <span v-if="due.hasDue" class="ws-prob-due" :data-tone="due.overdue ? 'late' : ''">{{ due.relative }}</span>
+                <span v-if="attemptsText" class="ws-prob-attempts">{{ attemptsText }}</span>
+              </div>
+
+              <section class="ws-prob-block">
+                <SafeMarkdown v-if="detail?.description" :content="detail.description" />
+                <p v-else class="meta">按下面的要求完成作答。</p>
+              </section>
+
+              <section v-if="requirements.length" class="ws-prob-block">
+                <h3 class="ws-prob-section-title">要求</h3>
+                <ol class="ws-req"><li v-for="(req, index) in requirements" :key="index"><SafeMarkdown :content="req" /></li></ol>
+              </section>
+
+              <section v-if="rubric.length" class="ws-prob-block">
+                <h3 class="ws-prob-section-title">评分标准</h3>
+                <table class="ws-rubric">
+                  <thead><tr><th>评分项</th><th class="r">分值</th></tr></thead>
+                  <tbody><tr v-for="criterion in rubric" :key="criterion.criterionId"><td>{{ criterion.title }}<span v-if="criterion.description" class="crit-desc">{{ criterion.description }}</span></td><td class="r num">{{ criterion.maxScore }}</td></tr></tbody>
+                </table>
+              </section>
+
+              <RouterLink class="ws-prob-link" :to="{ name: 'student-assignment', params: { id: assignmentId } }">提交记录与评价 →</RouterLink>
             </div>
-
-            <section class="ws-prob-block">
-              <SafeMarkdown v-if="detail?.description" :content="detail.description" />
-              <p v-else class="meta">按下面的要求完成作答。</p>
-            </section>
-
-            <section v-if="requirements.length" class="ws-prob-block">
-              <h3 class="ws-prob-section-title">要求</h3>
-              <ol class="ws-req"><li v-for="(req, index) in requirements" :key="index"><SafeMarkdown :content="req" /></li></ol>
-            </section>
-
-            <section v-if="rubric.length" class="ws-prob-block">
-              <h3 class="ws-prob-section-title">评分标准</h3>
-              <table class="ws-rubric">
-                <thead><tr><th>评分项</th><th class="r">分值</th></tr></thead>
-                <tbody><tr v-for="criterion in rubric" :key="criterion.criterionId"><td>{{ criterion.title }}<span v-if="criterion.description" class="crit-desc">{{ criterion.description }}</span></td><td class="r num">{{ criterion.maxScore }}</td></tr></tbody>
-              </table>
-            </section>
-
-            <RouterLink class="ws-prob-link" :to="{ name: 'student-assignment', params: { id: assignmentId } }">提交记录与评价 →</RouterLink>
-          </aside>
-        </Transition>
+          </Transition>
+        </aside>
 
         <section class="ws-work" aria-label="作答区">
           <div class="ws-work-inner">
-            <div class="ws-editor-col">
-              <div class="file-tabs" role="tablist" aria-label="文件切换">
+            <div class="ws-editor-col" :class="{ 'has-output': outputOpen }">
+              <div class="ws-code-shell">
+                <div class="file-tabs" role="tablist" aria-label="文件切换">
                 <button
                   v-for="(file, index) in query.data.value.files"
                   :id="`workspace-file-tab-${index}`"
@@ -608,6 +616,7 @@ onBeforeUnmount(() => {
                   />
                 </div>
               </section>
+              </div>
 
               <section v-if="check.configured.value !== null || check.error.value" class="ws-check" aria-label="自动检查结果">
                 <h2>自动检查</h2>
@@ -648,10 +657,13 @@ onBeforeUnmount(() => {
               </section>
 
               <Transition name="ws-output">
-                <div v-if="isWebLab && outputOpen" ref="outputRef" class="ws-output">
+                <div v-if="isWebLab && outputOpen" class="ws-output">
                   <div class="ws-output-head">
-                    <span class="meta">运行结果 · 隔离预览，不代表自动检查</span>
-                    <button type="button" class="ws-output-close" @click="outputOpen = false" aria-label="关闭运行结果">关闭</button>
+                    <span class="ws-output-title">运行结果 <small>隔离预览</small></span>
+                    <div class="ws-output-actions">
+                      <button type="button" class="ws-output-rerun" @click="previewRef?.run()">重新运行</button>
+                      <button type="button" class="ws-output-close" @click="outputOpen = false" aria-label="关闭运行结果">关闭</button>
+                    </div>
                   </div>
                   <WebPreview
                     ref="previewRef"
@@ -665,31 +677,6 @@ onBeforeUnmount(() => {
               </Transition>
             </div>
 
-            <Transition name="ws-tutor-slide">
-              <div v-if="tutorMounted" v-show="tutorOpen" id="workspace-tutor" class="ws-tutor-inline" :inert="!tutorOpen">
-                <div class="ws-tutor-inline-head">
-                  <div>
-                    <h3>AI 求助</h3>
-                    <p class="meta">辅导会参考你的问题、尝试、近期对话和课程资料。勾选附上工作区时会先保存最新代码。</p>
-                  </div>
-                  <button type="button" class="ws-tutor-inline-close" aria-label="关闭 AI 求助" @click="closeTutor">关闭</button>
-                </div>
-                <div class="ws-tutor-inline-body">
-                  <TutoringPanel
-                    :assignment-id="assignmentId"
-                    :offering-id="detail?.offeringId"
-                    embedded
-                    :visible="tutorOpen"
-                    :prepare-workspace="prepareWorkspaceForAi"
-                    :selected-code="selectedCodeForAi"
-                    :resume-editing="readOnly || frozen ? undefined : resumeEditing"
-                  />
-                </div>
-                <div class="ws-tutor-inline-foot">
-                  <span class="meta">只给思路和排错提示，不给完整答案。</span>
-                </div>
-              </div>
-            </Transition>
           </div>
         </section>
       </div>

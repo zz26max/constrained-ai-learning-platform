@@ -1,0 +1,175 @@
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { RouterLink } from 'vue-router'
+import AppIcon from '../../components/AppIcon.vue'
+import UiButton from '../../components/ui/UiButton.vue'
+import TutoringResourceDialog from '../tutoring/TutoringResourceDialog.vue'
+import { formatTime } from '../courses/format'
+import { useAiStore, type AiAction, type AiCitation } from './use-ai-store'
+
+const props = withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
+const emit = defineEmits<{ close: [] }>()
+const store = useAiStore()
+const messageInput = ref<HTMLTextAreaElement | null>(null)
+const thread = ref<HTMLElement | null>(null)
+const panel = ref<HTMLElement | null>(null)
+const citationTrigger = ref<HTMLElement | null>(null)
+const citationResourceId = computed(() => store.citations[0]?.resourceId ?? null)
+const attemptDetails = ref<HTMLDetailsElement | null>(null)
+const attemptInput = ref<HTMLTextAreaElement | null>(null)
+const draft = computed(() => store.ensureDraft())
+const action = computed(() => store.effectiveAction)
+const actionLabels: Record<AiAction, string> = {
+  ask: '追问', concept: '解释概念', next_hint: '下一层提示', explain: '解释', plan: '规划', review: '复盘', interpret: '分析', suggest: '建议',
+}
+const conversationLabel = (item: { conversationRef: string; createdAt: string; status: string }): string =>
+  `${formatTime(item.createdAt)} · ${item.status === 'closed' ? '已关闭' : '进行中'} · ${item.conversationRef.slice(-6)}`
+const pendingInAnotherConversation = computed(() => store.followedRequest?.conversationRef !== null
+  && store.followedRequest?.conversationRef !== undefined
+  && store.followedRequest.conversationRef !== store.activeConversationRef)
+const canSend = computed(() => store.enabled && action.value !== null && !store.sending && !store.requestPending && !store.unknownSend
+  && !store.creatingConversation && !store.loadingCapabilities && !store.loadingConversations && !store.loadingMessages
+  && !store.threadError && store.activeConversation?.status !== 'closed'
+  && (action.value !== 'ask' || draft.value.message.trim() !== ''))
+
+function chooseAction(next: AiAction): void {
+  if (!store.allowedActions.includes(next)) return
+  const preset = next === 'concept' ? '请解释当前作业涉及的核心概念。' : next === 'next_hint' ? '请给我下一层提示，不要直接给出完整答案。' : ''
+  store.setDraft({ action: next, message: draft.value.message.trim() === '' ? preset : draft.value.message })
+  messageInput.value?.focus()
+}
+
+function insertSelection(): void {
+  const selected = store.context?.workspace?.selectedCode() ?? ''
+  if (selected === '') return
+  store.setDraft({ attempt: `${draft.value.attempt}${draft.value.attempt ? '\n' : ''}${selected}`.slice(0, 8000) })
+}
+
+function resumeEditing(): void {
+  store.context?.workspace?.resumeEditing()
+}
+
+function onKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+    event.preventDefault()
+    if (canSend.value) void store.send()
+  }
+}
+
+function openCitation(citation: AiCitation, event: MouseEvent): void {
+  citationTrigger.value = event.currentTarget as HTMLElement
+  store.showCitation(citation)
+}
+
+function closeCitations(destination: 'tutoring' | 'editor' = 'tutoring'): void {
+  store.closeCitations()
+  if (destination === 'editor') {
+    store.context?.workspace?.resumeEditing()
+    return
+  }
+  void nextTick(() => citationTrigger.value?.focus())
+}
+
+async function scrollToLatest(): Promise<void> {
+  await nextTick()
+  if (thread.value) thread.value.scrollTop = thread.value.scrollHeight
+}
+
+watch(() => store.messages.length, () => { void scrollToLatest() })
+watch(() => store.attemptRequired, async required => {
+  if (!required) return
+  await nextTick()
+  if (attemptDetails.value) attemptDetails.value.open = true
+  attemptInput.value?.focus()
+})
+watch(() => store.followedRequest, value => {
+  if (value !== null && value.conversationRef !== store.activeConversationRef) void scrollToLatest()
+})
+watch(() => store.open, async value => {
+  if (value && !props.embedded) {
+    await nextTick()
+    messageInput.value?.focus()
+  }
+})
+onBeforeUnmount(() => { if (citationResourceId.value !== null) store.closeCitations() })
+</script>
+
+<template>
+  <section ref="panel" class="ai-panel" :class="{ 'ai-panel-embedded': embedded }" aria-labelledby="ai-panel-title">
+    <header class="ai-panel-header">
+      <div class="ai-brand"><span class="ai-brand-mark"><AppIcon name="spark" :size="18" /></span><div><h2 id="ai-panel-title">学习助手</h2><p>{{ store.scopeLabel }}</p></div></div>
+      <UiButton variant="quiet" aria-label="关闭学习助手" @click="store.closePanel(); emit('close')"><AppIcon name="close" :size="18" /></UiButton>
+    </header>
+
+    <div class="ai-scope-note">
+      <p>{{ store.context?.description ?? '基于当前页面和你提供的尝试给出引导，不代替你完成作业。' }}</p>
+      <span v-if="store.capabilities" class="ai-boundary">{{ store.capabilities.boundaryText }}</span>
+    </div>
+
+    <div v-if="store.loadingCapabilities || store.loadingConversations" class="ai-state" role="status"><span class="ai-loading-dot" aria-hidden="true"></span>正在读取当前场景…</div>
+    <div v-else-if="store.capabilities === null && store.error" class="ai-inline-error" role="alert"><p>{{ store.error }}</p><UiButton variant="secondary" @click="store.loadCapabilities">重新读取</UiButton></div>
+
+    <template v-else-if="store.unavailable">
+      <div class="ai-state ai-empty">
+        <span class="ai-empty-mark"><AppIcon name="spark" :size="22" /></span>
+        <h3>当前场景尚未开放</h3>
+        <p>{{ store.context?.description ?? '这里暂不支持 AI 对话。' }}</p>
+        <p class="ai-muted">不会生成示例回答，也不会发送你的内容。</p>
+      </div>
+    </template>
+
+    <template v-else-if="store.ready">
+      <div class="ai-conversation-bar">
+        <label v-if="store.conversations.length" class="ai-conversation-select"><span class="sr-only">选择辅导会话</span><select :value="store.activeConversationRef ?? ''" :disabled="store.sending || store.unknownSend" @change="store.selectConversation(($event.target as HTMLSelectElement).value)"><option v-for="item in store.conversations" :key="item.conversationRef" :value="item.conversationRef">{{ conversationLabel(item) }}</option></select></label>
+        <span v-else class="ai-conversation-hint">新对话</span>
+        <UiButton v-if="store.enabled" variant="secondary" :disabled="store.creatingConversation || store.sending || store.requestPending || store.unknownSend" @click="store.createConversation"><AppIcon name="plus" :size="16" />新对话</UiButton>
+      </div>
+      <p v-if="store.readOnly" class="ai-readonly" role="status">当前场景已关闭新对话，历史记录仍可查看。</p>
+
+      <div v-if="store.error || store.notice || (store.unknownSend && !store.sending)" class="ai-messages-status" :role="store.error ? 'alert' : 'status'">
+        <p v-if="store.error">{{ store.error }}</p><p v-else-if="store.notice">{{ store.notice }}</p>
+        <p v-else>上次发送尚待确认，请先查询状态。</p>
+        <UiButton v-if="store.unknownSend && !store.sending" variant="secondary" :disabled="store.recoveringUnknown || store.unknownInFlight" @click="store.recoverUnknownSend">{{ store.recoveringUnknown || store.unknownInFlight ? '正在确认…' : '查询发送状态' }}</UiButton>
+        <UiButton v-if="store.requestPending && !store.polling && !store.unknownSend" variant="secondary" @click="store.resumePending()">重新读取回复状态</UiButton>
+      </div>
+
+      <div ref="thread" class="ai-thread" aria-label="辅导消息" aria-live="polite" :aria-busy="store.loadingMessages">
+        <UiButton v-if="store.hasEarlierMessages" class="ai-load-earlier" variant="quiet" :disabled="store.loadingEarlier" @click="store.loadEarlierMessages">{{ store.loadingEarlier ? '正在读取…' : '读取更早消息' }}</UiButton>
+        <div v-if="store.loadingMessages" class="ai-thread-status">正在读取消息…</div>
+        <div v-else-if="store.threadError" class="ai-thread-status" role="alert">当前会话未能读取。<UiButton variant="secondary" @click="store.refreshMessages">重新读取消息</UiButton></div>
+        <div v-else-if="!store.messages.length && !store.requestPending" class="ai-thread-empty">
+          <h3>{{ store.readOnly ? '暂无历史消息' : '从你卡住的地方开始' }}</h3>
+          <p v-if="!store.readOnly">先说明你想弄懂什么，或选择下面的动作。助手会依据你的尝试逐步引导。</p>
+        </div>
+        <ol v-else class="ai-message-list">
+          <li v-for="message in store.messages" :key="message.id" class="ai-message" :class="`is-${message.role}`">
+            <div class="ai-message-meta"><span>{{ message.role === 'user' ? '你' : '学习助手' }}</span><time :datetime="message.createdAt">{{ formatTime(message.createdAt) }}</time></div>
+            <div class="ai-message-bubble">
+              <p v-if="message.content !== null" class="ai-message-content">{{ message.content }}</p>
+              <p v-else class="ai-message-unavailable">这条消息的内容已超过保留期限，无法恢复。</p>
+              <span v-if="message.mode" class="ai-message-tag">{{ message.mode === 'fallback' ? '引导' : message.mode === 'debug_hint' ? `提示 ${message.hintLevel ?? ''}`.trim() : '概念引导' }}</span>
+              <ul v-if="message.citations.length" class="ai-citations" aria-label="引用讲义"><li v-for="citation in message.citations" :key="citation.resourceId"><button type="button" @click="openCitation(citation, $event)">{{ citation.title }}<AppIcon name="arrowRight" :size="13" /></button></li></ul>
+            </div>
+          </li>
+        </ol>
+        <div v-if="store.requestPending" class="ai-pending" role="status"><span class="ai-loading-dot" aria-hidden="true"></span><div><b>{{ store.pendingRequest?.status === 'running' ? '正在整理引导' : '请求已接收，等待处理' }}</b><p>{{ pendingInAnotherConversation ? '该请求属于另一会话，回复不会写入当前对话。' : store.polling ? '可以留在此页，回复会自动更新。' : '等待重新读取回复状态。' }}</p></div></div>
+      </div>
+
+      <div v-if="!store.readOnly && store.enabled" class="ai-composer">
+        <div v-if="store.allowedActions.length > 1" class="ai-quick-actions" aria-label="推荐动作"><UiButton v-for="item in store.allowedActions" :key="item" :variant="action === item ? 'primary' : 'quiet'" :disabled="store.sending || store.requestPending" :aria-pressed="action === item" @click="chooseAction(item)">{{ actionLabels[item] }}</UiButton></div>
+        <label class="ai-input-label" for="ai-message-input">{{ action === 'next_hint' ? '想提示哪一步？' : action === 'concept' ? '想弄懂什么？' : '你的问题' }}</label>
+        <textarea id="ai-message-input" ref="messageInput" :value="draft.message" maxlength="4000" rows="3" :disabled="store.sending || store.requestPending || store.unknownSend" placeholder="例如：为什么我的循环在这里多执行了一次？" @input="store.setDraft({ message: ($event.target as HTMLTextAreaElement).value })" @keydown="onKeydown"></textarea>
+        <details v-if="store.context?.scopeRef.scopeType === 'assignmentWork'" ref="attemptDetails" class="ai-attempt"><summary>补充实际尝试（按辅导要求填写）</summary><div class="ai-attempt-body"><label for="ai-attempt-input">你尝试过什么，卡在哪里</label><textarea id="ai-attempt-input" ref="attemptInput" :value="draft.attempt" maxlength="8000" rows="3" placeholder="写下你的思路、报错或已尝试的修改。" :disabled="store.sending || store.unknownSend" @input="store.setDraft({ attempt: ($event.target as HTMLTextAreaElement).value })"></textarea><template v-if="store.context.workspace"><button class="ai-text-button" type="button" :disabled="store.sending || store.unknownSend" @click="insertSelection">插入编辑器中的选中内容</button><label class="ai-checkbox"><input :checked="draft.includeWorkspace" type="checkbox" :disabled="store.sending || store.unknownSend" @change="store.setDraft({ includeWorkspace: ($event.target as HTMLInputElement).checked })">附上已保存的工作区版本</label></template></div></details>
+        <div class="ai-composer-footer"><span>{{ draft.message.length }}/4000</span><UiButton variant="primary" :disabled="!canSend || store.creatingConversation" @click="store.send">{{ store.sending ? '发送中…' : store.requestPending ? '等待回复…' : '发送' }}</UiButton></div>
+        <button v-if="store.context?.workspace" class="ai-resume-link" type="button" @click="resumeEditing">返回工作区继续编辑<AppIcon name="arrowRight" :size="14" /></button>
+      </div>
+      <p v-else-if="store.readOnly" class="ai-composer-closed">新消息已暂停发送。</p>
+      <div v-if="store.context?.helpAssignmentId || store.context?.citationOfferingId" class="ai-follow-up">
+        <RouterLink v-if="store.context.helpAssignmentId && store.context.hasTeacher === true" :to="{ name: 'student-help-new', params: { id: store.context.helpAssignmentId } }">问老师</RouterLink>
+        <RouterLink v-else-if="store.context.citationOfferingId" :to="{ name: 'course', params: { offeringId: store.context.citationOfferingId } }">查看课程讲义</RouterLink>
+      </div>
+    </template>
+  </section>
+
+  <TutoringResourceDialog v-if="citationResourceId !== null" :resource-id="citationResourceId" :title="store.citations[0]?.title ?? '课程讲义'" :offering-id="store.context?.citationOfferingId" :can-resume-editing="Boolean(store.context?.workspace)" @close="closeCitations" />
+</template>

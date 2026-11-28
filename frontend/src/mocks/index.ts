@@ -10,6 +10,7 @@ import { evidenceHandlers } from './evidence'
 import { applySetCookies, currentCookies, resetMockCookies } from './jar'
 import { MockNotImplementedError, toTransportResponse, type MockHandler } from './types'
 import { resetSharedMembers } from './shared-state'
+import { aiHandlers, resetMockAiState } from './ai'
 
 /** 构建产物扫描哨兵：scripts/check-no-mock.mjs 检查 dist 不含该标记。 */
 export const MOCK_LAYER_MARKER = 'MOCK_LAYER_ACTIVE'
@@ -24,6 +25,7 @@ const handlers: Record<string, MockHandler> = {
   ...tutoringHandlers,
   ...analyticsHandlers,
   ...evidenceHandlers,
+  ...aiHandlers,
 }
 
 function findHandler(operationId: string): MockHandler | undefined {
@@ -63,4 +65,4 @@ export const mockTransport: Transport = {
   },
 }
 
-export { resetMockAuthState, resetMockAccounts, resetMockCookies, resetMockCourseState, resetMockAssignmentState, resetMockFeedbackState, resetMockDashboardState, resetMockTutoringState, resetMockAnalyticsState, resetSharedMembers }
+export { resetMockAuthState, resetMockAccounts, resetMockCookies, resetMockCourseState, resetMockAssignmentState, resetMockFeedbackState, resetMockDashboardState, resetMockTutoringState, resetMockAnalyticsState, resetMockAiState, resetSharedMembers }
