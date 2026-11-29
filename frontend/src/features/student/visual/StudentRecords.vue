@@ -58,7 +58,7 @@ void offeringsQuery.load()
 const currentCourse = computed(() => offeringsQuery.data.value?.items.find(c => c.offeringId === rawId.value))
 useAiScope(() => currentCourse.value === undefined || !isUuid(rawId.value)
   ? null
-  : { scopeRef: { scopeType: 'studentRecords', objectId: currentCourse.value.offeringId }, title: currentCourse.value.title, description: '掌握判断只依据本课程已发布的教师评价，不代表考试成绩。' })
+  : { scopeRef: { scopeType: 'studentRecords', objectId: currentCourse.value.offeringId }, title: currentCourse.value.title, description: '解释本课程已有的教师评价规则状态与复习建议；不读取原始评价、分数或作答，也不改变掌握结论。' })
 const selfStudy = computed(() => isSelfStudyCourse(currentCourse.value))
 const checksEnabled = computed(() => auth.config?.features.serverChecks === true)
 const selfStudyId = computed(() => selfStudy.value ? currentCourse.value?.offeringId : undefined)

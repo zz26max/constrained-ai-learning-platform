@@ -17,7 +17,7 @@ import {
 
 const route = useRoute()
 const router = useRouter()
-useAiScope(() => ({ scopeRef: { scopeType: 'studentRecordsSummary' }, title: '学习证据', description: '这里只汇总平台已经记录的学习行为与判题证据，不推断考试成绩。' }))
+useAiScope(() => ({ scopeRef: { scopeType: 'studentRecordsSummary' }, title: '学习记录总览', description: '仅解释本人可见课程的平台知识点状态与复习建议，不读取本页原始判题或行为证据。状态以平台为准。' }))
 const PAGE_SIZE = 20
 
 const page = computed(() => {

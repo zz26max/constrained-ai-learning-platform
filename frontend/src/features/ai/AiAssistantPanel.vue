@@ -34,7 +34,7 @@ const canSend = computed(() => store.enabled && action.value !== null && !store.
 
 function chooseAction(next: AiAction): void {
   if (!store.allowedActions.includes(next)) return
-  const preset = next === 'concept' ? '请解释当前作业涉及的核心概念。' : next === 'next_hint' ? '请给我下一层提示，不要直接给出完整答案。' : next === 'explain' ? '请解释当前学习内容中的核心概念。' : next === 'plan' ? '请根据当前课程与待办建议今天的学习顺序。' : next === 'review' ? '请根据这份评价的文字反馈，建议一个复习和自查步骤。' : ''
+  const preset = next === 'concept' ? '请解释当前作业涉及的核心概念。' : next === 'next_hint' ? '请给我下一层提示，不要直接给出完整答案。' : next === 'explain' ? '请解释当前学习内容中的核心概念。' : next === 'plan' ? '请根据当前课程与待办建议今天的学习顺序。' : next === 'review' ? '请根据这份评价的文字反馈，建议一个复习和自查步骤。' : next === 'interpret' ? '请解释平台当前的知识点状态和证据时效。' : next === 'suggest' ? '请根据平台已有复习建议，给我一个可执行的自查步骤。' : ''
   store.setDraft({ action: next, message: draft.value.message.trim() === '' ? preset : draft.value.message })
   messageInput.value?.focus()
 }
@@ -136,7 +136,7 @@ onBeforeUnmount(() => { if (citationResourceId.value !== null) store.closeCitati
       <div ref="thread" class="ai-thread" aria-label="辅导消息" aria-live="polite" :aria-busy="store.loadingMessages">
         <UiButton v-if="store.hasEarlierMessages" class="ai-load-earlier" variant="quiet" :disabled="store.loadingEarlier" @click="store.loadEarlierMessages">{{ store.loadingEarlier ? '正在读取…' : '读取更早消息' }}</UiButton>
         <div v-if="store.loadingMessages" class="ai-thread-status">正在读取消息…</div>
-        <div v-else-if="store.threadError" class="ai-thread-status" role="alert">当前会话未能读取。<UiButton variant="secondary" @click="store.refreshMessages">重新读取消息</UiButton></div>
+        <div v-else-if="store.threadError" class="ai-thread-status" role="alert">当前会话未能读取。<span v-if="store.context?.scopeRef.scopeType === 'studentRecordsSummary'">如果可读课程发生变化，可新建对话获取当前记录。</span><UiButton variant="secondary" @click="store.refreshMessages">重新读取消息</UiButton></div>
         <div v-else-if="!store.messages.length && !store.requestPending" class="ai-thread-empty">
           <h3>{{ store.readOnly ? '暂无历史消息' : '从你卡住的地方开始' }}</h3>
           <p v-if="!store.readOnly">先说明你想弄懂什么，或选择下面的动作。助手会依据你的尝试逐步引导。</p>

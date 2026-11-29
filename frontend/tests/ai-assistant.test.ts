@@ -261,6 +261,37 @@ describe('能力驱动的助手行为', () => {
     expect(query.get('objectId')).toBe(OTHER_ASSIGNMENT)
     expect(query.has('offeringId')).toBe(false)
   })
+
+  it('学习记录总览的分析与建议动作不传对象或作答', async () => {
+    const recordsScope = { scopeType: 'studentRecordsSummary' as const }
+    const generalConversation = { ...conversation(), conversationRef: `general:${OTHER_ASSIGNMENT}`, scopeRef: recordsScope }
+    scripted.setHandler(request => {
+      if (request.operationId === 'getAiCapabilities') return okEnvelope({
+        ...capabilities(), scopeRef: recordsScope, allowedActions: ['ask', 'interpret', 'suggest'], maxHintLevel: null,
+      })
+      if (request.operationId === 'listAiConversations') return okEnvelope({ items: [generalConversation], page: 1, pageSize: 20, total: 1 })
+      return normalResponse(request)
+    })
+    await activate({ scopeRef: recordsScope, title: '学习记录总览' })
+    wrapper = mount(AiAssistantPanel, { global: { stubs: { RouterLink: true } } })
+    expect(wrapper.find('.ai-attempt').exists()).toBe(false)
+    const interpret = wrapper.findAll('.ai-quick-actions button').find(button => button.text() === '分析')
+    const suggest = wrapper.findAll('.ai-quick-actions button').find(button => button.text() === '建议')
+    expect(interpret).toBeDefined(); expect(suggest).toBeDefined()
+    await interpret!.trigger('click')
+    expect(store.activeDraft?.message).toContain('证据时效')
+    store.setDraft({ message: '' })
+    await suggest!.trigger('click')
+    expect(store.activeDraft?.message).toContain('复习建议')
+    expect(await store.send()).toBe(true)
+    const sent = scripted.requests.find(item => item.operationId === 'sendAiMessage')!
+    expect(JSON.parse(sent.body!)).toMatchObject({ action: 'suggest', studentAttempt: null, workspaceRevision: null })
+    const cap = scripted.requests.find(item => item.operationId === 'getAiCapabilities')!
+    const query = new URL(cap.path, 'http://localhost').searchParams
+    expect(query.get('scopeType')).toBe('studentRecordsSummary')
+    expect(query.has('objectId')).toBe(false)
+    expect(query.has('offeringId')).toBe(false)
+  })
 })
 
 describe('长对话与请求恢复', () => {
