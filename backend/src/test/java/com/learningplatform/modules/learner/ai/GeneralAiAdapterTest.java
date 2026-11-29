@@ -53,6 +53,22 @@ class GeneralAiAdapterTest {
         assertThatThrownBy(()->unapproved.create(user,home)).isInstanceOfSatisfying(BusinessException.class,e->assertThat(e.getCode()).isEqualTo("AI_DISABLED"));
         verifyNoInteractions(query,store);verify(provider,never()).available();
     }
+    @Test void publishedReviewClosedDoesNotQueryFeedbackAndApprovalIsIndependent(){
+        var query=mock(PublishedReviewContextQuery.class);var access=mock(com.learningplatform.modules.courses.service.CourseAccess.class);
+        var store=mock(AiGeneralStore.class);var provider=mock(TutoringProvider.class);when(provider.available()).thenReturn(true);
+        var review=new AiScopeRef("publishedReview",offering,null);
+        var disabled=adapter(new PublishedReviewScene(query,access,mock(JdbcTemplate.class),false,true),store,provider);
+        assertThat(disabled.capabilities(user,review)).containsEntry("enabled",false).containsEntry("historyAvailable",false);
+        verifyNoInteractions(query,access,store,provider);
+        var scene=mock(GeneralAiScene.class);when(scene.scenario()).thenReturn(AiScenario.ASSIGNMENT_REVIEW);
+        when(scene.opened()).thenReturn(true);when(scene.resolve(eq(user),eq(review),anyBoolean())).thenReturn(
+                new GeneralAiScene.Resolved(new AiGeneralStore.Scope(AiScenario.ASSIGNMENT_REVIEW,"publishedReview",offering,null,null,offering),true));
+        var unapproved=adapter(scene,store,provider);
+        assertThat(unapproved.capabilities(user,review)).containsEntry("enabled",false).containsEntry("historyAvailable",true);
+        assertThatThrownBy(()->unapproved.create(user,review)).isInstanceOfSatisfying(BusinessException.class,e->assertThat(e.getCode()).isEqualTo("AI_DISABLED"));
+        verify(scene,never()).prepare(anyString(),any(),anyString(),anyString(),anyList(),anyBoolean());
+        verifyNoInteractions(store,provider);
+    }
     private GeneralAiAdapter adapter(GeneralAiScene scene,AiGeneralStore store,TutoringProvider provider){
         return new GeneralAiAdapter(List.of(scene),store,mock(AiAdmission.class),mock(UserMapper.class),
                 mock(JdbcTemplate.class),provider,JsonMapper.builder().build());
