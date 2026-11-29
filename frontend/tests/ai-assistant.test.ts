@@ -292,6 +292,43 @@ describe('能力驱动的助手行为', () => {
     expect(query.has('objectId')).toBe(false)
     expect(query.has('offeringId')).toBe(false)
   })
+
+  it('旧总览不可读时新会话建立完成之前禁用草稿编辑，完成后可发送', async () => {
+    const recordsScope = { scopeType: 'studentRecordsSummary' as const }
+    const oldConversation = { ...conversation(), conversationRef: `general:${OTHER_ASSIGNMENT}`, scopeRef: recordsScope }
+    const newConversation = { ...oldConversation, conversationRef: `general:${OFFERING}` }
+    const pending = deferred<ScriptedResponse>()
+    scripted.setHandler(request => {
+      if (request.operationId === 'getAiCapabilities') return okEnvelope({
+        ...capabilities(), scopeRef: recordsScope, allowedActions: ['ask', 'interpret', 'suggest'], maxHintLevel: null,
+      })
+      if (request.operationId === 'listAiConversations') return okEnvelope({ items: [oldConversation], page: 1, pageSize: 20, total: 1 })
+      if (request.operationId === 'listAiMessages') return request.path.includes(OTHER_ASSIGNMENT) ? failEnvelope(404, 'NOT_FOUND') : okEnvelope(messagePage([]))
+      if (request.operationId === 'createAiConversation') return pending.promise
+      return normalResponse(request)
+    })
+    await activate({ scopeRef: recordsScope, title: '学习记录总览' })
+    wrapper = mount(AiAssistantPanel, { global: { stubs: { RouterLink: true } } })
+    expect(store.threadError).toBe(true)
+    const suggestion = () => wrapper!.findAll('.ai-quick-actions button').find(button => button.text() === '建议')!
+    expect(wrapper.find('#ai-message-input').attributes('disabled')).toBeDefined()
+    const creating = store.createConversation()
+    await flushPromises()
+    expect(store.creatingConversation).toBe(true)
+    expect(suggestion().attributes('disabled')).toBeDefined()
+    expect(wrapper.find('#ai-message-input').attributes('disabled')).toBeDefined()
+    pending.resolve(okEnvelope(newConversation))
+    expect(await creating).toBe(newConversation.conversationRef)
+    await flushPromises()
+    expect(store.activeConversationRef).toBe(newConversation.conversationRef)
+    expect(store.threadError).toBe(false)
+    expect(wrapper.find('#ai-message-input').attributes('disabled')).toBeUndefined()
+    await suggestion().trigger('click')
+    expect(store.activeDraft?.message).toContain('复习建议')
+    expect(await store.send()).toBe(true)
+    const sent = scripted.requests.find(item => item.operationId === 'sendAiMessage')!
+    expect(sent.path).toContain(encodeURIComponent(newConversation.conversationRef))
+  })
 })
 
 describe('长对话与请求恢复', () => {
