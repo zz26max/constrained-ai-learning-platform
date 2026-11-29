@@ -288,6 +288,8 @@ R9-C1 引入通用存储 `ai_conversations`、`ai_requests`、`ai_messages`（V2
 
 R9-C3 使用现有 V25 三表和 `general:` 引用，注册课程学习适配器；规范键分别为课程 offering、offering+chapter、offering+resource，禁止同班不同对象共享会话。课程每日额度按 owner+offering 汇总，不因页面或会话变化增加；全局额度仍由 AiAdmission 跨表串行预留。GeneralAiWorker 单进程单消费者，原子 claim，短事务预备/复核并预留 Provider 调用，外部调用在事务外；课程每个调用预留对应一次 HTTP 请求，不使用旧作业传输层的内部重试。最终交付重新确认授权、资料与策略，使用同事务写完成状态和唯一助手消息。运行中请求重启时标记 PROVIDER_RESULT_UNKNOWN，不重发。过期在读取即隐藏，扫描释放到期在途槽，物理清理仍由 AI_RETENTION_CLEANUP_ENABLED 控制。课程开关与课程资料外发审批独立默认 false，未开放不读取课程对象；批准后只发送允许的当前资料与会话文本，所有内容经敏感片段摘除且不发送 learner/作业数据。作业存储、策略、证据及 worker 不改变。
 
+学生首页通过同一个 GeneralAiAdapter/GeneralAiWorker 注册 `LEARNING_HOME`，规范键 `LEARNING_HOME` 与 owner 联合隔离，无对象 ID/外键；配置 `AI_STUDENT_HOME_ENABLED`、`AI_STUDENT_HOME_DATA_APPROVED` 默认 false。StudentHomeContextQuery 用参数化窄投影查询 active 学生成员、active 教学班及未提交的 published 任务；仅存在性判定工作区/当前提交，未读取正文或评价/证据。受理与交付使用相同 owner，执行阶段和交付前重新生成有界当前快照：成员及教学班共享锁防止撤权/归档；选中的作业按固定 ID 顺序取排他主键行锁，再重查候选集合和状态。工作区保存与提交采用相同的教学班共享锁 → 作业主键共享锁顺序、等待后重读，避免已选待办的首次保存或提交与最终落盘交错，不改变作业校验及 revision 规则。候选变更拒绝交付；有界快照不等于全站写入冻结。首页不向 Provider 转发历史消息。Provider 通用分支由服务端场景 instruction 驱动，统一 8 字段白名单与单次 HTTP 预留，不为每个场景复制传输代码；原课程及作业的请求、提示和政策保持既有行为。
+
 预算不建独立计数或锁表：入队的 READ_COMMITTED 短事务先锁定用户行，按本人 `tutoring_requests` 和 `ai_requests` 合计判断每日与最近一分钟额度，分开判断 canonical scope 额度，自然日按北京时间计算；计入 queued/running/completed/fallback，以及调用过供应商的 failed（provider_call_count>0），PROVIDER_UNAVAILABLE / PROVIDER_RESULT_UNKNOWN / INTERNAL_ERROR 不计。新旧 API 均通过同一作业受理服务；事务提交后释放锁，外部调用不在受理事务内。
 
 同一学生在同一作业的所有会话合计只允许一个未完成请求，数据库兜底如下；冲突（1062 命中该索引）返回 `AI_REQUEST_IN_PROGRESS` 与 pendingRequestId，另开会话不能同时拆解答案或跳过累计审核。
@@ -375,7 +377,7 @@ P3 将检查转为知识证据时需更新分析规则版本，并标注 source=
 - **唯一约束**：成员 `(offering_id,user_id)`、工作区 `(assignment_id,student_id)`、提交 `(assignment_id,student_id,workspace_revision)` 与当前提交 current_slot、通知业务来源键、在途 AI pending_slot、当前证据 current_slot。1062 只在明确命中对应约束时转为业务结果（如返回已有对象），其他唯一冲突按各自业务错误处理。
 - **乐观锁**：工作区 revision、评价 version，用 `UPDATE ... WHERE id=? AND revision=?`，影响 0 行返回对应 409。
 - **条件更新**：邀请名额、发布与归档等状态迁移，用 `WHERE status=?` 或计数条件，影响 0 行按当前状态返回业务错误。
-- **局部行锁**：提交替换与评价发布协调该学生当前 submission；既有工作区提交协调及 P2 主动共享/辅导冻结使用工作区行锁，保证 revision 与文件一致；求助回复/关闭锁单条求助，避免关闭后插入回复。仅持有短业务事务，不跨 AI 外部调用持锁。提交按教学班共享锁 → 作业共享锁 → 工作区 → 当前提交排序；教学班归档先取教学班排他锁，作业归档先取教学班共享锁再取作业排他锁。锁查询清空 MyBatis 会话缓存，等待结束后重读生命周期状态；READ_COMMITTED 保证重读可见已提交变更。
+- **局部行锁**：提交替换与评价发布协调该学生当前 submission；既有工作区提交协调及 P2 主动共享/辅导冻结使用工作区行锁，保证 revision 与文件一致；求助回复/关闭锁单条求助，避免关闭后插入回复。仅持有短业务事务，不跨 AI 外部调用持锁。提交按教学班共享锁 → 作业共享锁 → 工作区 → 当前提交排序；工作区保存使用同一前两级锁后执行既有乐观锁写入；教学班归档先取教学班排他锁，作业归档先取教学班共享锁再取作业排他锁。锁查询清空 MyBatis 会话缓存，等待结束后重读生命周期状态；READ_COMMITTED 保证重读可见已提交变更。
 
 时钟使用应用层 `Instant.now()`（UTC），每个操作在事务内取一次，同时用于期限判断与写入时间；测试注入可控 `Clock`。死锁或锁等待超时不在服务内重试，整体回滚后按契约服务端错误返回，由用户重试；业务 409、FK 与 CHECK 错误不自动重试。数据库事务内绝不执行 AI 网络调用。未防护的竞态列入 [STATUS 已知限制](STATUS.md#4-已知限制)。
 
