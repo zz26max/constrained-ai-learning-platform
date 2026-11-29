@@ -17,13 +17,13 @@ class TutoringProviderTest {
   try{
    var p=new ConfiguredTutoringProvider(json,true,true,"http://127.0.0.1:"+server.getAddress().getPort()+"/chat","test-only-key","test-model","");
    org.springframework.test.util.ReflectionTestUtils.setField(p,"learnerGuidanceApproved",true);
-   p.generate(TutoringProvider.Context.course("explain",800,List.of("concept"),"仅课程内容","合成问题",List.of("合成讲义"),List.of("历史文本")));
+   p.generate(TutoringProvider.Context.general("explain",800,List.of("concept"),"仅课程内容","You are a course-learning tutor. ","合成问题",List.of("合成讲义"),List.of("历史文本")));
    var payload=json.readTree(json.readTree(received.get()).path("messages").path(1).path("content").asText());
    var system=json.readTree(received.get()).path("messages").path(0).path("content").asText();
    assertThat(system).contains("\"mode\":\"concept\"","Allowed modes: concept").doesNotContain("debug_hint");
    var keys=new java.util.HashSet<String>(payload.propertyNames());
    assertThat(keys).containsExactlyInAnyOrder("action","hintLevel","maxOutputTokens","allowedModes","boundary","question","publicMaterials","history");
-   assertThat(received.get()).doesNotContain("learnerGuidance","workspace","studentId","feedbackFocus","checkFindings","courseLearning");
+   assertThat(received.get()).doesNotContain("learnerGuidance","workspace","studentId","feedbackFocus","checkFindings","generalInstruction");
   }finally{server.stop(0);}
  }
  @Test void courseTransportDoesNotRepeatReservedProviderCall()throws Exception{
@@ -33,7 +33,7 @@ class TutoringProviderTest {
   server.start();
   try{
    var p=new ConfiguredTutoringProvider(json,true,true,"http://127.0.0.1:"+server.getAddress().getPort()+"/chat","test-only-key","test-model","");
-   assertThatThrownBy(()->p.generate(TutoringProvider.Context.course("ask",800,List.of("concept"),"课程","问题",List.of(),List.of()))).isInstanceOf(IllegalStateException.class);
+   assertThatThrownBy(()->p.generate(TutoringProvider.Context.general("ask",800,List.of("concept"),"课程","You are a course-learning tutor. ","问题",List.of(),List.of()))).isInstanceOf(IllegalStateException.class);
    assertThat(calls.get()).isEqualTo(1);
   }finally{server.stop(0);}
  }
@@ -50,7 +50,23 @@ class TutoringProviderTest {
    var approvedPayload=json.readTree(json.readTree(received.get()).path("messages").path(1).path("content").asText());
    assertThat(approvedPayload.path("learnerGuidance").asText()).isEqualTo("FOUNDATION_REVIEW");
    assertThat(approvedPayload.path("hintLevel").asInt()).isEqualTo(1);
+   assertThat(approvedPayload.has("generalInstruction")).isFalse();
    assertThat(approvedPayload.toString()).doesNotContain("studentId","knowledgePointId","ruleState","evidenceSummary","experimentalModel","probability");
+  }finally{server.stop(0);}
+ }
+ @Test void homepageUsesSceneInstructionAndSameGeneralAllowlist()throws Exception{
+  var received=new AtomicReference<String>();
+  String body=json.writeValueAsString(Map.of("choices",List.of(Map.of("message",Map.of("content",json.writeValueAsString(Map.of("mode","concept","hintLevel",1,"content","先安排最近待办。","nextAction","review_concept")))))));
+  var server=server(body,received);
+  try{
+   var p=new ConfiguredTutoringProvider(json,true,true,"http://127.0.0.1:"+server.getAddress().getPort()+"/chat","test-only-key","test-model","");
+   org.springframework.test.util.ReflectionTestUtils.setField(p,"learnerGuidanceApproved",true);
+   p.generate(TutoringProvider.Context.general("plan",800,List.of("concept"),"只给学习计划","You are a read-only student planning assistant. ","安排学习",List.of("合成待办"),List.of()));
+   var messages=json.readTree(received.get()).path("messages");
+   assertThat(messages.path(0).path("content").asText()).contains("student planning assistant","\"mode\":\"concept\"").doesNotContain("course-learning tutor","debug_hint");
+   var payload=json.readTree(messages.path(1).path("content").asText());
+   assertThat(payload.propertyNames()).containsExactlyInAnyOrder("action","hintLevel","maxOutputTokens","allowedModes","boundary","question","publicMaterials","history");
+   assertThat(payload.path("history").size()).isZero();assertThat(payload.path("action").asText()).isEqualTo("plan");
   }finally{server.stop(0);}
  }
  final JsonMapper json=JsonMapper.builder().findAndAddModules().build();

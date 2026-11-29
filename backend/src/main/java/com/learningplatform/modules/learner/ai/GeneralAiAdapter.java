@@ -58,6 +58,7 @@ public class GeneralAiAdapter implements AiSceneAdapter {
         AssignmentInput.page(page,size);
         var scene=openScene(ref.candidate(user));
         var resolved=scene.resolve(user,ref,true);
+        lockReader(user.id(),scene,resolved);
         var items=store.conversations(user.id(),resolved.scope(),offset(page,size),size).stream()
                 .map(this::conversationView).toList();
         return page(items,page,size,store.countConversations(user.id(),resolved.scope()));
@@ -79,6 +80,7 @@ public class GeneralAiAdapter implements AiSceneAdapter {
         AssignmentInput.page(page,size);
         var id=AiReference.requireGeneral(ref);
         var authorized=owned(user,store.conversation(user.id(),id),true);
+        lockReader(user.id(),authorized.scene(),authorized.resolved());
         var items=store.messages(user.id(),id,offset(page,size),size).stream().map(r->
                 map("id",r.get("id"),"requestRef",AiReference.general(r.get("request_id")),
                     "sequence",r.get("sequence"),"role",r.get("role"),"content",r.get("content"),
@@ -110,6 +112,7 @@ public class GeneralAiAdapter implements AiSceneAdapter {
         if(!anyOpened())throw CourseAccess.notFound();
         var r=store.request(user.id(),AiReference.requireGeneral(ref));
         var a=owned(user,r,true);
+        lockReader(user.id(),a.scene(),a.resolved());
         String status=(String)r.get("status");
         boolean terminal="completed".equals(status)||"fallback".equals(status);
         boolean expired=store.expired(r)||r.get("answer_purged_at")!=null;
@@ -169,13 +172,17 @@ public class GeneralAiAdapter implements AiSceneAdapter {
             if(!provider.available())return rejected("PROVIDER_UNAVAILABLE");
             if(!(r.get("question") instanceof String question))return rejected("HISTORY_EXPIRED");
             var history=new ArrayList<String>();
-            for(var row:store.recentHistory((String)r.get("conversation_id"),id)){
-                var citations=readCitations(row.get("citations"));
-                if(!citations.isEmpty()&&visibleCitations(a,row.get("citations")).size()!=citations.size())continue;
-                history.add(row.get("role")+": "+row.get("content"));
+            if(a.scene().outboundHistory()){
+                for(var row:store.recentHistory((String)r.get("conversation_id"),id)){
+                    var citations=readCitations(row.get("citations"));
+                    if(!citations.isEmpty()&&visibleCitations(a,row.get("citations")).size()!=citations.size())continue;
+                    history.add(row.get("role")+": "+row.get("content"));
+                }
             }
-            var p=a.scene().prepare(a.resolved(),(String)r.get("action"),question,history,true);
+            var p=a.scene().prepare(owner,a.resolved(),(String)r.get("action"),question,history,true);
             return new Preparation(new Execution(a.scene(),p),null);
+        }catch(GeneralAiScene.ContextChanged changed){
+            return rejected("POLICY_REJECTED");
         }catch(BusinessException e){
             return rejected("OFFERING_ARCHIVED".equals(e.getCode())?"OFFERING_ARCHIVED":"MEMBERSHIP_REVOKED");
         }
@@ -194,6 +201,11 @@ public class GeneralAiAdapter implements AiSceneAdapter {
     private void verifyCurrentRole(String owner,GeneralAiScene scene,GeneralAiScene.Resolved resolved){
         var actual=users.findActiveIdentityById(owner).orElseThrow(CourseAccess::notFound);
         if(actual.roles()==null||resolved.scope().ref().candidate(actual)!=scene.scenario())throw CourseAccess.notFound();
+    }
+    private void lockReader(String owner,GeneralAiScene scene,GeneralAiScene.Resolved resolved){
+        if(jdbc.queryForList("SELECT id FROM users WHERE id=? AND status='active' FOR SHARE",String.class,owner).isEmpty())
+            throw CourseAccess.notFound();
+        verifyCurrentRole(owner,scene,resolved);
     }
     private GeneralAiScene openScene(AiScenario scenario){
         var scene=scenes.get(scenario);

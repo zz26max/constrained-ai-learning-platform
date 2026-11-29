@@ -83,6 +83,12 @@ public class AssignmentService {
     @Transactional(isolation=Isolation.READ_COMMITTED,rollbackFor=Exception.class)
     public WorkspaceDTO saveWorkspace(UserDTO user,String assignmentId,Map<String,Object> body,String requestId) {
         Assignment assignment=assignmentOr404(assignmentId);
+        access.requireStudent(user,assignment.offeringId(),false);
+        // Serialize workspace creation with assignment snapshots using the same lock order as submit.
+        // The workspace's composite foreign key alone does not guarantee a lock on the primary index.
+        access.lockOfferingShared(assignment.offeringId());
+        mapper.lockAssignmentShared(assignment.id());
+        assignment=assignmentOr404(assignmentId);
         CourseAccess.Context context=access.requireStudent(user,assignment.offeringId(),false);
         if("draft".equals(assignment.status())) throw CourseAccess.notFound();
         // 业务阻断（归档）优先于输入校验；错误码即契约枚举 OFFERING_ARCHIVED / ASSIGNMENT_ARCHIVED。

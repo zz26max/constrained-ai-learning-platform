@@ -42,6 +42,17 @@ class GeneralAiAdapterTest {
         when(provider.available()).thenReturn(false);
         assertThat(adapter.capabilities(user,ref)).containsEntry("enabled",false).containsEntry("historyAvailable",true);
     }
+    @Test void studentHomeOpeningAndApprovalDoNotReadTaskContext(){
+        var query=mock(StudentHomeContextQuery.class);var store=mock(AiGeneralStore.class);
+        var provider=mock(TutoringProvider.class);when(provider.available()).thenReturn(true);
+        var home=new AiScopeRef("studentHome",null,null);
+        var disabled=adapter(new StudentHomeLearningScene(query,false,true),store,provider);
+        assertThat(disabled.capabilities(user,home)).containsEntry("enabled",false).containsEntry("historyAvailable",false);
+        var unapproved=adapter(new StudentHomeLearningScene(query,true,false),store,provider);
+        assertThat(unapproved.capabilities(user,home)).containsEntry("enabled",false).containsEntry("historyAvailable",true);
+        assertThatThrownBy(()->unapproved.create(user,home)).isInstanceOfSatisfying(BusinessException.class,e->assertThat(e.getCode()).isEqualTo("AI_DISABLED"));
+        verifyNoInteractions(query,store);verify(provider,never()).available();
+    }
     private GeneralAiAdapter adapter(GeneralAiScene scene,AiGeneralStore store,TutoringProvider provider){
         return new GeneralAiAdapter(List.of(scene),store,mock(AiAdmission.class),mock(UserMapper.class),
                 mock(JdbcTemplate.class),provider,JsonMapper.builder().build());

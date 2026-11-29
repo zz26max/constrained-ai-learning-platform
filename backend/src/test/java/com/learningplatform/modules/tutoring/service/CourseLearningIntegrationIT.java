@@ -129,7 +129,7 @@ class CourseLearningIntegrationIT {
     @Test void courseContextIsBoundedAndNoAssignmentEvidence(){
         String c=create(chapter(first));String r=send(c,"explain","姓名：虚构甲，如何理解？");worker.execute(raw(r));
         assertThat(ai.request(student,r)).containsEntry("status","completed");
-        assertThat(provider.last.courseLearning()).isTrue();
+        assertThat(provider.last.generalLearning()).isTrue();
         assertThat(provider.last.question()).doesNotContain("虚构甲");
         assertThat(provider.last.publicMaterials().toString()).contains("VISIBLE_A").doesNotContain("VISIBLE_B","DRAFT_MATERIAL","ARCHIVED_MATERIAL");
         assertThat(provider.last.workspace()).isNull();assertThat(provider.last.learnerGuidance()).isNull();
