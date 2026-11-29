@@ -205,6 +205,34 @@ describe('能力驱动的助手行为', () => {
     expect(sent.path).toContain(encodeURIComponent(generalConversation.conversationRef))
     expect(JSON.parse(sent.body!)).toMatchObject({ action: 'explain', studentAttempt: null, workspaceRevision: null })
   })
+
+  it('学生首页规划使用本人无对象 ID 的作用域及 plan 动作', async () => {
+    const homeScope = { scopeType: 'studentHome' as const }
+    const generalConversation = { ...conversation(), conversationRef: `general:${OTHER_ASSIGNMENT}`, scopeRef: homeScope }
+    scripted.setHandler(request => {
+      if (request.operationId === 'getAiCapabilities') return okEnvelope({
+        ...capabilities(), scopeRef: homeScope, allowedActions: ['ask', 'plan'], maxHintLevel: null,
+      })
+      if (request.operationId === 'listAiConversations') return okEnvelope({ items: [generalConversation], page: 1, pageSize: 20, total: 1 })
+      return normalResponse(request)
+    })
+    await activate({ scopeRef: homeScope, title: '学习首页' })
+    wrapper = mount(AiAssistantPanel, { global: { stubs: { RouterLink: true } } })
+    expect(wrapper.find('.ai-attempt').exists()).toBe(false)
+    const plan = wrapper.findAll('.ai-quick-actions button').find(button => button.text() === '规划')
+    expect(plan).toBeDefined()
+    await plan!.trigger('click')
+    expect(store.activeDraft?.message).toContain('学习顺序')
+    expect(await store.send()).toBe(true)
+    const sent = scripted.requests.find(item => item.operationId === 'sendAiMessage')!
+    expect(sent.path).toContain(encodeURIComponent(generalConversation.conversationRef))
+    expect(JSON.parse(sent.body!)).toMatchObject({ action: 'plan', studentAttempt: null, workspaceRevision: null })
+    const cap = scripted.requests.find(item => item.operationId === 'getAiCapabilities')!
+    const query = new URL(cap.path, 'http://localhost').searchParams
+    expect(query.get('scopeType')).toBe('studentHome')
+    expect(query.has('objectId')).toBe(false)
+    expect(query.has('offeringId')).toBe(false)
+  })
 })
 
 describe('长对话与请求恢复', () => {

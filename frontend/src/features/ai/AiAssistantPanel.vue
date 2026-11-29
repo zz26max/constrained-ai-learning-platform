@@ -34,7 +34,7 @@ const canSend = computed(() => store.enabled && action.value !== null && !store.
 
 function chooseAction(next: AiAction): void {
   if (!store.allowedActions.includes(next)) return
-  const preset = next === 'concept' ? '请解释当前作业涉及的核心概念。' : next === 'next_hint' ? '请给我下一层提示，不要直接给出完整答案。' : next === 'explain' ? '请解释当前学习内容中的核心概念。' : ''
+  const preset = next === 'concept' ? '请解释当前作业涉及的核心概念。' : next === 'next_hint' ? '请给我下一层提示，不要直接给出完整答案。' : next === 'explain' ? '请解释当前学习内容中的核心概念。' : next === 'plan' ? '请根据当前课程与待办建议今天的学习顺序。' : ''
   store.setDraft({ action: next, message: draft.value.message.trim() === '' ? preset : draft.value.message })
   messageInput.value?.focus()
 }

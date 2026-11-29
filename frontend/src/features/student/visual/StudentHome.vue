@@ -25,7 +25,7 @@ import CourseCover from './CourseCover.vue'
 import { useAiScope } from '../../ai/use-ai-scope'
 
 const auth = useAuthStore()
-useAiScope(() => ({ scopeRef: { scopeType: 'studentHome' }, title: '学习首页', description: '可以询问学习安排与平台使用方法；当前不读取或评价你的作业完成质量。' }))
+useAiScope(() => ({ scopeRef: { scopeType: 'studentHome' }, title: '学习首页', description: '根据当前可见课程、待办及截止时间建议学习安排；不代办、不评分或推断掌握程度。' }))
 const home = useStudentHome({ includeSelfStudy: false })
 const { query, tasksQuery, target, nextTask, recentTasks, recentCourse, TYPE_LABELS, excerpt } = home
 const selfStudyCourse = computed(() => tasksQuery.data.value?.classes.find(isSelfStudyCourse))
