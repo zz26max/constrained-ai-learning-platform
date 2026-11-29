@@ -6,7 +6,7 @@ import java.util.Set;
 
 /**
  * Unified entry contract: registered adapters own their business authorization and actual request lifecycle.
- * An absent adapter is disabled; only the assignment adapter is registered in C1.
+ * An absent adapter is disabled; general scenes remain behind their own opening and data approval gates.
  */
 interface AiSceneAdapter {
     Set<AiScenario> scenes();

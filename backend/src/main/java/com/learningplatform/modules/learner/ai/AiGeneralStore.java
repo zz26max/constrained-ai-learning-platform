@@ -16,8 +16,8 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Internal general-store transaction boundary. No public route dispatches here in C1:
- * C3 must supply authorized scope, policy, context, and delivery revalidation before opening a scene.
+ * Internal general-store transaction boundary. GeneralAiAdapter supplies authorized scope,
+ * policy, context, and delivery revalidation before opening a scene.
  */
 @Service
 public class AiGeneralStore {
@@ -33,12 +33,31 @@ public class AiGeneralStore {
         String key() {
             return switch (scene) {
                 case LEARNING_HOME -> "LEARNING_HOME";
-                case COURSE_LEARNING -> "COURSE_LEARNING:" + offeringId;
+                case COURSE_LEARNING -> switch (type) {
+                    case "courseOffering" -> "COURSE_LEARNING:offering:" + offeringId;
+                    case "courseChapter" -> "COURSE_LEARNING:chapter:" + offeringId + ":" + chapterId;
+                    case "courseResource" -> "COURSE_LEARNING:resource:" + offeringId + ":" + resourceId;
+                    default -> throw new IllegalArgumentException("Unknown course scope");
+                };
                 case ASSIGNMENT_REVIEW -> "ASSIGNMENT_REVIEW:" + feedbackId;
                 case LEARNING_ANALYTICS -> "LEARNING_ANALYTICS:" + (offeringId == null ? "summary" : offeringId);
                 case TEACHER_ANALYTICS -> "TEACHER_ANALYTICS:" + offeringId;
                 case ASSIGNMENT_TUTORING -> throw new IllegalArgumentException("Legacy assignment is the sole writer");
             };
+        }
+        AiScopeRef ref() {
+            return switch (type) {
+                case "courseOffering", "studentRecords", "teacherOfferingAnalytics" -> new AiScopeRef(type,offeringId,null);
+                case "courseChapter" -> new AiScopeRef(type,chapterId,offeringId);
+                case "courseResource" -> new AiScopeRef(type,resourceId,offeringId);
+                case "publishedReview" -> new AiScopeRef(type,feedbackId,null);
+                default -> new AiScopeRef(type,null,null);
+            };
+        }
+        static Scope from(Map<String,Object> row) {
+            return new Scope(AiScenario.valueOf((String)row.get("scene")),(String)row.get("scope_type"),
+                    (String)row.get("offering_id"),(String)row.get("chapter_id"),
+                    (String)row.get("resource_id"),(String)row.get("feedback_id"));
         }
     }
 
@@ -77,7 +96,9 @@ public class AiGeneralStore {
             throw new BusinessException(HttpStatus.CONFLICT,"AI_REQUEST_IN_PROGRESS","已有辅导请求正在处理。",
                     Map.of("pendingRequestRef","general:"+pending.getFirst()));
         var now = clock.instant();
-        admission.checkGeneral(owner,scope,now);
+        if ("COURSE_LEARNING".equals(c.get("scene")))
+            admission.checkGeneralCourse(owner,(String)c.get("offering_id"),now);
+        else admission.checkGeneral(owner,scope,now);
         String request = id();
         jdbc.update("""
                 INSERT INTO ai_requests(id,conversation_id,owner_user_id,scope_key,action,content_expires_at,created_at,updated_at)
@@ -88,6 +109,10 @@ public class AiGeneralStore {
     }
 
     public List<Map<String,Object>> messages(String owner,String conversation) {
+        return messages(owner,conversation,0,Integer.MAX_VALUE);
+    }
+
+    public List<Map<String,Object>> messages(String owner,String conversation,long offset,int size) {
         owned(owner,conversation);
         var now = ts(clock.instant());
         return jdbc.queryForList("""
@@ -96,8 +121,79 @@ public class AiGeneralStore {
                 CASE WHEN r.content_purged_at IS NOT NULL OR m.content_purged_at IS NOT NULL OR r.content_expires_at<=? THEN NULL ELSE m.citations END citations,
                 CASE WHEN r.content_purged_at IS NOT NULL OR m.content_purged_at IS NOT NULL OR r.content_expires_at<=? THEN 'retention_expired' ELSE NULL END content_unavailable_reason
                 FROM ai_messages m JOIN ai_requests r ON r.id=m.request_id AND r.conversation_id=m.conversation_id
-                WHERE m.conversation_id=? ORDER BY m.sequence
-                """,now,now,now,conversation);
+                WHERE m.conversation_id=? ORDER BY m.sequence LIMIT ? OFFSET ?
+                """,now,now,now,conversation,size,offset);
+    }
+
+    public long countMessages(String conversation) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM ai_messages WHERE conversation_id=?",Long.class,conversation);
+    }
+
+    public List<Map<String,Object>> conversations(String owner,Scope scope,long offset,int size) {
+        return jdbc.queryForList("""
+                SELECT c.*,
+                (SELECT r.id FROM ai_requests r WHERE r.conversation_id=c.id AND r.status IN ('queued','running') LIMIT 1) pending_request_id,
+                (SELECT MAX(m.created_at) FROM ai_messages m WHERE m.conversation_id=c.id) last_message_at
+                FROM ai_conversations c WHERE c.owner_user_id=? AND c.scope_key=?
+                ORDER BY c.updated_at DESC,c.id DESC LIMIT ? OFFSET ?
+                """,owner,scope.key(),size,offset);
+    }
+
+    public long countConversations(String owner,Scope scope) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM ai_conversations WHERE owner_user_id=? AND scope_key=?",
+                Long.class,owner,scope.key());
+    }
+
+    public Map<String,Object> conversation(String owner,String id) { return owned(owner,id); }
+
+    public Map<String,Object> request(String owner,String id) {
+        var row = execution(id,owner);
+        if (row==null) throw CourseAccess.notFound();
+        return row;
+    }
+
+    public Map<String,Object> execution(String id) {
+        return execution(id,null);
+    }
+    private Map<String,Object> execution(String id,String owner) {
+        String sql="""
+                SELECT r.*,c.scene,c.scope_type,c.offering_id,c.chapter_id,c.resource_id,c.feedback_id,
+                       u.content question,a.content answer,a.citations answer_citations,a.content_purged_at answer_purged_at
+                FROM ai_requests r JOIN ai_conversations c ON c.id=r.conversation_id
+                LEFT JOIN ai_messages u ON u.request_id=r.id AND u.role='user'
+                LEFT JOIN ai_messages a ON a.request_id=r.id AND a.role='assistant'
+                WHERE r.id=?
+                """;
+        var rows=owner==null?jdbc.queryForList(sql,id):jdbc.queryForList(sql+" AND r.owner_user_id=?",id,owner);
+        return rows.isEmpty()?null:rows.getFirst();
+    }
+
+    public List<Map<String,Object>> recentHistory(String conversation,String currentRequest) {
+        return jdbc.queryForList("""
+                SELECT m.role,m.content,m.citations
+                FROM ai_messages m JOIN ai_requests r ON r.id=m.request_id
+                WHERE m.conversation_id=? AND r.id<>? AND r.status IN ('completed','fallback')
+                  AND r.content_expires_at>? AND r.content_purged_at IS NULL AND m.content_purged_at IS NULL
+                  AND m.content IS NOT NULL
+                ORDER BY m.sequence DESC LIMIT 6
+                """,conversation,currentRequest,ts(clock.instant())).reversed();
+    }
+
+    public List<String> queued() {
+        return jdbc.queryForList("SELECT id FROM ai_requests WHERE status='queued' AND content_expires_at>? ORDER BY created_at,id LIMIT 16",
+                String.class,ts(clock.instant()));
+    }
+
+    public boolean expired(Map<String,Object> row) {
+        return row.get("content_purged_at")!=null || !instant(row.get("content_expires_at")).isAfter(clock.instant());
+    }
+
+    static Instant instant(Object value) {
+        if (value==null) return null;
+        if (value instanceof Timestamp t) return t.toInstant();
+        if (value instanceof Instant i) return i;
+        if (value instanceof java.time.LocalDateTime t) return t.toInstant(java.time.ZoneOffset.UTC);
+        throw new IllegalArgumentException("Unexpected database timestamp");
     }
 
     @Transactional
@@ -134,7 +230,7 @@ public class AiGeneralStore {
                 """,inputTokens,inputTokens,inputTokens,outputTokens,outputTokens,outputTokens,request);
     }
 
-    /** Internal persistence of an already reviewed output; C1 exposes no general execution handler. */
+    /** Internal persistence of an already reviewed output, after adapter revalidation. */
     @Transactional(isolation = Isolation.READ_COMMITTED, rollbackFor = Exception.class)
     public boolean deliverReviewed(String request,String policyVersion,String content,String citationsJson) {
         if (policyVersion==null || policyVersion.isBlank() || content==null || content.isBlank())
@@ -172,10 +268,7 @@ public class AiGeneralStore {
     @Transactional
     public int purgeExpired() {
         var now = ts(clock.instant());
-        jdbc.update("""
-                UPDATE ai_requests SET status='failed',error_code='HISTORY_EXPIRED',completed_at=?,updated_at=?
-                WHERE content_expires_at<=? AND status IN ('queued','running')
-                """,now,now,now);
+        expirePending();
         jdbc.update("""
                 UPDATE ai_messages m JOIN ai_requests r ON r.id=m.request_id
                 SET m.content=NULL,m.citations=NULL,m.content_purged_at=?
@@ -185,6 +278,15 @@ public class AiGeneralStore {
                 UPDATE ai_requests SET content_purged_at=?
                 WHERE content_expires_at<=? AND status IN ('completed','fallback','failed') AND content_purged_at IS NULL
                 """,now,now);
+    }
+
+    @Transactional
+    public int expirePending() {
+        var now=ts(clock.instant());
+        return jdbc.update("""
+                UPDATE ai_requests SET status='failed',error_code='HISTORY_EXPIRED',completed_at=?,updated_at=?
+                WHERE content_expires_at<=? AND status IN ('queued','running')
+                """,now,now,now);
     }
 
     private Map<String,Object> owned(String owner,String conversation) {

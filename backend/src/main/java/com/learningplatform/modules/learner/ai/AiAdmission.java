@@ -59,6 +59,20 @@ public class AiAdmission {
         if (generalCount(userId, day(now), scopeKey) >= 12) throw daily();
     }
 
+    /** All course pages in the same offering share one daily budget; their conversations remain separate. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void checkGeneralCourse(String userId,String offeringId,Instant now) {
+        lockUser(userId);
+        checkGlobal(userId,now);
+        long count=jdbc.queryForObject("""
+                SELECT COUNT(*) FROM ai_requests r JOIN ai_conversations c ON c.id=r.conversation_id
+                WHERE r.owner_user_id=? AND r.created_at>=? AND c.scene='COURSE_LEARNING' AND c.offering_id=?
+                AND (r.status IN ('queued','running','completed','fallback') OR r.provider_call_count>0)
+                AND COALESCE(r.error_code,'') NOT IN ('PROVIDER_UNAVAILABLE','PROVIDER_RESULT_UNKNOWN','INTERNAL_ERROR')
+                """,Long.class,userId,Timestamp.from(day(now)),offeringId);
+        if (count>=12) throw daily();
+    }
+
     private void checkGlobal(String userId, Instant now) {
         var minute = now.minusSeconds(60);
         if ((long) legacy.count(TutoringSql.COUNT_MINUTE_BUDGET, userId, minute)

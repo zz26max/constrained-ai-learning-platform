@@ -17,6 +17,7 @@ final class TutoringSchemaAssertions {
   if(s.containsKey("const"))assertThat(value).as(path+" const").isEqualTo(s.get("const"));
   if(s.containsKey("enum"))assertThat((List<Object>)s.get("enum")).as(path+" enum").contains(value);
   if(s.containsKey("anyOf"))assertThat(((List<Map<String,Object>>)s.get("anyOf")).stream().anyMatch(branch->matches(branch,value))).as(path+" anyOf").isTrue();
+  if(s.containsKey("not"))assertThat(matches(object(s.get("not")),value)).as(path+" not").isFalse();
   if(s.containsKey("allOf"))for(var branch:(List<Map<String,Object>>)s.get("allOf"))check(branch,value,path);
   if(s.containsKey("if")){boolean yes=matches(object(s.get("if")),value);String branch=yes?"then":"else";if(s.containsKey(branch))check(object(s.get(branch)),value,path);}
   if(value instanceof Map<?,?>v){var properties=s.containsKey("properties")?object(s.get("properties")):Map.<String,Object>of();if(s.containsKey("required"))for(var key:(List<String>)s.get("required"))assertThat(v.containsKey(key)).as(path+" required "+key).isTrue();

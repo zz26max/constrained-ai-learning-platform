@@ -12,7 +12,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import static com.learningplatform.modules.tutoring.service.TutoringJson.map;
 
-/** R9-C1 registry deliberately exposes only the already authorized assignment path. */
+/** Shared public boundary; each registered adapter owns its business authorization and scene gate. */
 @Service
 public class AiFacade {
     private final Map<AiScenario,AiSceneAdapter> byScene;

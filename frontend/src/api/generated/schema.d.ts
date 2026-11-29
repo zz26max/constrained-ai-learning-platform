@@ -1449,7 +1449,7 @@ export interface paths {
         };
         /**
          * getAiCapabilities
-         * @description 根据业务引用返回可用性。未开放的场景不读取对象或发送数据。作业已归档或策略禁用时仍可依法读取历史。
+         * @description 根据业务引用返回可用性。未开放的场景不读取对象或发送数据。作业已归档或策略禁用时仍可依法读取历史；课程场景开启后，学生需有具体教学班访问权，章节须已发布、资源须可读，归档教学班只读。生成还须独立课程资料外发批准及 Provider 可用。
          */
         get: operations["getAiCapabilities"];
         put?: never;
@@ -1469,13 +1469,13 @@ export interface paths {
         };
         /**
          * listAiConversations
-         * @description 按授权业务作用域分页读取会话。C1 非作业场景返回 AI_DISABLED。
+         * @description 按授权业务作用域分页读取会话。课程、章节、资源为独立规范作用域；未开放场景返回 AI_DISABLED。
          */
         get: operations["listAiConversations"];
         put?: never;
         /**
          * createAiConversation
-         * @description 创建新会话；历史恢复使用列表返回的引用。C1 非作业场景返回 AI_DISABLED。
+         * @description 创建新会话；历史恢复使用列表返回的引用。课程场景须当前可生成，未开放或资料外发未批准返回 AI_DISABLED。
          */
         post: operations["createAiConversation"];
         delete?: never;
@@ -1499,7 +1499,7 @@ export interface paths {
         put?: never;
         /**
          * sendAiMessage
-         * @description 提交作业辅导请求，复用原作业政策、额度与单在途规则。已有在途请求时通过 pendingRequestRef 恢复轮询。
+         * @description 提交作业辅导或已开放的课程学习请求，复用共同用户额度与规范作用域单在途规则。课程仅 ask/explain，不接受实际尝试或工作区版本的非空值，同一教学班的三种课程作用域共享每日额度。已有同作用域在途请求时通过 pendingRequestRef 恢复轮询。
          */
         post: operations["sendAiMessage"];
         delete?: never;
@@ -3094,7 +3094,7 @@ export interface components {
         /** @enum {string} */
         AiScopeType: "studentHome" | "courseOffering" | "courseChapter" | "courseResource" | "assignmentWork" | "publishedReview" | "studentRecords" | "studentRecordsSummary" | "teacherOfferingAnalytics";
         /**
-         * @description 仅 capabilities 明确返回的 action 可用；C1 作业仅提供既有 ask、concept、next_hint，不开放其余保留动作。
+         * @description 仅 capabilities 明确返回的 action 可用；作业仅提供既有 ask、concept、next_hint，开放的课程学习仅提供 ask、explain，其余动作保留且未开放。
          * @enum {string}
          */
         AiAction: "ask" | "concept" | "next_hint" | "explain" | "plan" | "review" | "interpret" | "suggest";
@@ -3113,7 +3113,7 @@ export interface components {
             objectId?: components["schemas"]["UUID"] | null;
             offeringId?: components["schemas"]["UUID"] | null;
         } & (unknown & unknown);
-        /** @description 不透明引用，C1 仅返回及接受 legacy 命名空间；其他场景关闭，不接受原作业 UUID 直接作为引用。 */
+        /** @description 不透明引用，作业使用 legacy 命名空间，开放的非作业课程场景使用 general 命名空间；不接受原作业 UUID 直接作为引用。 */
         AiReference: string;
         AiCapabilitiesDTO: {
             scopeRef: components["schemas"]["AiScopeRef"];
@@ -3177,7 +3177,7 @@ export interface components {
             generationPolicyVersion: number | null;
             nextAction: ("try_and_report" | "review_concept" | "request_teacher_help" | "none") | null;
         } & unknown;
-        /** @description 通用结果契约兼容已验收作业结果，保持原终态语义。非作业执行尚未开放。 */
+        /** @description 通用结果契约兼容已验收作业结果，保持原终态语义。开放的课程学习使用通用存储，作业特有结果字段为 null。 */
         AiRequestDTO: {
             requestRef: components["schemas"]["AiReference"];
             conversationRef: components["schemas"]["AiReference"];

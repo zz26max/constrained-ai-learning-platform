@@ -1,0 +1,49 @@
+package com.learningplatform.modules.learner.ai;
+
+import com.learningplatform.common.exception.BusinessException;
+import com.learningplatform.modules.auth.dto.UserDTO;
+import com.learningplatform.modules.auth.mapper.UserMapper;
+import com.learningplatform.modules.tutoring.provider.TutoringProvider;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
+import tools.jackson.databind.json.JsonMapper;
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+class GeneralAiAdapterTest {
+    private final String offering="00000000-0000-4000-8000-000000000123";
+    private final AiScopeRef ref=new AiScopeRef("courseOffering",offering,null);
+    private final UserDTO user=new UserDTO("00000000-0000-4000-8000-000000000456","student","测试",List.of("student"));
+
+    @Test void closedSceneDoesNotResolveOrReadBusinessObjects(){
+        var scene=mock(GeneralAiScene.class);when(scene.scenario()).thenReturn(AiScenario.COURSE_LEARNING);
+        var provider=mock(TutoringProvider.class);var store=mock(AiGeneralStore.class);
+        var adapter=adapter(scene,store,provider);
+        assertThat(adapter.capabilities(user,ref)).containsEntry("enabled",false).containsEntry("historyAvailable",false);
+        verify(scene,never()).resolve(any(),any(),anyBoolean());verifyNoInteractions(provider,store);
+        assertThatThrownBy(()->adapter.create(user,ref)).isInstanceOfSatisfying(BusinessException.class,e->assertThat(e.getCode()).isEqualTo("AI_DISABLED"));
+        verify(scene,never()).resolve(any(),any(),anyBoolean());
+    }
+    @Test void courseApprovalIndependentOfSceneAndProvider(){
+        var scene=mock(GeneralAiScene.class);when(scene.scenario()).thenReturn(AiScenario.COURSE_LEARNING);
+        when(scene.opened()).thenReturn(true);when(scene.resolve(eq(user),eq(ref),anyBoolean())).thenReturn(
+                new GeneralAiScene.Resolved(new AiGeneralStore.Scope(AiScenario.COURSE_LEARNING,"courseOffering",offering,null,null,null),true));
+        when(scene.boundary()).thenReturn("课程");
+        var provider=mock(TutoringProvider.class);when(provider.available()).thenReturn(true);
+        var store=mock(AiGeneralStore.class);var adapter=adapter(scene,store,provider);
+        assertThat(adapter.capabilities(user,ref)).containsEntry("enabled",false).containsEntry("historyAvailable",true);
+        assertThatThrownBy(()->adapter.create(user,ref)).isInstanceOfSatisfying(BusinessException.class,e->assertThat(e.getCode()).isEqualTo("AI_DISABLED"));
+        verifyNoInteractions(store);verify(provider,never()).available();
+        when(scene.dataApproved()).thenReturn(true);
+        when(scene.actions()).thenReturn(List.of("ask","explain"));
+        assertThat(adapter.capabilities(user,ref)).containsEntry("enabled",true);
+        when(provider.available()).thenReturn(false);
+        assertThat(adapter.capabilities(user,ref)).containsEntry("enabled",false).containsEntry("historyAvailable",true);
+    }
+    private GeneralAiAdapter adapter(GeneralAiScene scene,AiGeneralStore store,TutoringProvider provider){
+        return new GeneralAiAdapter(List.of(scene),store,mock(AiAdmission.class),mock(UserMapper.class),
+                mock(JdbcTemplate.class),provider,JsonMapper.builder().build());
+    }
+}

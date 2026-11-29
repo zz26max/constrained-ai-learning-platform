@@ -10,6 +10,33 @@ import com.learningplatform.modules.learner.ai.LearnerGuidance;
 import tools.jackson.databind.json.JsonMapper;
 import static org.assertj.core.api.Assertions.*;
 class TutoringProviderTest {
+ @Test void coursePayloadHasIndependentStrictAllowlistEvenWhenLearnerGuidanceApproved()throws Exception{
+  var received=new AtomicReference<String>();
+  String body=json.writeValueAsString(Map.of("choices",List.of(Map.of("message",Map.of("content",json.writeValueAsString(Map.of("mode","concept","hintLevel",1,"content","比较两个概念。","nextAction","review_concept")))))));
+  var server=server(body,received);
+  try{
+   var p=new ConfiguredTutoringProvider(json,true,true,"http://127.0.0.1:"+server.getAddress().getPort()+"/chat","test-only-key","test-model","");
+   org.springframework.test.util.ReflectionTestUtils.setField(p,"learnerGuidanceApproved",true);
+   p.generate(TutoringProvider.Context.course("explain",800,List.of("concept"),"仅课程内容","合成问题",List.of("合成讲义"),List.of("历史文本")));
+   var payload=json.readTree(json.readTree(received.get()).path("messages").path(1).path("content").asText());
+   var system=json.readTree(received.get()).path("messages").path(0).path("content").asText();
+   assertThat(system).contains("\"mode\":\"concept\"","Allowed modes: concept").doesNotContain("debug_hint");
+   var keys=new java.util.HashSet<String>(payload.propertyNames());
+   assertThat(keys).containsExactlyInAnyOrder("action","hintLevel","maxOutputTokens","allowedModes","boundary","question","publicMaterials","history");
+   assertThat(received.get()).doesNotContain("learnerGuidance","workspace","studentId","feedbackFocus","checkFindings","courseLearning");
+  }finally{server.stop(0);}
+ }
+ @Test void courseTransportDoesNotRepeatReservedProviderCall()throws Exception{
+  var calls=new java.util.concurrent.atomic.AtomicInteger();
+  var server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
+  server.createContext("/chat",exchange->{calls.incrementAndGet();exchange.sendResponseHeaders(429,-1);exchange.close();});
+  server.start();
+  try{
+   var p=new ConfiguredTutoringProvider(json,true,true,"http://127.0.0.1:"+server.getAddress().getPort()+"/chat","test-only-key","test-model","");
+   assertThatThrownBy(()->p.generate(TutoringProvider.Context.course("ask",800,List.of("concept"),"课程","问题",List.of(),List.of()))).isInstanceOf(IllegalStateException.class);
+   assertThat(calls.get()).isEqualTo(1);
+  }finally{server.stop(0);}
+ }
  @Test void learnerGuidanceRequiresSeparateApprovalAndSerializesOnlyFiniteSuggestion()throws Exception{
   var received=new AtomicReference<String>();String response=json.writeValueAsString(Map.of("choices",List.of(Map.of("message",Map.of("content",json.writeValueAsString(Map.of("mode","concept","hintLevel",1,"content","先观察可用空间。","nextAction","try_and_report")))))));
   var server=server(response,received);
