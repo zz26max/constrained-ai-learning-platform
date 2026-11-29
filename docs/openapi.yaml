@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: 个性化学习平台接口契约
-  version: 1.9.3
+  version: 1.9.4
   description: 设计基线 2026-10-11。实现状态以各 operation 的 x-implementation-status 为准，并由后端生产路由测试双向核对；本段不重复维护接口状态数量。
     x-contract-status：reviewed 表示静态契约审计，draft 表示尚未审定的草案，均不等于运行验收；implemented 不表示联调环境已部署。字段以此文件为唯一结构源；运行规则见 DEVELOPMENT.md，存储见 BACKEND.md。
 servers:
@@ -3411,12 +3411,12 @@ paths:
     get:
       operationId: getAiCapabilities
       summary: getAiCapabilities
-      description: '根据业务引用返回可用性。未开放的场景不读取对象或发送数据。作业已归档或策略禁用时仍可依法读取历史；课程场景需具体教学班访问权、已发布章节及可读资源；评价复盘仅本人已发布评价且仍有教学班访问权。归档教学班只读。学生首页仅本人。新场景生成须独立外发批准及 Provider 可用。'
+      description: '根据业务引用返回可用性。未开放的场景不读取对象或发送数据。作业已归档或策略禁用时仍可依法读取历史；课程场景需具体教学班访问权、已发布章节及可读资源；评价复盘仅本人已发布评价且仍有教学班访问权；学习记录仅本人总览或授权教学班。归档教学班只读。学生首页仅本人。新场景生成须独立外发批准及 Provider 可用。'
       tags: [ai]
       x-phase: P2
       x-implementation-status: implemented
       x-contract-status: reviewed
-      x-permission: 已登录且业务对象授权；作业及经开关开放的学生首页/课程/评价复盘场景
+      x-permission: 已登录且业务对象授权；作业及经开关开放的学生首页/课程/评价复盘/学习记录场景
       x-csrf-required: false
       x-idempotency: none
       parameters:
@@ -3450,12 +3450,12 @@ paths:
     get:
       operationId: listAiConversations
       summary: listAiConversations
-      description: '按授权业务作用域分页读取会话。首页按本人唯一作用域，课程、章节、资源及每份本人已发布评价为独立规范作用域；未开放场景返回 AI_DISABLED。'
+      description: '按授权业务作用域分页读取会话。首页与学习记录总览分别按本人唯一作用域，课程、章节、资源、每份本人已发布评价及指定教学班学习记录为独立规范作用域；未开放场景返回 AI_DISABLED。'
       tags: [ai]
       x-phase: P2
       x-implementation-status: implemented
       x-contract-status: reviewed
-      x-permission: 已登录且业务对象授权；作业及经开关开放的学生首页/课程/评价复盘场景
+      x-permission: 已登录且业务对象授权；作业及经开关开放的学生首页/课程/评价复盘/学习记录场景
       x-csrf-required: false
       x-idempotency: none
       parameters:
@@ -3497,12 +3497,12 @@ paths:
     post:
       operationId: createAiConversation
       summary: createAiConversation
-      description: '创建新会话；历史恢复使用列表返回的引用。首页、课程与已发布评价复盘场景须当前可生成，未开放或资料外发未批准返回 AI_DISABLED。'
+      description: '创建新会话；历史恢复使用列表返回的引用。首页、课程、已发布评价复盘与学习记录场景须当前可生成，未开放或资料外发未批准返回 AI_DISABLED。'
       tags: [ai]
       x-phase: P2
       x-implementation-status: implemented
       x-contract-status: reviewed
-      x-permission: 已登录且业务对象授权；作业及经开关开放的学生首页/课程/评价复盘场景
+      x-permission: 已登录且业务对象授权；作业及经开关开放的学生首页/课程/评价复盘/学习记录场景
       x-csrf-required: true
       x-idempotency: none
       parameters:
@@ -3539,12 +3539,12 @@ paths:
     get:
       operationId: listAiMessages
       summary: listAiMessages
-      description: '本人会话消息按序号升序；到期正文不可读。'
+      description: '本人会话消息按序号升序；到期正文不可读。学习记录总览的保留回复所绑定可读成员集合变化时不可继续读取旧会话（404），可新建当前会话。'
       tags: [ai]
       x-phase: P2
       x-implementation-status: implemented
       x-contract-status: reviewed
-      x-permission: 已登录且业务对象授权；作业及经开关开放的学生首页/课程/评价复盘场景
+      x-permission: 已登录且业务对象授权；作业及经开关开放的学生首页/课程/评价复盘/学习记录场景
       x-csrf-required: false
       x-idempotency: none
       parameters:
@@ -3577,12 +3577,12 @@ paths:
     post:
       operationId: sendAiMessage
       summary: sendAiMessage
-      description: '提交作业辅导或已开放的课程学习/首页规划/评价复盘请求，复用共同用户额度与规范作用域单在途规则。课程仅 ask/explain，同一教学班三种课程作用域共享每日额度；首页仅 ask/plan，按本人单独日额度；已发布评价仅 ask/review，按本人和评价独立日额度，仅当前评价的有限维度和文字反馈，不读取分数或作答。三者均不接受实际尝试或工作区版本的非空值。已有同作用域在途请求时通过 pendingRequestRef 恢复轮询。'
+      description: '提交作业辅导或已开放的课程学习/首页规划/评价复盘/学习记录请求，复用共同用户额度与规范作用域单在途规则。课程仅 ask/explain，同一教学班三种课程作用域共享每日额度；首页仅 ask/plan；已发布评价仅 ask/review；学习记录仅 ask/interpret/suggest，按本人总览或教学班分别限制每日额度，只解释当前有限规则状态与复习建议，不读取原始记录或概率。非作业场景均不接受实际尝试或工作区版本的非空值。已有同作用域在途请求时通过 pendingRequestRef 恢复轮询。'
       tags: [ai]
       x-phase: P2
       x-implementation-status: implemented
       x-contract-status: reviewed
-      x-permission: 已登录且业务对象授权；作业及经开关开放的学生首页/课程/评价复盘场景
+      x-permission: 已登录且业务对象授权；作业及经开关开放的学生首页/课程/评价复盘/学习记录场景
       x-csrf-required: true
       x-idempotency: natural
       parameters:
@@ -3624,12 +3624,12 @@ paths:
     get:
       operationId: getAiRequest
       summary: getAiRequest
-      description: '查询本人原请求；保留真实 queued/running/completed/fallback/failed 状态。'
+      description: '查询本人原请求；保留真实 queued/running/completed/fallback/failed 状态；学习记录总览保留回复所绑定可读成员集合变化时返回 404。'
       tags: [ai]
       x-phase: P2
       x-implementation-status: implemented
       x-contract-status: reviewed
-      x-permission: 已登录且业务对象授权；作业及经开关开放的学生首页/课程/评价复盘场景
+      x-permission: 已登录且业务对象授权；作业及经开关开放的学生首页/课程/评价复盘/学习记录场景
       x-csrf-required: false
       x-idempotency: none
       parameters:
@@ -6652,7 +6652,7 @@ components:
     AiAction:
       type: string
       enum: [ask, concept, next_hint, explain, plan, review, interpret, suggest]
-      description: 仅 capabilities 明确返回的 action 可用；作业仅提供既有 ask、concept、next_hint，开放的课程学习仅提供 ask、explain，学生首页仅提供 ask、plan，已发布评价复盘仅提供 ask、review，其余动作保留且未开放。
+      description: 仅 capabilities 明确返回的 action 可用；作业仅提供既有 ask、concept、next_hint，开放的课程学习仅提供 ask、explain，学生首页仅提供 ask、plan，已发布评价复盘仅提供 ask、review，学习记录仅提供 ask、interpret、suggest。
     AiScopeRef:
       type: object
       additionalProperties: false
@@ -6841,7 +6841,7 @@ components:
           - {$ref: '#/components/schemas/Timestamp'}
           - {type: 'null'}
       required: [requestRef, conversationRef, status, result, error, createdAt, completedAt]
-      description: 通用结果契约兼容已验收作业结果，保持原终态语义。开放的课程学习、首页规划与评价复盘使用通用存储，作业特有结果字段为 null。
+      description: 通用结果契约兼容已验收作业结果，保持原终态语义。开放的课程学习、首页规划、评价复盘与学习记录使用通用存储，作业特有结果字段为 null。
       allOf:
       - if:
           properties:
@@ -11927,3 +11927,4 @@ x-change-log:
 - {version: 1.9.1, date: '2026-11-29', changes: ['R9-C3 课程学习垂直切片：学生课程/章节/资源的 ask/explain、独立作用域与共同教学班额度、general 引用；开关和资料外发批准独立且默认关闭。路径、字段、枚举和作业行为不变。']}
 - {version: 1.9.2, date: '2026-11-29', changes: ['R9-C3 学生首页规划：本人 studentHome 作用域、ask/plan、当前可见课程与未提交任务的有限摘要；独立开关和资料批准默认关闭，路径、字段、枚举及已验收场景行为不变。']}
 - {version: 1.9.3, date: '2026-11-29', changes: ['R9-C3 已发布评价复盘：本人 publishedReview 作用域、ask/review、当前评价的有限文字反馈及维度；不读取分数或作答，独立开关和资料批准默认关闭。路径、字段、枚举及旧场景行为不变。']}
+- {version: 1.9.4, date: '2026-11-29', changes: ['R9-C3 学习记录辅助：本人 studentRecordsSummary/授权教学班 studentRecords 作用域、ask/interpret/suggest，解释有限的现有 knowledge-v2 状态及复习建议；独立开关和资料批准默认关闭。路径、字段、枚举及旧场景行为不变。']}

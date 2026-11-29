@@ -116,7 +116,7 @@ public class AiGeneralStore {
         owned(owner,conversation);
         var now = ts(clock.instant());
         return jdbc.queryForList("""
-                SELECT m.id,m.sequence,m.role,m.created_at,m.request_id,
+                SELECT m.id,m.sequence,m.role,m.created_at,m.request_id,r.review_policy_version,
                 CASE WHEN r.content_purged_at IS NOT NULL OR m.content_purged_at IS NOT NULL OR r.content_expires_at<=? THEN NULL ELSE m.content END content,
                 CASE WHEN r.content_purged_at IS NOT NULL OR m.content_purged_at IS NOT NULL OR r.content_expires_at<=? THEN NULL ELSE m.citations END citations,
                 CASE WHEN r.content_purged_at IS NOT NULL OR m.content_purged_at IS NOT NULL OR r.content_expires_at<=? THEN 'retention_expired' ELSE NULL END content_unavailable_reason
@@ -127,6 +127,15 @@ public class AiGeneralStore {
 
     public long countMessages(String conversation) {
         return jdbc.queryForObject("SELECT COUNT(*) FROM ai_messages WHERE conversation_id=?",Long.class,conversation);
+    }
+
+    /** Only retained, previously delivered replies need source reauthorization. */
+    public List<String> reviewedVersions(String owner,String conversation){
+        return jdbc.queryForList("""
+                SELECT DISTINCT review_policy_version FROM ai_requests
+                WHERE owner_user_id=? AND conversation_id=? AND status IN ('completed','fallback')
+                  AND content_expires_at>? AND content_purged_at IS NULL
+                """,String.class,owner,conversation,ts(clock.instant()));
     }
 
     public List<Map<String,Object>> conversations(String owner,Scope scope,long offset,int size) {

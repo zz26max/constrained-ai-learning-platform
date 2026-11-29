@@ -80,8 +80,16 @@ public class GeneralAiAdapter implements AiSceneAdapter {
         AssignmentInput.page(page,size);
         var id=AiReference.requireGeneral(ref);
         var authorized=owned(user,store.conversation(user.id(),id),true);
+        var rows=store.messages(user.id(),id,offset(page,size),size);
+        if(authorized.scene().historySourceCheck(authorized.resolved())){
+            var versions=new ArrayList<>(store.reviewedVersions(user.id(),id));
+            // Check the exact retained assistant rows returned, even if expiry/purge races with the query.
+            rows.stream().filter(r->"assistant".equals(r.get("role"))&&r.get("content")!=null)
+                    .map(r->Objects.toString(r.get("review_policy_version"),"")).forEach(versions::add);
+            if(!authorized.scene().historyReadable(user.id(),authorized.resolved(),versions))throw CourseAccess.notFound();
+        }
         lockReader(user.id(),authorized.scene(),authorized.resolved());
-        var items=store.messages(user.id(),id,offset(page,size),size).stream().map(r->
+        var items=rows.stream().map(r->
                 map("id",r.get("id"),"requestRef",AiReference.general(r.get("request_id")),
                     "sequence",r.get("sequence"),"role",r.get("role"),"content",r.get("content"),
                     "createdAt",AiGeneralStore.instant(r.get("created_at")),"mode",null,"hintLevel",null,
@@ -96,6 +104,7 @@ public class GeneralAiAdapter implements AiSceneAdapter {
         var id=AiReference.requireGeneral(ref);
         var a=owned(user,store.conversation(user.id(),id),true);
         requireWrite(a.scene(),a.resolved());
+        verifyHistorySource(user.id(),a,id);
         if(!Set.of("action","message","studentAttempt","workspaceRevision").containsAll(body.keySet()))
             throw AssignmentInput.invalidRequest();
         if(!(body.get("action") instanceof String action)||!a.scene().actions().contains(action)
@@ -112,10 +121,13 @@ public class GeneralAiAdapter implements AiSceneAdapter {
         if(!anyOpened())throw CourseAccess.notFound();
         var r=store.request(user.id(),AiReference.requireGeneral(ref));
         var a=owned(user,r,true);
-        lockReader(user.id(),a.scene(),a.resolved());
         String status=(String)r.get("status");
         boolean terminal="completed".equals(status)||"fallback".equals(status);
         boolean expired=store.expired(r)||r.get("answer_purged_at")!=null;
+        if(terminal&&!expired&&a.scene().historySourceCheck(a.resolved())&&
+                !a.scene().historyReadable(user.id(),a.resolved(),List.of(Objects.toString(r.get("review_policy_version"),""))))
+            throw CourseAccess.notFound();
+        lockReader(user.id(),a.scene(),a.resolved());
         var result=terminal?map("content",expired?null:r.get("answer"),
                 "citations",expired?List.of():visibleCitations(a,r.get("answer_citations")),
                 "contentUnavailableReason",expired?"retention_expired":null,
@@ -150,8 +162,14 @@ public class GeneralAiAdapter implements AiSceneAdapter {
         if(!current.execution().equals(previous)||!previous.scene().accepts(previous.prepared(),output)){
             store.fail(id,"POLICY_REJECTED");return;
         }
-        if(!store.deliverReviewed(id,previous.prepared().policyVersion(),output.content(),
+        if(!store.deliverReviewed(id,previous.prepared().policyVersion(),previous.scene().deliveryContent(previous.prepared(),output),
                 json.writeValueAsString(previous.prepared().citations())))store.fail(id,"HISTORY_EXPIRED");
+    }
+
+    private void verifyHistorySource(String owner,Authorized a,String conversation){
+        if(a.scene().historySourceCheck(a.resolved())&&
+                !a.scene().historyReadable(owner,a.resolved(),store.reviewedVersions(owner,conversation)))
+            throw CourseAccess.notFound();
     }
 
     private Preparation prepareCurrent(String id){
@@ -163,10 +181,6 @@ public class GeneralAiAdapter implements AiSceneAdapter {
             var user=users.findActiveIdentityById(owner).orElse(null);
             if(user==null)return rejected("MEMBERSHIP_REVOKED");
             var a=owned(user,r,true);
-            // Lock the active account after resolving the business object, then recheck its role.
-            if(jdbc.queryForList("SELECT id FROM users WHERE id=? AND status='active' FOR SHARE",String.class,owner).isEmpty())
-                return rejected("MEMBERSHIP_REVOKED");
-            verifyCurrentRole(owner,a.scene(),a.resolved());
             if(!a.resolved().active())return rejected("OFFERING_ARCHIVED");
             if(!a.scene().dataApproved()||!a.scene().actions().contains(r.get("action")))return rejected("POLICY_REJECTED");
             if(!provider.available())return rejected("PROVIDER_UNAVAILABLE");
@@ -180,6 +194,12 @@ public class GeneralAiAdapter implements AiSceneAdapter {
                 }
             }
             var p=a.scene().prepare(owner,a.resolved(),(String)r.get("action"),question,history,true);
+            verifyHistorySource(owner,a,(String)r.get("conversation_id"));
+            // Keep domain snapshot locks before the account lock (admission uses the same order).
+            // The account/role is revalidated before any context leaves this short transaction.
+            if(jdbc.queryForList("SELECT id FROM users WHERE id=? AND status='active' FOR SHARE",String.class,owner).isEmpty())
+                return rejected("MEMBERSHIP_REVOKED");
+            verifyCurrentRole(owner,a.scene(),a.resolved());
             return new Preparation(new Execution(a.scene(),p),null);
         }catch(GeneralAiScene.ContextChanged changed){
             return rejected("POLICY_REJECTED");

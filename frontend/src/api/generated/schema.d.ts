@@ -1449,7 +1449,7 @@ export interface paths {
         };
         /**
          * getAiCapabilities
-         * @description 根据业务引用返回可用性。未开放的场景不读取对象或发送数据。作业已归档或策略禁用时仍可依法读取历史；课程场景需具体教学班访问权、已发布章节及可读资源；评价复盘仅本人已发布评价且仍有教学班访问权。归档教学班只读。学生首页仅本人。新场景生成须独立外发批准及 Provider 可用。
+         * @description 根据业务引用返回可用性。未开放的场景不读取对象或发送数据。作业已归档或策略禁用时仍可依法读取历史；课程场景需具体教学班访问权、已发布章节及可读资源；评价复盘仅本人已发布评价且仍有教学班访问权；学习记录仅本人总览或授权教学班。归档教学班只读。学生首页仅本人。新场景生成须独立外发批准及 Provider 可用。
          */
         get: operations["getAiCapabilities"];
         put?: never;
@@ -1469,13 +1469,13 @@ export interface paths {
         };
         /**
          * listAiConversations
-         * @description 按授权业务作用域分页读取会话。首页按本人唯一作用域，课程、章节、资源及每份本人已发布评价为独立规范作用域；未开放场景返回 AI_DISABLED。
+         * @description 按授权业务作用域分页读取会话。首页与学习记录总览分别按本人唯一作用域，课程、章节、资源、每份本人已发布评价及指定教学班学习记录为独立规范作用域；未开放场景返回 AI_DISABLED。
          */
         get: operations["listAiConversations"];
         put?: never;
         /**
          * createAiConversation
-         * @description 创建新会话；历史恢复使用列表返回的引用。首页、课程与已发布评价复盘场景须当前可生成，未开放或资料外发未批准返回 AI_DISABLED。
+         * @description 创建新会话；历史恢复使用列表返回的引用。首页、课程、已发布评价复盘与学习记录场景须当前可生成，未开放或资料外发未批准返回 AI_DISABLED。
          */
         post: operations["createAiConversation"];
         delete?: never;
@@ -1493,13 +1493,13 @@ export interface paths {
         };
         /**
          * listAiMessages
-         * @description 本人会话消息按序号升序；到期正文不可读。
+         * @description 本人会话消息按序号升序；到期正文不可读。学习记录总览的保留回复所绑定可读成员集合变化时不可继续读取旧会话（404），可新建当前会话。
          */
         get: operations["listAiMessages"];
         put?: never;
         /**
          * sendAiMessage
-         * @description 提交作业辅导或已开放的课程学习/首页规划/评价复盘请求，复用共同用户额度与规范作用域单在途规则。课程仅 ask/explain，同一教学班三种课程作用域共享每日额度；首页仅 ask/plan，按本人单独日额度；已发布评价仅 ask/review，按本人和评价独立日额度，仅当前评价的有限维度和文字反馈，不读取分数或作答。三者均不接受实际尝试或工作区版本的非空值。已有同作用域在途请求时通过 pendingRequestRef 恢复轮询。
+         * @description 提交作业辅导或已开放的课程学习/首页规划/评价复盘/学习记录请求，复用共同用户额度与规范作用域单在途规则。课程仅 ask/explain，同一教学班三种课程作用域共享每日额度；首页仅 ask/plan；已发布评价仅 ask/review；学习记录仅 ask/interpret/suggest，按本人总览或教学班分别限制每日额度，只解释当前有限规则状态与复习建议，不读取原始记录或概率。非作业场景均不接受实际尝试或工作区版本的非空值。已有同作用域在途请求时通过 pendingRequestRef 恢复轮询。
          */
         post: operations["sendAiMessage"];
         delete?: never;
@@ -1517,7 +1517,7 @@ export interface paths {
         };
         /**
          * getAiRequest
-         * @description 查询本人原请求；保留真实 queued/running/completed/fallback/failed 状态。
+         * @description 查询本人原请求；保留真实 queued/running/completed/fallback/failed 状态；学习记录总览保留回复所绑定可读成员集合变化时返回 404。
          */
         get: operations["getAiRequest"];
         put?: never;
@@ -3094,7 +3094,7 @@ export interface components {
         /** @enum {string} */
         AiScopeType: "studentHome" | "courseOffering" | "courseChapter" | "courseResource" | "assignmentWork" | "publishedReview" | "studentRecords" | "studentRecordsSummary" | "teacherOfferingAnalytics";
         /**
-         * @description 仅 capabilities 明确返回的 action 可用；作业仅提供既有 ask、concept、next_hint，开放的课程学习仅提供 ask、explain，学生首页仅提供 ask、plan，已发布评价复盘仅提供 ask、review，其余动作保留且未开放。
+         * @description 仅 capabilities 明确返回的 action 可用；作业仅提供既有 ask、concept、next_hint，开放的课程学习仅提供 ask、explain，学生首页仅提供 ask、plan，已发布评价复盘仅提供 ask、review，学习记录仅提供 ask、interpret、suggest。
          * @enum {string}
          */
         AiAction: "ask" | "concept" | "next_hint" | "explain" | "plan" | "review" | "interpret" | "suggest";
@@ -3177,7 +3177,7 @@ export interface components {
             generationPolicyVersion: number | null;
             nextAction: ("try_and_report" | "review_concept" | "request_teacher_help" | "none") | null;
         } & unknown;
-        /** @description 通用结果契约兼容已验收作业结果，保持原终态语义。开放的课程学习、首页规划与评价复盘使用通用存储，作业特有结果字段为 null。 */
+        /** @description 通用结果契约兼容已验收作业结果，保持原终态语义。开放的课程学习、首页规划、评价复盘与学习记录使用通用存储，作业特有结果字段为 null。 */
         AiRequestDTO: {
             requestRef: components["schemas"]["AiReference"];
             conversationRef: components["schemas"]["AiReference"];

@@ -64,12 +64,33 @@ public class KnowledgeService {
     }
     public record Analysis(List<Object> assessments,Object recommendation,int needsPracticeCount) {}
     public Analysis analyze(String student,String offering) {
+        return analyze(student,offering,false);
+    }
+
+    /** Only computed labels and fixed rule-generated advice leave the analytics boundary. */
+    public record AssistantPoint(String title,String state,String freshness) {}
+    public record AssistantRecommendation(String title,String reason) {}
+    public record AssistantSummary(List<AssistantPoint> points,AssistantRecommendation recommendation) {}
+
+    public AssistantSummary assistantSummary(String student,String offering) {
+        var analysis=analyze(student,offering,true);
+        var points=analysis.assessments().stream().map(item->{
+            var row=(Map<?,?>)item;
+            return new AssistantPoint((String)row.get("title"),(String)row.get("assessmentState"),(String)row.get("freshness"));
+        }).toList();
+        AssistantRecommendation recommendation=null;
+        if(analysis.recommendation() instanceof Map<?,?> row)
+            recommendation=new AssistantRecommendation((String)row.get("title"),(String)row.get("reason"));
+        return new AssistantSummary(points,recommendation);
+    }
+
+    private Analysis analyze(String student,String offering,boolean minimal) {
         Instant asOf=clock.instant().truncatedTo(ChronoUnit.MICROS);
         var assessments=new ArrayList<Object>();var candidates=new ArrayList<Map<String,Object>>();int needs=0;
         for(var point:courses.knowledgePoints(offering,null)) {
             var chapter=point.chapterId()==null?null:courses.chapter(point.chapterId());
             if(chapter!=null&&!"published".equals(chapter.status())) continue;
-            var evidence=mapper.recent(student,offering,point.id());
+            var evidence=minimal?mapper.recentForAssistant(student,offering,point.id()):mapper.recent(student,offering,point.id());
             String state=state(evidence,mapper.inProgress(student,offering,point.id())>0);
             if(state.equals("needs_practice")) needs++;
             Instant latest=evidence.isEmpty()?null:evidence.get(0).occurredAt();
@@ -81,7 +102,9 @@ public class KnowledgeService {
                 default->evidence.size()==1&&evidence.get(0).result().equals("meets_expectation")?"已有一次符合要求记录，尚需另一项任务佐证。":"尚无足够教师证据，不能据此判断未掌握。";
             };
             if(freshness.equals("stale")) explanation+=" 当前展示历史证据，请补充近期任务表现。";
-            var view=new LinkedHashMap<String,Object>();view.put("knowledgePointId",point.id());view.put("title",point.title());view.put("assessmentState",state);view.put("ruleVersion","knowledge-v2");view.put("asOf",asOf);view.put("latestEvidenceAt",latest);view.put("evidenceCount",evidence.size());view.put("freshness",freshness);view.put("evidenceIds",evidence.stream().map(Evidence::id).toList());view.put("explanation",explanation);view.put("evidence",evidence);assessments.add(view);
+            var view=new LinkedHashMap<String,Object>();view.put("knowledgePointId",point.id());view.put("title",point.title());view.put("assessmentState",state);view.put("ruleVersion","knowledge-v2");view.put("asOf",asOf);view.put("latestEvidenceAt",latest);view.put("evidenceCount",evidence.size());view.put("freshness",freshness);
+            if(!minimal)view.put("evidenceIds",evidence.stream().map(Evidence::id).toList());
+            view.put("explanation",explanation);if(!minimal)view.put("evidence",evidence);assessments.add(view);
             if(!state.equals("basically_mastered")||freshness.equals("stale")) candidates.add(view);
         }
         candidates.sort(Comparator.<Map<String,Object>,Boolean>comparing(v->!v.get("assessmentState").equals("needs_practice"))
@@ -100,8 +123,11 @@ public class KnowledgeService {
                 default -> " 暂无可提交的新任务或关联讲义，可返回课程查看学习安排。";
             };
             var r=new LinkedHashMap<String,Object>();r.put("knowledgePointId",knowledge);r.put("title",selected.get("title"));r.put("reason",selected.get("explanation")+nextStep);
-            @SuppressWarnings("unchecked") var e=(List<Evidence>)selected.get("evidence");
-            r.put("sourceFeedbackId",e.isEmpty()?null:e.get(0).feedbackId());r.put("evidenceIds",selected.get("evidenceIds"));r.put("target",target);recommendation=r;
+            if(!minimal){
+                @SuppressWarnings("unchecked") var e=(List<Evidence>)selected.get("evidence");
+                r.put("sourceFeedbackId",e.isEmpty()?null:e.get(0).feedbackId());r.put("evidenceIds",selected.get("evidenceIds"));
+            }
+            r.put("target",target);recommendation=r;
         }
         return new Analysis(assessments,recommendation,needs);
     }

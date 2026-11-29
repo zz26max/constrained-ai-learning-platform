@@ -23,6 +23,11 @@ interface GeneralAiScene {
     Prepared prepare(String owner,Resolved resolved,String action,String question,List<String> history,boolean lock);
     /** Some data scopes must use the current snapshot only, not historical assistant text. */
     default boolean outboundHistory(){return true;}
+    /** Aggregate scenes may require a second source-authorization check for a stored reply. */
+    default boolean historySourceCheck(Resolved resolved){return false;}
+    default boolean historyReadable(String owner,Resolved resolved,List<String> reviewedVersions){return true;}
     boolean accepts(Prepared prepared,TutoringProvider.Output output);
+    /** A scene may render trusted deterministic data separately from an approved model suggestion. */
+    default String deliveryContent(Prepared prepared,TutoringProvider.Output output){return output.content();}
     boolean citationVisible(Resolved resolved,String resourceId,boolean lock);
 }

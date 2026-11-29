@@ -69,6 +69,17 @@ class GeneralAiAdapterTest {
         verify(scene,never()).prepare(anyString(),any(),anyString(),anyString(),anyList(),anyBoolean());
         verifyNoInteractions(store,provider);
     }
+    @Test void studentRecordsDisabledOrUnapprovedDoesNotReadKnowledgeContext(){
+        var query=mock(StudentRecordsContextQuery.class);var access=mock(com.learningplatform.modules.courses.service.CourseAccess.class);
+        var store=mock(AiGeneralStore.class);var provider=mock(TutoringProvider.class);when(provider.available()).thenReturn(true);
+        var summary=new AiScopeRef("studentRecordsSummary",null,null);
+        var disabled=adapter(new StudentRecordsScene(query,access,mock(JdbcTemplate.class),false,true),store,provider);
+        assertThat(disabled.capabilities(user,summary)).containsEntry("enabled",false).containsEntry("historyAvailable",false);
+        var unapproved=adapter(new StudentRecordsScene(query,access,mock(JdbcTemplate.class),true,false),store,provider);
+        assertThat(unapproved.capabilities(user,summary)).containsEntry("enabled",false).containsEntry("historyAvailable",true);
+        assertThatThrownBy(()->unapproved.create(user,summary)).isInstanceOfSatisfying(BusinessException.class,e->assertThat(e.getCode()).isEqualTo("AI_DISABLED"));
+        verifyNoInteractions(query,access,store,provider);
+    }
     private GeneralAiAdapter adapter(GeneralAiScene scene,AiGeneralStore store,TutoringProvider provider){
         return new GeneralAiAdapter(List.of(scene),store,mock(AiAdmission.class),mock(UserMapper.class),
                 mock(JdbcTemplate.class),provider,JsonMapper.builder().build());
