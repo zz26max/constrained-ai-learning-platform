@@ -670,7 +670,7 @@ export const useAiStore = defineStore('ai', () => {
       const result = await api.sendMessage(conversationRef, {
         action,
         message: submitted.message.trim(),
-        studentAttempt: submitted.attempt.trim() || null,
+        studentAttempt: current.scopeRef.scopeType === 'assignmentWork' ? submitted.attempt.trim() || null : null,
         workspaceRevision,
       }, { csrfToken: token })
       if (identityGeneration === currentIdentity && uncertainSends.get(currentScope)?.id === uncertain.id) {

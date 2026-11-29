@@ -20,7 +20,7 @@ const query = usePageQuery(async signal => {
 useAiScope(() => {
   const offering = query.data.value?.offering
   return offering && offering.id === route.params['offeringId']
-    ? { scopeRef: { scopeType: 'courseOffering', objectId: offering.id }, title: offering.title, description: '可以询问课程内容与学习安排；不会根据页面内容推断你的掌握程度。' }
+    ? { scopeRef: { scopeType: 'courseOffering', objectId: offering.id }, title: offering.title, description: '围绕已发布课程内容和阅读顺序提问；不会根据页面内容推断你的掌握程度。' }
     : null
 })
 const resume = usePageQuery(async signal => {  const offering = query.data.value?.offering
