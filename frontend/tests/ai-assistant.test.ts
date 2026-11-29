@@ -233,6 +233,34 @@ describe('能力驱动的助手行为', () => {
     expect(query.has('objectId')).toBe(false)
     expect(query.has('offeringId')).toBe(false)
   })
+
+  it('发布评价复盘使用评价 ID 的独立 general 作用域且不提交作答', async () => {
+    const reviewScope = { scopeType: 'publishedReview' as const, objectId: OTHER_ASSIGNMENT }
+    const generalConversation = { ...conversation(), conversationRef: `general:${OTHER_ASSIGNMENT}`, scopeRef: reviewScope }
+    scripted.setHandler(request => {
+      if (request.operationId === 'getAiCapabilities') return okEnvelope({
+        ...capabilities(), scopeRef: reviewScope, allowedActions: ['ask', 'review'], maxHintLevel: null,
+      })
+      if (request.operationId === 'listAiConversations') return okEnvelope({ items: [generalConversation], page: 1, pageSize: 20, total: 1 })
+      return normalResponse(request)
+    })
+    await activate({ scopeRef: reviewScope, title: '教师评价复盘' })
+    wrapper = mount(AiAssistantPanel, { global: { stubs: { RouterLink: true } } })
+    expect(wrapper.find('.ai-attempt').exists()).toBe(false)
+    const action = wrapper.findAll('.ai-quick-actions button').find(button => button.text() === '复盘')
+    expect(action).toBeDefined()
+    await action!.trigger('click')
+    expect(store.activeDraft?.message).toContain('文字反馈')
+    expect(await store.send()).toBe(true)
+    const sent = scripted.requests.find(item => item.operationId === 'sendAiMessage')!
+    expect(sent.path).toContain(encodeURIComponent(generalConversation.conversationRef))
+    expect(JSON.parse(sent.body!)).toMatchObject({ action: 'review', studentAttempt: null, workspaceRevision: null })
+    const cap = scripted.requests.find(item => item.operationId === 'getAiCapabilities')!
+    const query = new URL(cap.path, 'http://localhost').searchParams
+    expect(query.get('scopeType')).toBe('publishedReview')
+    expect(query.get('objectId')).toBe(OTHER_ASSIGNMENT)
+    expect(query.has('offeringId')).toBe(false)
+  })
 })
 
 describe('长对话与请求恢复', () => {

@@ -131,7 +131,7 @@ useAiScope(() => {
   return {
     scopeRef: review ? { scopeType: 'publishedReview', objectId: review.id } : { scopeType: 'assignmentWork', objectId: assignment.id },
     title: review ? '教师评价复盘' : assignment.title,
-    description: review ? '围绕这份已发布评价复盘；不会修改教师给出的评价或成绩。' : '基于作业要求和你的实际尝试给出引导，不直接生成可提交答案。',
+    description: review ? '仅围绕这份已发布评价的维度和文字反馈复盘；不读取分数或作答，不修改评价。请勿粘贴个人信息或作答。' : '基于作业要求和你的实际尝试给出引导，不直接生成可提交答案。',
     citationOfferingId: assignment.offeringId,
     helpAssignmentId: assignment.id,
     hasTeacher: offeringQuery.status.value === 'success' && offeringQuery.data.value?.id === assignment.offeringId ? hasTeacher.value : undefined,
