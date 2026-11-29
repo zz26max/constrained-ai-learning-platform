@@ -290,6 +290,8 @@ R9-C3 使用现有 V25 三表和 `general:` 引用，注册课程学习适配器
 
 学生首页通过同一个 GeneralAiAdapter/GeneralAiWorker 注册 `LEARNING_HOME`，规范键 `LEARNING_HOME` 与 owner 联合隔离，无对象 ID/外键；配置 `AI_STUDENT_HOME_ENABLED`、`AI_STUDENT_HOME_DATA_APPROVED` 默认 false。StudentHomeContextQuery 用参数化窄投影查询 active 学生成员、active 教学班及未提交的 published 任务；仅存在性判定工作区/当前提交，未读取正文或评价/证据。受理与交付使用相同 owner，执行阶段和交付前重新生成有界当前快照：成员及教学班共享锁防止撤权/归档；选中的作业按固定 ID 顺序取排他主键行锁，再重查候选集合和状态。工作区保存与提交采用相同的教学班共享锁 → 作业主键共享锁顺序、等待后重读，避免已选待办的首次保存或提交与最终落盘交错，不改变作业校验及 revision 规则。候选变更拒绝交付；有界快照不等于全站写入冻结。首页不向 Provider 转发历史消息。Provider 通用分支由服务端场景 instruction 驱动，统一 8 字段白名单与单次 HTTP 预留，不为每个场景复制传输代码；原课程及作业的请求、提示和政策保持既有行为。
 
+已发布评价复盘追加 `ASSIGNMENT_REVIEW` 的场景适配器，V25 预留 `feedback_id` 外键与规范键 `ASSIGNMENT_REVIEW:<feedbackId>` 原样复用。PublishedReviewScene 首先按 owner 与 published 确认评价的真实教学班，再复用 CourseAccess 的 active 学生成员授权；读历史与生成均重核。短事务锁序为教学班/本人成员共享锁 → submission 主键共享锁 → feedback 共享锁（与批阅的 submission → feedback 同序），等待后复核目标，生成与交付重新读取 base_version 及有限维度/评语，交付前持有相关行锁。PublishedReviewContextQuery 不复用含分数和作者身份的 DTO，仅投影文字、维度标题、内部版本；不读取 submission 正文、评分值、量表描述或学习证据。PublishedReviewText 保守剔除明确的分数、数字、引用/代码样式并沿用敏感模式摘除，过滤不替代生产外发审批；版本变化或资料变化拒绝交付。既有 Provider 通用 8 字段、不外发历史、单次预留、输出审核和额度不另建。开关 `AI_PUBLISHED_REVIEW_ENABLED` 及独立批准 `AI_PUBLISHED_REVIEW_DATA_APPROVED` 默认 false；不改变教师评价写入、历史快照、审批或作业辅导事务。
+
 预算不建独立计数或锁表：入队的 READ_COMMITTED 短事务先锁定用户行，按本人 `tutoring_requests` 和 `ai_requests` 合计判断每日与最近一分钟额度，分开判断 canonical scope 额度，自然日按北京时间计算；计入 queued/running/completed/fallback，以及调用过供应商的 failed（provider_call_count>0），PROVIDER_UNAVAILABLE / PROVIDER_RESULT_UNKNOWN / INTERNAL_ERROR 不计。新旧 API 均通过同一作业受理服务；事务提交后释放锁，外部调用不在受理事务内。
 
 同一学生在同一作业的所有会话合计只允许一个未完成请求，数据库兜底如下；冲突（1062 命中该索引）返回 `AI_REQUEST_IN_PROGRESS` 与 pendingRequestId，另开会话不能同时拆解答案或跳过累计审核。
