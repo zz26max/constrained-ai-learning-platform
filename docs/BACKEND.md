@@ -286,6 +286,8 @@ ALTER TABLE assignments
 
 R9-C1 引入通用存储 `ai_conversations`、`ai_requests`、`ai_messages`（V25），不修改、回填或双写原 Tutoring 表。通用会话记录 owner、scene、scope 类型与服务端归一作用域；请求与会话按 owner/scope 复合外键绑定，每 owner/scope 一个在途请求；消息按请求/会话复合外键绑定且序号与每请求角色唯一。过期时屏蔽正文及引用，清理保持请求终态和消息顺序。当前公共 API 对新场景默认关闭；通用存储的内部生命周期不等于非作业 Provider 已接通。
 
+R9-C3 使用现有 V25 三表和 `general:` 引用，注册课程学习适配器；规范键分别为课程 offering、offering+chapter、offering+resource，禁止同班不同对象共享会话。课程每日额度按 owner+offering 汇总，不因页面或会话变化增加；全局额度仍由 AiAdmission 跨表串行预留。GeneralAiWorker 单进程单消费者，原子 claim，短事务预备/复核并预留 Provider 调用，外部调用在事务外；课程每个调用预留对应一次 HTTP 请求，不使用旧作业传输层的内部重试。最终交付重新确认授权、资料与策略，使用同事务写完成状态和唯一助手消息。运行中请求重启时标记 PROVIDER_RESULT_UNKNOWN，不重发。过期在读取即隐藏，扫描释放到期在途槽，物理清理仍由 AI_RETENTION_CLEANUP_ENABLED 控制。课程开关与课程资料外发审批独立默认 false，未开放不读取课程对象；批准后只发送允许的当前资料与会话文本，所有内容经敏感片段摘除且不发送 learner/作业数据。作业存储、策略、证据及 worker 不改变。
+
 预算不建独立计数或锁表：入队的 READ_COMMITTED 短事务先锁定用户行，按本人 `tutoring_requests` 和 `ai_requests` 合计判断每日与最近一分钟额度，分开判断 canonical scope 额度，自然日按北京时间计算；计入 queued/running/completed/fallback，以及调用过供应商的 failed（provider_call_count>0），PROVIDER_UNAVAILABLE / PROVIDER_RESULT_UNKNOWN / INTERNAL_ERROR 不计。新旧 API 均通过同一作业受理服务；事务提交后释放锁，外部调用不在受理事务内。
 
 同一学生在同一作业的所有会话合计只允许一个未完成请求，数据库兜底如下；冲突（1062 命中该索引）返回 `AI_REQUEST_IN_PROGRESS` 与 pendingRequestId，另开会话不能同时拆解答案或跳过累计审核。
