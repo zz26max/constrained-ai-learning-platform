@@ -14,7 +14,7 @@
 | [openapi.yaml](openapi.yaml) | 路径、字段、类型、错误与接口实现状态 | 用户授权的维护任务 |
 | [P2 后端联调说明](features/p2-backend-integration.md) | P2 后端范围、依赖、配置、请求示例与前端配合事项 | 后端维护任务 |
 | [课程实验方案](features/experiment-protocol.md) | 对照/消融/小样本用户测试设计、11 项指标、整例评分、题级配对统计与采集边界 | 实验与论文负责人 |
-| [R10-B 实验实施方案](features/r10-b-experiment-plan.md) | E1 人工校准、E2 冻结数据契约与执行门槛、已归档 BKT/knowledge-v2 结果、E3 空白模板和字段来源 | 实验与论文负责人 |
+| [R10-B 实验实施方案与结果](features/r10-b-experiment-plan.md) | E1 三位真人校准、E2 全量本地装置及有限受控模型研究、BKT/knowledge-v2 合成结果、E3 省略与研究局限 | 实验与论文负责人 |
 | [实验语料](features/experiment-corpus/README.md) | E1 固定题目集：40 题（12/12/8/8）、单题格式（金标准行号＋三档问法）与校验规则 | 实验与论文负责人 |
 | [功能地图与 AI 辅导设计](features/feature-map.md) | 学生/教师功能现状与证据、五层机制实现情况、L4 深化方案与缺口清单 | 平台维护任务 |
 | [前端审查修复方案](features/frontend-audit-repair-plan.md) | 全面审查后前端修复的分包顺序、实现边界与验收要求 | 前端维护任务，集成负责人协调共享文档 |
