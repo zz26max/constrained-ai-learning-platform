@@ -17,6 +17,7 @@ import com.learningplatform.common.exception.BusinessException;
 import com.learningplatform.modules.auth.dto.UserDTO;
 import com.learningplatform.modules.courses.dto.AssignmentDTOs.*;
 import com.learningplatform.modules.courses.dto.CourseDTOs.*;
+import com.learningplatform.modules.learner.context.LearnerContextProvider;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -76,6 +77,7 @@ class AnalyticsIntegrationIT {
     @Autowired private DashboardService dashboard;
     @Autowired private TeacherStatsService stats;
     @Autowired private OfferingAnalyticsService analytics;
+    @Autowired private LearnerContextProvider learnerContext;
     @Autowired private org.springframework.test.web.servlet.MockMvc mvc;
     @Autowired private com.learningplatform.modules.auth.service.DatabaseSessionService sessions;
     @Autowired private org.springframework.security.crypto.password.PasswordEncoder passwords;
@@ -156,12 +158,20 @@ class AnalyticsIntegrationIT {
         var o=createOffering();enrollStudent(o.id(),STUDENT);String kp=knowledgePoint(o.id()),sid=submission(o.id(),kp);
         var saved=assignmentService.saveFeedback(TEACHER,sid,feedback(kp,"needs_practice"),"save");
         assertThat(knowledge.analyze(STUDENT.id(),o.id()).needsPracticeCount()).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM knowledge_evidence",Integer.class)).isZero();
+        assertThat(knowledge.assistantSummary(STUDENT.id(),o.id()).points().getFirst().state()).isNotEqualTo("needs_practice");
+        assertThat(learnerContext.forRuleKnowledgePoints(STUDENT,o.id(),STUDENT.id(),List.of(kp)).getFirst().ruleState()).isNotEqualTo("needs_practice");
+        assertThat(analytics.mastery(o.id(),TEACHER).summary().distribution().needsPractice()).isZero();
         assertThat(assignmentService.getFeedbackDraft(TEACHER,sid).feedback().issueTags()).containsExactly("box_model");
         assignmentService.publishFeedback(TEACHER,sid,Map.of("baseVersion",saved.feedback().version()),"publish");
         assignmentService.publishFeedback(TEACHER,sid,Map.of("baseVersion",saved.feedback().version()),"retry");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM knowledge_evidence",Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM knowledge_evidence WHERE student_id=? AND knowledge_point_id=? AND is_current=1",Integer.class,STUDENT.id(),kp)).isEqualTo(1);
         assertThat(knowledge.analyze(STUDENT.id(),o.id()).needsPracticeCount()).isEqualTo(1);
         assertThat(dashboard.getLearningRecords(STUDENT,o.id()).summary().needsPracticeCount()).isEqualTo(1);
+        assertThat(knowledge.assistantSummary(STUDENT.id(),o.id()).points().getFirst().state()).isEqualTo("needs_practice");
+        assertThat(learnerContext.forRuleKnowledgePoints(STUDENT,o.id(),STUDENT.id(),List.of(kp)).getFirst().ruleState()).isEqualTo("needs_practice");
+        assertThat(analytics.mastery(o.id(),TEACHER).summary().distribution().needsPractice()).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM learning_events WHERE type='feedback_published'",Integer.class)).isEqualTo(1);
     }
 
@@ -359,6 +369,15 @@ class AnalyticsIntegrationIT {
         assertThat(item.studentCount()).isEqualTo(4);
         assertThat(item.assessedStudentCount()).isEqualTo(2);
         assertThat(item.masteryRate()).isEqualByComparingTo(new BigDecimal("0.25"));
+        // The same published evidence and workspaces must yield the same four states in every learner view.
+        var expected=Map.of(STUDENT,"basically_mastered",OTHER_STUDENT,"needs_practice",
+                OUTSIDER,"learning",FOURTH_STUDENT,"insufficient_evidence");
+        expected.forEach((owner,state)->{
+            var assessment=(Map<?,?>)knowledge.analyze(owner.id(),o.id()).assessments().getFirst();
+            assertThat(assessment.get("assessmentState")).isEqualTo(state);
+            assertThat(knowledge.assistantSummary(owner.id(),o.id()).points().getFirst().state()).isEqualTo(state);
+            assertThat(learnerContext.forRuleKnowledgePoints(owner,o.id(),owner.id(),List.of(kp)).getFirst().ruleState()).isEqualTo(state);
+        });
     }
 
     @Test void offeringAnalyticsRequireTeacherMembershipAndRealHttpHeaders() throws Exception {

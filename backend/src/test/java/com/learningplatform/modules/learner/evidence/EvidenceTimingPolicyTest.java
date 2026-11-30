@@ -36,6 +36,17 @@ class EvidenceTimingPolicyTest {
     }
 
     @Test
+    void exactAttemptBoundaryRequiresSameRevisionAndNoFutureDelivery() {
+        var e = ev("hinted", 2, 1, T0);
+        assertEquals(EvidenceTimingPolicy.Verdict.H,
+                EvidenceTimingPolicy.classify(e, List.of(assist(1, T0))).verdict());
+        assertEquals("ASSISTANCE_UNCONFIRMED_VERSION",
+                EvidenceTimingPolicy.classify(e, List.of(assist(2, T0))).reason());
+        assertEquals("ASSISTANCE_TIMING_UNVERIFIED",
+                EvidenceTimingPolicy.classify(e, List.of(assist(1, T0.plusNanos(1)))).reason());
+    }
+
+    @Test
     void assistanceFromOtherRevisionIsUnconfirmed() {
         var e = ev("hinted", 2, 2, T0);
         var otherRev = assist(1, T0.minusSeconds(10));

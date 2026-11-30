@@ -18,6 +18,8 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.*;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -44,7 +46,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(properties={"AUTH_INVITE_SIGNING_KEY=test-only-invite-signing-key-at-least-32-characters",
         "AI_WORKER_ENABLED=false","AI_STUDENT_HOME_ENABLED=true","AI_STUDENT_HOME_DATA_APPROVED=true",
-        "AI_COURSE_LEARNING_ENABLED=true","AI_COURSE_MATERIAL_APPROVED=true"})
+        "AI_COURSE_LEARNING_ENABLED=true","AI_COURSE_MATERIAL_APPROVED=true",
+        "AI_DAILY_USER_LIMIT=3","AI_MINUTE_LIMIT=3"})
 @org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 @Testcontainers @Import(StudentHomeLearningIntegrationIT.Config.class)
 @DirtiesContext(classMode=DirtiesContext.ClassMode.AFTER_CLASS)
@@ -170,6 +173,51 @@ class StudentHomeLearningIntegrationIT {
             var x=pool.submit(one);var y=pool.submit(two);gate.countDown();
             assertThat(List.of(x.get(20,TimeUnit.SECONDS),y.get(20,TimeUnit.SECONDS))).containsExactlyInAnyOrder("accepted","AI_REQUEST_IN_PROGRESS");
         }
+    }
+    @ParameterizedTest
+    @ValueSource(booleans={false,true})
+    void concurrentGeneralAndLegacyAdmissionShareLastGlobalSlot(boolean dailyBoundary)throws Exception{
+        String homeC=create(student,home),first=complete(student,homeC);
+        String courseC=create(student,new AiScopeRef("courseOffering",own,null));
+        String second=send(student,courseC,"explain","课程问题");worker.execute(raw(second));
+        assertThat(ai.request(student,first)).containsEntry("status","completed");
+        assertThat(ai.request(student,second)).containsEntry("status","completed");
+        if(dailyBoundary){
+            // Move the two real, completed requests outside the minute window but within this Shanghai day.
+            // Thus only the daily budget, not the minute budget, can reject the second contender.
+            assertThat(jdbc.update("UPDATE ai_requests SET created_at=? WHERE owner_user_id=? AND id IN (?,?)",
+                    ts(NOW.minusSeconds(120)),student.id(),raw(first),raw(second))).isEqualTo(2);
+        }
+        tutoring.updatePolicy(teacher,pending,TutoringRulesTest.policy());
+        String legacyC=(String)tutoring.create(student,Map.of("assignmentId",pending)).get("id");
+        assertThat(totalRequests(student)).isEqualTo(2L);
+        var start=new CountDownLatch(1);var ready=new CountDownLatch(2);
+        try(var pool=Executors.newFixedThreadPool(2)){
+            var general=pool.submit(()->attemptAdmission(ready,start,()->send(student,homeC,"ask","首页建议")));
+            var legacy=pool.submit(()->attemptAdmission(ready,start,()->tutoring.send(student,legacyC,
+                    Map.of("action","ask","content","作业提示"))));
+            try{
+                assertThat(ready.await(5,TimeUnit.SECONDS)).isTrue();
+                start.countDown();
+                assertThat(List.of(general.get(20,TimeUnit.SECONDS),legacy.get(20,TimeUnit.SECONDS)))
+                        .containsExactlyInAnyOrder("accepted","RATE_LIMITED:"+(dailyBoundary?"daily":"minute"));
+            }finally{start.countDown();}
+        }
+        assertThat(totalRequests(student)).isEqualTo(3L);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ai_requests WHERE owner_user_id=? AND status='queued'",
+                Long.class,student.id())+jdbc.queryForObject("SELECT COUNT(*) FROM tutoring_requests WHERE student_id=? AND status='queued'",
+                Long.class,student.id())).isEqualTo(1L);
+        assertThat(provider.calls).isEqualTo(2); // Admission alone never calls a Provider.
+    }
+    private String attemptAdmission(CountDownLatch ready,CountDownLatch start,Runnable send)throws InterruptedException{
+        ready.countDown();
+        if(!start.await(10,TimeUnit.SECONDS))throw new IllegalStateException("admission start timeout");
+        try{send.run();return "accepted";}
+        catch(BusinessException e){return e.getCode()+":"+e.getDetails().get("scope");}
+    }
+    private long totalRequests(UserDTO owner){
+        return jdbc.queryForObject("SELECT COUNT(*) FROM ai_requests WHERE owner_user_id=?",Long.class,owner.id())
+                +jdbc.queryForObject("SELECT COUNT(*) FROM tutoring_requests WHERE student_id=?",Long.class,owner.id());
     }
     @Test void revokedMembershipBeforeNextRequestDoesNotResendHistoricalSummary(){
         String c=create(student,home);complete(student,c);assertThat(material()).contains("HOME_PENDING");

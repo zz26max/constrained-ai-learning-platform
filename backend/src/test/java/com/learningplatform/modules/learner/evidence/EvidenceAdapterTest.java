@@ -94,6 +94,24 @@ class EvidenceAdapterTest {
     }
 
     @Test
+    void availabilityIncludesExactResolutionBoundaryButOrderingUsesAttemptTime() {
+        var earlierAttempt = new EvidenceRecord("early", "s1", "o1", "kp1", "a1", 1,
+                "correct", "unassisted", "test", 0, "resolved", true,
+                T0.plusSeconds(10), T0.plusSeconds(70), T0.plusSeconds(100));
+        var laterAttempt = rec("later", "wrong", "unassisted", 0, true, 2, 30);
+        var records = List.of(laterAttempt, earlierAttempt);
+        var justBefore = EvidenceAdapter.adapt(records, List.of(), T0.plusSeconds(100).minusNanos(1));
+        assertEquals(List.of("later"), justBefore.observations().stream().map(BktObservation::evidenceId).toList());
+        assertEquals("early", justBefore.excluded().getFirst().evidenceId());
+        assertEquals("NOT_YET_AVAILABLE_AT_AS_OF", justBefore.excluded().getFirst().reason());
+
+        var exact = EvidenceAdapter.adapt(records, List.of(), T0.plusSeconds(100));
+        assertEquals(List.of("early", "later"), exact.observations().stream().map(BktObservation::evidenceId).toList());
+        assertTrue(exact.excluded().isEmpty());
+        assertEquals(T0.plusSeconds(100), earlierAttempt.availableAt());
+    }
+
+    @Test
     void deterministicOrdering() {
         var input = List.of(
                 rec("e3", "correct", "unassisted", 0, true, 3, 20),
