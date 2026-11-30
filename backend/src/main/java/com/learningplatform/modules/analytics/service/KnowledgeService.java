@@ -140,6 +140,22 @@ public class KnowledgeService {
         }
         return inProgress?"learning":"insufficient_evidence";
     }
+
+    /** Current-version, teacher-confirmed issue signals only; active cohort distinct union across published tasks. */
+    public record AssistantIssue(String tag,int confirmedStudents) {}
+    public List<AssistantIssue> assistantConfirmedIssues(String offering,List<String> publishedAssignments,Set<String> activeStudents){
+        var config=tags.configuration(offering);
+        int current=((Number)config.get("version")).intValue();
+        var configured=new HashSet<String>();
+        for(Object item:(List<?>)config.get("items"))configured.add((String)((Map<?,?>)item).get("tag"));
+        var byTag=new TreeMap<String,Set<String>>();
+        for(String assignment:publishedAssignments)for(var row:mapper.confirmed(assignment)){
+            String tag=(String)row.get("tag"),student=(String)row.get("studentId");
+            if(configured.contains(tag)&&activeStudents.contains(student)&&row.get("version") instanceof Number n&&n.intValue()==current)
+                byTag.computeIfAbsent(tag,ignored->new HashSet<>()).add(student);
+        }
+        return byTag.entrySet().stream().map(e->new AssistantIssue(e.getKey(),e.getValue().size())).toList();
+    }
     @SuppressWarnings("unchecked")
     public List<Object> commonIssues(String assignment,String offering) {
         var config=tags.configuration(offering);int current=((Number)config.get("version")).intValue();

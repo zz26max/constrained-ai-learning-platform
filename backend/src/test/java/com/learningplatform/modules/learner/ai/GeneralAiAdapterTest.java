@@ -80,6 +80,15 @@ class GeneralAiAdapterTest {
         assertThatThrownBy(()->unapproved.create(user,summary)).isInstanceOfSatisfying(BusinessException.class,e->assertThat(e.getCode()).isEqualTo("AI_DISABLED"));
         verifyNoInteractions(query,access,store,provider);
     }
+    @Test void teacherAnalyticsDisabledDoesNotReadAnyClass(){
+        var query=mock(TeacherAnalyticsContextQuery.class);var access=mock(com.learningplatform.modules.courses.service.CourseAccess.class);
+        var provider=mock(TutoringProvider.class);var store=mock(AiGeneralStore.class);
+        var teacher=new UserDTO(user.id(),user.username(),user.displayName(),List.of("teacher"));
+        var disabled=adapter(new TeacherAnalyticsScene(query,access,mock(JdbcTemplate.class),false,true),store,provider);
+        assertThat(disabled.capabilities(teacher,new AiScopeRef("teacherOfferingAnalytics",offering,null)))
+                .containsEntry("enabled",false).containsEntry("historyAvailable",false);
+        verifyNoInteractions(query,access,store,provider);
+    }
     private GeneralAiAdapter adapter(GeneralAiScene scene,AiGeneralStore store,TutoringProvider provider){
         return new GeneralAiAdapter(List.of(scene),store,mock(AiAdmission.class),mock(UserMapper.class),
                 mock(JdbcTemplate.class),provider,JsonMapper.builder().build());

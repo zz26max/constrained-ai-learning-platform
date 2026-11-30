@@ -1,13 +1,9 @@
 package com.learningplatform.modules.learner.ai;
 
 import com.learningplatform.modules.analytics.service.KnowledgeService;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HexFormat;
 import java.util.List;
+import static com.learningplatform.modules.learner.ai.AiSnapshotLocks.digest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -107,16 +103,10 @@ final class StudentRecordsContextQuery {
     }
     // Table/condition strings are private constants at call sites, never provided by a client.
     private List<String> ids(String table,String where,Object... args){
-        var rows=jdbc.queryForList("SELECT id FROM "+table+" WHERE "+where+" ORDER BY id LIMIT "+(MAX_INPUT_ROWS+1),String.class,args);
-        if(rows.size()>MAX_INPUT_ROWS)throw new GeneralAiScene.ContextChanged();
-        return rows;
+        return AiSnapshotLocks.ids(jdbc,table,where,MAX_INPUT_ROWS,args);
     }
     private void lockRows(String table,List<String> ids,boolean exclusive){
-        if(ids.isEmpty())return;
-        var rows=jdbc.queryForList("SELECT id FROM "+table+" FORCE INDEX (PRIMARY) WHERE id IN ("+
-                String.join(",",Collections.nCopies(ids.size(),"?"))+") ORDER BY id FOR "+(exclusive?"UPDATE":"SHARE"),
-                String.class,ids.toArray());
-        if(!ids.equals(rows))throw new GeneralAiScene.ContextChanged();
+        AiSnapshotLocks.lockRows(jdbc,table,ids,exclusive);
     }
     private static String state(String value){return switch(value){
         case "basically_mastered"->"基本掌握";
@@ -131,8 +121,4 @@ final class StudentRecordsContextQuery {
         case "none"->"暂无";
         default->throw new GeneralAiScene.ContextChanged();
     };}
-    private static String digest(String value){
-        try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8))).substring(0,32);}
-        catch(NoSuchAlgorithmException e){throw new IllegalStateException(e);}
-    }
 }

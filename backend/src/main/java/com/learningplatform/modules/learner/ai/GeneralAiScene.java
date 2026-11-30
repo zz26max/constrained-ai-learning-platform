@@ -10,8 +10,12 @@ interface GeneralAiScene {
     /** A changed candidate set cannot safely produce a stable execution snapshot. */
     final class ContextChanged extends RuntimeException {}
     record Resolved(AiGeneralStore.Scope scope, boolean active) {}
-    record Prepared(String policyVersion, TutoringProvider.Context context, List<Map<String,Object>> citations) {
-        public Prepared { citations=List.copyOf(citations); }
+    record Prepared(String policyVersion, TutoringProvider.Context context, List<Map<String,Object>> citations,
+                    List<String> localMaterials) {
+        public Prepared { citations=List.copyOf(citations); localMaterials=List.copyOf(localMaterials); }
+        public Prepared(String policyVersion,TutoringProvider.Context context,List<Map<String,Object>> citations){
+            this(policyVersion,context,citations,List.of());
+        }
     }
     AiScenario scenario();
     boolean opened();
