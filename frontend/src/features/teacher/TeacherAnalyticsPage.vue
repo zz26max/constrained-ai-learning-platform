@@ -11,7 +11,7 @@ const id = computed(() => {
   return typeof value === 'string' && isUuid(value) ? value : ''
 })
 const valid = computed(() => id.value !== '')
-useAiScope(() => valid.value ? { scopeRef: { scopeType: 'teacherOfferingAnalytics', objectId: id.value }, title: '学习分析', description: '分析只依据本教学班已发生的平台行为和已发布评价。' } : null)
+useAiScope(() => valid.value ? { scopeRef: { scopeType: 'teacherOfferingAnalytics', objectId: id.value }, title: '学习分析', description: '仅使用通过小样本抑制的班级摘要，提供教学建议；问题转为受控分析意图，不发送原文或逐人记录。' } : null)
 </script>
 
 <template>

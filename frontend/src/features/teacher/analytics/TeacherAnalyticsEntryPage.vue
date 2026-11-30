@@ -32,7 +32,7 @@ const selection = computed(() => {
 
 watch(() => auth.identity?.id, () => { void options.load() }, { immediate: true })
 useAiScope(() => selection.value.state === 'selected'
-  ? { scopeRef: { scopeType: 'teacherOfferingAnalytics', objectId: selection.value.id }, title: '学习分析', description: '分析只依据本教学班已发生的平台行为和已发布评价。' }
+  ? { scopeRef: { scopeType: 'teacherOfferingAnalytics', objectId: selection.value.id }, title: '学习分析', description: '仅使用通过小样本抑制的班级摘要，提供教学建议；问题转为受控分析意图，不发送原文或逐人记录。' }
   : null)
 
 function update(patch: Record<string, string>): void {

@@ -293,6 +293,35 @@ describe('能力驱动的助手行为', () => {
     expect(query.has('offeringId')).toBe(false)
   })
 
+  it('教师分析使用授权班级作用域及课堂建议，不提交作业上下文', async () => {
+    useAuthStore().$patch({ identity: { ...DEMO_USER, roles: ['teacher'] } })
+    const teacherScope = { scopeType: 'teacherOfferingAnalytics' as const, objectId: OFFERING }
+    const generalConversation = { ...conversation(), conversationRef: `general:${OFFERING}`, scopeRef: teacherScope }
+    scripted.setHandler(request => {
+      if (request.operationId === 'getAiCapabilities') return okEnvelope({
+        ...capabilities(), scopeRef: teacherScope, allowedActions: ['ask', 'interpret', 'suggest'], maxHintLevel: null,
+      })
+      if (request.operationId === 'listAiConversations') return okEnvelope({ items: [generalConversation], page: 1, pageSize: 20, total: 1 })
+      return normalResponse(request)
+    })
+    await activate({ scopeRef: teacherScope, title: '教师分析' })
+    wrapper = mount(AiAssistantPanel, { global: { stubs: { RouterLink: true } } })
+    expect(wrapper.find('.ai-attempt').exists()).toBe(false)
+    await wrapper.findAll('.ai-quick-actions button').find(button => button.text() === '分析')!.trigger('click')
+    expect(store.activeDraft?.message).toContain('班级可用聚合摘要')
+    store.setDraft({ message: '' })
+    await wrapper.findAll('.ai-quick-actions button').find(button => button.text() === '建议')!.trigger('click')
+    expect(store.activeDraft?.message).toContain('课堂复习活动')
+    expect(await store.send()).toBe(true)
+    const sent = scripted.requests.find(item => item.operationId === 'sendAiMessage')!
+    expect(JSON.parse(sent.body!)).toMatchObject({ action: 'suggest', studentAttempt: null, workspaceRevision: null })
+    const cap = scripted.requests.find(item => item.operationId === 'getAiCapabilities')!
+    const query = new URL(cap.path, 'http://localhost').searchParams
+    expect(query.get('scopeType')).toBe('teacherOfferingAnalytics')
+    expect(query.get('objectId')).toBe(OFFERING)
+    expect(query.has('offeringId')).toBe(false)
+  })
+
   it('旧总览不可读时新会话建立完成之前禁用草稿编辑，完成后可发送', async () => {
     const recordsScope = { scopeType: 'studentRecordsSummary' as const }
     const oldConversation = { ...conversation(), conversationRef: `general:${OTHER_ASSIGNMENT}`, scopeRef: recordsScope }
