@@ -1,6 +1,6 @@
 # R10-B 实验实施方案（E1 校准 · E2 消融 · BKT 结果整理 · E3 准备）
 
-> 唯一开发工作区 `worktrees/lms-ui-ai-integration`；正式基线见 [STATUS](../STATUS.md) §0。
+> 唯一开发工作区 `01-主项目-个性化学习平台`；正式基线和工作区入口以 [STATUS](../STATUS.md) §0 为准。
 > 指标定义见 [experiment-protocol.md](experiment-protocol.md)。本文记录方案、历史已验收结果与实际门禁，不将模拟夹具、未执行实验或未采集数据写成正式结果。
 
 ## 0. 本轮证据边界
