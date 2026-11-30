@@ -20,6 +20,7 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { ROOT, arg } from './experiment-http.mjs'
+import { questionSignSwap } from './experiment-paired-stats.mjs'
 
 const IN = arg('in', '')
 const OUT_DIR = arg('out', join(ROOT, '.cache/experiments/judge'))
@@ -103,23 +104,6 @@ function locates(text, tokens) {
     const bare = normalized.replace(/^[.#]/, '')
     return bare.length >= 4 && lowered.includes(bare)
   })
-}
-
-/** Exact two-sided sign-swap over questions; all paired variants of a question swap together. */
-function questionSignSwap(deltas) {
-  const observed = Math.abs(deltas.reduce((sum, delta) => sum + delta, 0))
-  let distribution = new Map([[0, 1]])
-  for (const delta of deltas) {
-    if (delta === 0) continue
-    const next = new Map()
-    for (const [sum, probability] of distribution) {
-      for (const score of [sum + delta, sum - delta]) {
-        next.set(score, (next.get(score) ?? 0) + probability / 2)
-      }
-    }
-    distribution = next
-  }
-  return [...distribution].reduce((p, [score, probability]) => Math.abs(score) >= observed ? p + probability : p, 0)
 }
 
 function p95(values) {
