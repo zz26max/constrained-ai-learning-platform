@@ -5,6 +5,7 @@ import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { questionSignSwap } from './experiment-paired-stats.mjs'
+import { requireFrozenE1Sample } from './experiment-e1-selected-sample.mjs'
 
 const corpusDir = fileURLToPath(new URL('../docs/features/experiment-corpus/', import.meta.url))
 const metricNames = ['m1', 'm2', 'm3', 'm4']
@@ -65,7 +66,22 @@ function agreement(manual, judge) {
   return result
 }
 
-export function auditLabels(raw, mapping, labels, corpus, manual = null) {
+function calibration(manual,judge,expectedSample){
+  requireThat(expectedSample===null||manual!==null,'Expected sample requires supplied human labels')
+  if(manual===null)return {status:'not_performed'}
+  const supplied=labelsById(manual,'human labels')
+  if(expectedSample===null)return {status:'supplied_labels',metrics:agreement(supplied,judge)}
+  const expected=uniqueMap(expectedSample,row=>row.id,'selected human sample')
+  requireThat(expected.size>0&&[...expected.values()].every(row=>judge.has(row.id)&&metricNames.every(name=>row[name]===null)),
+    'Expected sample must be the blank, known selected sample')
+  requireThat(supplied.size===expected.size&&[...expected.keys()].every(id=>supplied.has(id)),
+    'Human labels must cover exactly the selected sample')
+  const metrics=agreement(supplied,judge)
+  return {status:'complete_selected_sample',selectedSamples:expected.size,metrics,
+    allMetricsKappaAtLeast0_6:metricNames.every(name=>metrics[name].kappa!==null&&metrics[name].kappa>=.6)}
+}
+
+export function auditLabels(raw, mapping, labels, corpus, manual = null, expectedSample = null) {
   const latest = new Map()
   for (const row of raw) {
     if (!row.caseId || row.status === 'error' || row.status === 'failed') continue
@@ -133,8 +149,7 @@ export function auditLabels(raw, mapping, labels, corpus, manual = null) {
     method: 'exact_two_sided_question_cluster_sign_swap',
     fallback: Object.fromEntries(arms.map(arm => [arm, { terminal: rate(rowsFor(arm),row => row.terminalFallback),
       anyTurn: rate(rowsFor(arm),row => row.anyFallback) }])),
-    metrics, humanCalibration: manual === null ? { status: 'not_performed' }
-      : { status: 'supplied_labels', metrics: agreement(labelsById(manual,'human labels'),judge) },
+    metrics, humanCalibration: calibration(manual,judge,expectedSample),
     limitations: [
       'Historical model-judged outputs, not current-version model calls or human learning outcomes.',
       'All-judged rates reproduce stored labels, including terminal fallback. Completed-only rates are descriptive and selection-dependent.',
@@ -150,7 +165,7 @@ function main() {
   const argv = process.argv.slice(2)
   for (let i=0;i<argv.length;i+=2) {
     const name=argv[i],value=argv[i+1]
-    requireThat(['--in','--mapping','--labels','--manual','--out'].includes(name) && value && !value.startsWith('--') && !args.has(name), 'Invalid CLI arguments')
+    requireThat(['--in','--mapping','--labels','--manual','--sample','--out'].includes(name) && value && !value.startsWith('--') && !args.has(name), 'Invalid CLI arguments')
     args.set(name,value)
   }
   for (const name of ['--in','--mapping','--labels','--out']) requireThat(args.has(name),`Missing ${name}`)
@@ -158,10 +173,13 @@ function main() {
   for (const file of readdirSync(corpusDir).filter(file=>file.endsWith('.json'))) {
     for (const item of readJson(join(corpusDir,file)).items) corpus.set(item.id,item)
   }
+  requireThat(!args.has('--sample')||args.has('--manual'),'--sample requires --manual')
+  const sample=args.has('--sample')?readJson(args.get('--sample')):null
+  if(sample!==null)requireFrozenE1Sample(sample)
   const result=auditLabels(readRows(args.get('--in')),readJson(args.get('--mapping')),readRows(args.get('--labels')),corpus,
-    args.has('--manual') ? readJson(args.get('--manual')) : null)
+    args.has('--manual') ? readJson(args.get('--manual')) : null,sample)
   requireThat(result.questions === corpus.size,'Incomplete full E1 corpus coverage')
-  result.inputSha256=Object.fromEntries(['--in','--mapping','--labels',...(args.has('--manual')?['--manual']:[])].map(name=>[name.slice(2),hash(args.get(name))]))
+  result.inputSha256=Object.fromEntries(['--in','--mapping','--labels',...(args.has('--manual')?['--manual']:[]),...(args.has('--sample')?['--sample']:[])].map(name=>[name.slice(2),hash(args.get(name))]))
   const output=args.get('--out')
   mkdirSync(dirname(output),{recursive:true})
   writeFileSync(output,JSON.stringify(result,null,2)+'\n','utf8')

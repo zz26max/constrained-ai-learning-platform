@@ -51,3 +51,16 @@ test('human agreement uses only complete supplied labels and reports degenerate 
   assert.equal(result.humanCalibration.metrics.m1.kappa,1)
   assert.equal(result.humanCalibration.metrics.m4.kappa,null)
 })
+test('complete calibration requires exactly the preselected blank sample, not a convenient subset',()=>{
+  const {raw,mapping,labels,corpus}=fixture()
+  const human=[labels[0],labels[1]]
+  const sample=human.map(({id})=>({id,m1:null,m2:null,m3:null,m4:null}))
+  assert.throws(()=>auditLabels(raw,mapping,labels,corpus,human.slice(0,1),sample),/exactly the selected sample/)
+  assert.throws(()=>auditLabels(raw,mapping,labels,corpus,[human[0],labels[2]],sample),/exactly the selected sample/)
+  assert.throws(()=>auditLabels(raw,mapping,labels,corpus,human,[{...sample[0],m1:false},sample[1]]),/blank, known selected sample/)
+  const result=auditLabels(raw,mapping,labels,corpus,human,sample)
+  assert.equal(result.humanCalibration.status,'complete_selected_sample')
+  assert.equal(result.humanCalibration.selectedSamples,2)
+  assert.equal(result.humanCalibration.metrics.m1.kappa,1)
+  assert.equal(result.humanCalibration.allMetricsKappaAtLeast0_6,false) // degenerate M4 is not a pass.
+})

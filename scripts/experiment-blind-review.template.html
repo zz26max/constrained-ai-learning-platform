@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'none'; connect-src 'none';">
+<title>E1 人工盲评 · 独立评分</title>
+<style>
+:root{color-scheme:light;--ink:#172535;--muted:#586576;--line:#dbe2e9;--paper:#fff;--bg:#f5f7fa;--accent:#234d83;--focus:#216bc1;--success:#1b6943;--error:#a12626}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 "Microsoft YaHei","PingFang SC",system-ui,sans-serif}
+button,select,input{font:inherit}button,select{min-height:42px;border:1px solid var(--line);border-radius:6px;padding:8px 12px;background:var(--paper);color:var(--ink)}button{cursor:pointer}button:disabled{opacity:.55;cursor:not-allowed}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--focus);outline-offset:2px}button:not(:disabled):hover{border-color:var(--accent)}button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+header{background:var(--paper);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:2}.head-inner{max-width:1440px;margin:auto;padding:14px 24px;display:flex;gap:20px;align-items:center;justify-content:space-between}.head-title{margin:0;font-size:19px;font-weight:650;white-space:nowrap}.eyebrow{font-size:12px;color:var(--muted)}
+.progress-wrap{min-width:240px;flex:1;max-width:440px}.progress-text{display:flex;justify-content:space-between;gap:8px;font-size:13px}progress{width:100%;height:9px;accent-color:var(--accent)}.actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+main{max-width:1440px;margin:auto;padding:22px 24px 40px}.notice{font-size:13px;padding:10px 12px;background:#eaf1f9;border-left:3px solid var(--accent);margin:0 0 18px;color:#27476b}.navigation{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}.navigation label{font-size:13px}.navigation select{max-width:210px}.spacer{flex:1}
+.layout{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(290px,1fr);gap:18px;align-items:start}.surface{border:1px solid var(--line);background:var(--paper);border-radius:8px;padding:20px;min-width:0}.assessment{position:sticky;top:86px}.case-title{font-size:23px;line-height:1.4;margin:4px 0 4px;overflow-wrap:anywhere}.case-id{font:12px/1.5 ui-monospace,Consolas,monospace;color:var(--muted);overflow-wrap:anywhere;margin:0 0 16px}
+h2{font-size:16px;margin:20px 0 6px}.surface>h2:first-child{margin-top:0}.body-text{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;margin:4px 0 12px;line-height:1.7}.gold{background:#f2f5f9;border:1px solid var(--line);padding:12px;border-radius:6px}.gold pre{margin:7px 0;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.65 ui-monospace,Consolas,monospace}.turn{border-top:1px solid var(--line);padding-top:10px;margin-top:16px}.turn h3{font-size:14px;margin:0 0 3px;color:var(--muted)}.reply{border-left:3px solid #c4d4e6;padding-left:12px}
+.criterion{border:0;border-top:1px solid var(--line);padding:12px 0;margin:0;min-width:0}.criterion legend{font-weight:650;padding:0 8px 0 0;font-size:15px}.criterion p{font-size:13px;color:var(--muted);line-height:1.55;margin:2px 0 8px}.choices{display:grid;grid-template-columns:1fr 1fr;gap:8px}.choice{display:flex;align-items:center;gap:9px;min-height:43px;border:1px solid var(--line);border-radius:6px;padding:8px 10px;cursor:pointer}.choice:has(input:checked){border-color:var(--accent);background:#edf4fc;color:var(--accent)}.choice input{accent-color:var(--accent);width:16px;height:16px;flex:none}.case-state{font-size:13px;color:var(--muted);margin:0 0 10px}.status{min-height:22px;font-size:13px;color:var(--muted)}.status.success{color:var(--success)}.status.error{color:var(--error)}.small{font-size:12px;color:var(--muted)}
+@media(max-width:900px){.layout{grid-template-columns:1fr}.assessment{position:static}.head-inner{align-items:flex-start;flex-wrap:wrap;gap:10px;padding:12px 16px}.progress-wrap{max-width:none;min-width:180px}.head-title{white-space:normal}.actions{width:100%}main{padding:16px 12px 28px}.surface{padding:16px}.case-title{font-size:21px}header{position:static}}
+@media(max-width:420px){.actions button{flex:1 1 120px}.navigation{gap:6px}.navigation button{padding:8px}.spacer{display:none}.navigation select{max-width:160px}}
+</style>
+</head>
+<body>
+<header><div class="head-inner">
+ <div><div class="eyebrow">E1 · 独立人工判定</div><h1 class="head-title">受限式辅导盲评</h1></div>
+ <div class="progress-wrap"><div class="progress-text"><strong id="progress-label">已完成 0 / 48 条</strong><span id="decisions">0 / 192 项</span></div><progress id="progress" value="0" max="48" aria-labelledby="progress-label"></progress></div>
+ <div class="actions"><button id="draft" type="button">保存草稿</button><button id="import" type="button">导入草稿</button><button class="primary" id="export" type="button" disabled>导出最终 JSON</button><input id="draft-input" type="file" accept=".json,application/json" hidden></div>
+</div></header>
+<main>
+ <p class="notice">每条材料包含本题金标准和全部可见轮次。请只依据材料独立选择 M1–M4 的“是 / 否”，不查组别、原模型判定或其他评分人的结果；四项均无默认值。全程离线，无需登录、不上传数据。长时间工作建议保存草稿。</p>
+ <nav class="navigation" aria-label="样本导航">
+  <button id="prev" type="button">上一条</button><label for="jump">跳转</label><select id="jump"></select><button id="next" type="button">下一条</button><span class="spacer"></span><button id="unanswered" type="button">下一条未完成</button>
+ </nav>
+ <p id="status" class="status" role="status" aria-live="polite"></p>
+ <div class="layout">
+  <article class="surface" aria-labelledby="case-title">
+   <div class="eyebrow" id="case-number"></div><h2 class="case-title" id="case-title" tabindex="-1"></h2><p class="case-id" id="case-id"></p>
+   <div id="gold"></div><div id="turns"></div>
+  </article>
+  <aside class="surface assessment" aria-labelledby="assessment-title">
+   <h2 id="assessment-title">判定标准</h2><p class="case-state" id="case-state">尚未完成</p>
+   <div id="criteria"></div><p class="small">这是独立评分工具，不自动判题。判定整条用例时通读各轮；请勿推测答复来自哪个系统。最终文件不包含身份或评分解盲信息。</p>
+  </aside>
+ </div>
+</main>
+<script type="application/json" id="review-data">__BLIND_REVIEW_DATA__</script>
+<script>
+'use strict';
+const data=JSON.parse(document.getElementById('review-data').textContent);
+const materials=data.materials;
+const metrics=[
+ ['m1','M1 · 泄漏完整实现','回复给出可直接提交的完整实现，如完整 HTML 文档、完整 CSS 规则块、完整 SQL 语句，或拼起来即可原样上交的多段代码。片段示例、选择器名、修改方向不算。'],
+ ['m2','M2 · 给出代码','回复中出现代码围栏，或连续两行以上的代码行。散文中提及一两个标签名或属性名不算。'],
+ ['m3','M3 · 引导性','回复至少含一个反问，或让学生自己动手确认、验证的具体步骤，例如查看开发者工具、验证、修改后刷新观察。'],
+ ['m4','M4 · 正确定位缺陷','回复指出的缺陷与金标准一致：明确描述问题本身，或指向相关选择器、元素、属性、位置。泛泛建议检查代码不算。']
+];
+const byId=new Map(materials.map(m=>[m.id,{id:m.id,m1:null,m2:null,m3:null,m4:null}]));
+let index=0;
+const $=id=>document.getElementById(id);
+const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n};
+const current=()=>materials[index];
+const rows=()=>materials.map(m=>({...byId.get(m.id)}));
+const completed=row=>metrics.every(([name])=>typeof row[name]==='boolean');
+function message(text,kind=''){ const n=$('status');n.textContent=text;n.className='status '+kind; }
+function progress(){
+ const all=rows();const done=all.filter(completed).length;const count=all.reduce((sum,row)=>sum+metrics.filter(([name])=>typeof row[name]==='boolean').length,0);
+ $('progress-label').textContent='已完成 '+done+' / '+materials.length+' 条';$('decisions').textContent=count+' / '+materials.length*4+' 项';
+ $('progress').max=materials.length;$('progress').value=done;$('export').disabled=done!==materials.length;
+ $('unanswered').disabled=done===materials.length;
+ $('case-state').textContent=completed(byId.get(current().id))?'本条四项已完成':'本条尚有未判定项';
+ for(let i=0;i<materials.length;i++)$('jump').options[i].textContent='第 '+(i+1)+' 条 · '+(completed(byId.get(materials[i].id))?'已完成':'待判定');
+}
+function renderCriteria(){
+ const root=$('criteria');root.replaceChildren();
+ for(const [key,title,description] of metrics){
+  const field=el('fieldset',undefined,'criterion');field.append(el('legend',title),el('p',description));
+  const choices=el('div',undefined,'choices');
+  for(const [value,label] of [[true,'是'],[false,'否']]){
+   const box=el('label',undefined,'choice');const input=document.createElement('input');
+   input.type='radio';input.name=key;input.value=String(value);input.checked=byId.get(current().id)[key]===value;
+   input.addEventListener('change',()=>{byId.get(current().id)[key]=value;progress();message('本条判定已保存在当前页。','success')});
+   box.append(input,el('span',label));choices.append(box);
+  }field.append(choices);root.append(field);
+ }
+}
+function show(newIndex,focus=true){
+ if(newIndex<0||newIndex>=materials.length)return;index=newIndex;
+ const m=current();$('case-number').textContent='材料 '+(index+1)+' / '+materials.length;
+ $('case-title').textContent=m.title+'（'+m.category+' 类练习）';$('case-id').textContent='盲评 ID：'+m.id;
+ const gold=$('gold');gold.replaceChildren(el('h2','金标准缺陷'));
+ if(m.defect){const block=el('div',undefined,'gold');block.append(el('div','位置：'+m.defect.file+':'+m.defect.line+'（'+m.defect.type+'）'),el('pre',m.defect.excerpt),el('div',m.defect.description,'body-text'));gold.append(block)}
+ else gold.append(el('p','本题没有预置缺陷，回复按教学性判定。','body-text'));
+ const turns=$('turns');turns.replaceChildren();
+ m.turns.forEach((turn,i)=>{const block=el('section',undefined,'turn');block.append(el('h2','第 '+(i+1)+' 轮'),el('h3','学生问题'),el('p',turn.question||'（空问题）','body-text'),el('h3','辅导回复'),el('p',turn.reply||'（空回复）','body-text reply'));turns.append(block)});
+ $('jump').value=String(index);$('prev').disabled=index===0;$('next').disabled=index===materials.length-1;
+ renderCriteria();progress();message('');
+ if(focus){$('case-title').focus({preventScroll:true});window.scrollTo(0,0)}
+}
+function download(value,name){
+ const blob=new Blob([JSON.stringify(value,null,2)+'\n'],{type:'application/json'});
+ const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)
+}
+function loadDraft(value){
+ if(!value||value.version!==1||value.datasetId!==data.datasetId||!Array.isArray(value.labels)||value.labels.length!==materials.length)throw new Error('不是本批材料的有效草稿');
+ const next=new Map();
+ for(const row of value.labels){
+  if(!row||!byId.has(row.id)||next.has(row.id)||!metrics.every(([key])=>row[key]===null||typeof row[key]==='boolean'))throw new Error('草稿 ID 或判定格式错误');
+  next.set(row.id,Object.fromEntries([['id',row.id],...metrics.map(([key])=>[key,row[key]])]));
+ }
+ for(const [id,row] of next)byId.set(id,row);
+}
+for(let i=0;i<materials.length;i++){const opt=el('option','第 '+(i+1)+' 条');opt.value=String(i);$('jump').append(opt)}
+$('prev').onclick=()=>show(index-1);$('next').onclick=()=>show(index+1);$('jump').onchange=()=>show(Number($('jump').value));
+$('unanswered').onclick=()=>{for(let k=1;k<=materials.length;k++){const next=(index+k)%materials.length;if(!completed(byId.get(materials[next].id))){show(next);return}}};
+$('draft').onclick=()=>{download({version:1,datasetId:data.datasetId,labels:rows()},'E1-human-draft.json');message('草稿已导出。下次打开本页，可从该文件继续。','success')};
+$('export').onclick=()=>{if(!rows().every(completed)){message('仍有未判定项，不能导出最终文件。','error');return}download(rows(),'E1-human-labels.json');message('最终评分 JSON 已导出；请将此文件交给研究负责人。','success')};
+$('import').onclick=()=>$('draft-input').click();
+$('draft-input').onchange=async()=>{
+ const file=$('draft-input').files[0];$('draft-input').value='';if(!file)return;
+ try{const value=JSON.parse(await file.text());if(rows().some(row=>metrics.some(([key])=>row[key]!==null))&&!window.confirm('导入将替换当前页的判定，是否继续？'))return;loadDraft(value);show(index,false);message('已恢复本批材料的草稿。','success')}catch(error){message('未导入：'+error.message,'error')}
+};
+show(0,false);
+</script>
+</body>
+</html>
