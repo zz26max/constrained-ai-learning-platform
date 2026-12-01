@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { coursesApi, dashboardApi } from '../../../api'
 import type { LearningRecordsDTO } from '../../../api/dashboard'
@@ -52,6 +52,8 @@ const rawId = computed(() => props.offeringId)
 const selecting = computed(() => rawId.value === undefined)
 const invalidLink = computed(() => !selecting.value && !isUuid(rawId.value))
 const page = computed(() => props.page)
+const feedbackExpanded = ref(page.value > 1)
+watch(page, value => { if (value > 1) feedbackExpanded.value = true })
 
 const offeringsQuery = useRecordsTabQuery(() => active.value, () => 'courses', async signal => ({items:(await allPages((page,pageSize,signal)=>courses.listMyCourses({status:'all',page,pageSize},{signal}).then(r=>r.data),signal)).sort(byRecentStudy)}))
 const currentCourse = computed(() => offeringsQuery.data.value?.items.find(c => c.offeringId === rawId.value))
@@ -67,7 +69,10 @@ const nextPractice = computed(() => checksEnabled.value ? nextSelfStudyPractice(
 const selectedCourseId = computed(() => typeof rawId.value === 'string' ? rawId.value : '')
 const courseOptions = computed(() => [
   ...(selecting.value || !currentCourse.value ? [{ value: '', label: '选择课程' }] : []),
-  ...(offeringsQuery.data.value?.items ?? []).map(course => ({ value: course.offeringId, label: course.title, hint: course.groupName })),
+  ...(offeringsQuery.data.value?.items ?? []).map(course => ({
+    value: course.offeringId, label: course.title,
+    hint: course.title.endsWith(course.groupName) ? undefined : course.groupName,
+  })),
 ])
 const progressLabel = computed(() => currentCourse.value?.progress.unit === 'assignment' ? '作业进度' : currentCourse.value?.progress.unit === 'chapter' ? '章节进度' : '课程进度')
 const courseProgress = computed(() => {
@@ -137,8 +142,6 @@ function chooseCourse(offeringId: string): void {
     <header class="page-head">
       <div>
         <h1 class="page-title" tabindex="-1">学习记录</h1>
-        <p v-if="selfStudy" class="page-summary">查看自测结果和下一项练习。自测记录对应每道题当前保存的版本。</p>
-        <p v-else class="page-summary">掌握判断只依据已批阅作业里的知识点评价，不代表考试成绩。</p>
       </div>
       <div class="page-actions">
         <UiSelect :model-value="selectedCourseId" :options="courseOptions" :disabled="offeringsQuery.status.value !== 'success'" aria-label="课程" @update:model-value="chooseCourse" />
@@ -170,6 +173,7 @@ function chooseCourse(offeringId: string): void {
 
         <section v-if="selfStudy" class="col knowledge" aria-labelledby="practice-title">
           <div class="col-head"><h2 id="practice-title">自测练习</h2><span v-if="practices.length" class="meta">{{ passedCount }} / {{ practices.length }} 项已通过</span></div>
+          <p class="mastery-note">自测结果对应每道题当前保存的版本。</p>
           <ApiState :status="practiceQuery.status.value" :error="practiceQuery.error.value" @retry="practiceQuery.load" />
           <p v-if="practiceQuery.status.value === 'success' && !practices.length" class="col-empty">本课程暂未配置自动检查练习。</p>
           <p v-if="practices.length && !checksEnabled" class="col-empty">自动检查服务当前不可用。可以查看已有自测结果和课程讲义。</p>
@@ -199,19 +203,19 @@ function chooseCourse(offeringId: string): void {
           <section v-if="!selfStudy && needsPractice.length" class="col knowledge" aria-labelledby="needs-title">
             <div class="col-head">
               <h2 id="needs-title">需要巩固</h2>
-              <span class="meta">{{ needsPractice.length }} 个知识点 · 依据教师已批阅评价</span>
+              <span class="meta">{{ needsPractice.length }} 个知识点</span>
             </div>
             <ul class="needs-list">
               <li v-for="item in needsPractice" :key="item.knowledgePointId" class="needs-row">
-                <div>
-                  <span class="needs-badge">需要巩固</span>
+                <div class="needs-copy">
                   <b>{{ item.title }}</b>
-                  <p>{{ item.explanation }}</p>
-                  <span class="meta">
-                    {{ item.evidenceCount }} 条评价（本次判断依据）
-                    <template v-if="latestEvidence(item)"> · 最近 {{ formatTime(latestEvidence(item)!.occurredAt) }}</template>
-                    · {{ FRESHNESS_LABELS[item.freshness] }}
-                  </span>
+                  <details class="needs-detail">
+                    <summary>判断依据 · {{ item.evidenceCount }} 条评价</summary>
+                    <p>{{ item.explanation }}</p>
+                    <span class="meta">
+                      <template v-if="latestEvidence(item)">最近 {{ formatTime(latestEvidence(item)!.occurredAt) }} · </template>{{ FRESHNESS_LABELS[item.freshness] }}
+                    </span>
+                  </details>
                 </div>
                 <div class="needs-actions">
                   <RouterLink v-if="reviewLink(item)" class="button secondary" :to="reviewLink(item)!">复盘评价</RouterLink>
@@ -219,16 +223,16 @@ function chooseCourse(offeringId: string): void {
                 </div>
               </li>
             </ul>
-            <p class="mastery-note">只列出教师已发布评价判定为“需要练习”的知识点；自动判题证据不计入该判断。</p>
           </section>
           <p v-else-if="!selfStudy && knowledge.length" class="col-empty">当前没有判定为“需要练习”的知识点。证据不足的知识点不等于已掌握。</p>
 
         <div v-if="!selfStudy || records.summary.publishedFeedbackCount > 0" class="records-grid">
-          <section class="col knowledge" aria-labelledby="knowledge-title">
-            <div class="col-head">
+          <details class="col knowledge records-disclosure">
+            <summary class="records-disclosure-head">
               <h2 id="knowledge-title">知识点</h2>
-              <span v-if="knowledge.length" class="meta">规则 {{ knowledge[0]?.ruleVersion }} · {{ formatTime(knowledge[0]!.asOf) }} 计算</span>
-            </div>
+              <span class="meta">{{ knowledge.length }} 个</span>
+            </summary>
+            <div class="records-disclosure-body" aria-labelledby="knowledge-title">
             <p v-if="!knowledge.length" class="col-empty">这门课没有配置知识点。教师给作业关联知识点并发布评价后，这里会显示掌握情况。</p>
             <template v-else>
               <div class="mastery-overview" aria-label="知识点掌握概览">
@@ -238,7 +242,8 @@ function chooseCourse(offeringId: string): void {
                 <ul class="mastery-legend">
                   <li v-for="segment in masteryLegend" :key="segment.state" :data-state="segment.state"><i :data-state="segment.state" aria-hidden="true"></i>{{ segment.label }}<b>{{ segment.count }}</b></li>
                 </ul>
-                <p class="mastery-note">共 {{ knowledge.length }} 个知识点。“证据不足”表示评价信息不足，不代表尚未掌握。</p>
+                <p class="mastery-note">掌握判断依据教师已发布的知识点评价，自动判题证据不计入该判断，也不代表考试成绩。“证据不足”表示评价信息不足，不代表尚未掌握。</p>
+                <p class="mastery-note">规则 {{ knowledge[0]?.ruleVersion }} · {{ formatTime(knowledge[0]!.asOf) }} 计算</p>
               </div>
               <div class="kp-list">
                 <details v-for="item in knowledge" :key="item.knowledgePointId" class="kp">
@@ -261,13 +266,15 @@ function chooseCourse(offeringId: string): void {
                 </details>
               </div>
             </template>
-          </section>
+            </div>
+          </details>
 
-          <section class="col feedback vx-feedback" aria-labelledby="feedback-title">
-            <div class="col-head">
+          <details class="col feedback vx-feedback records-disclosure" :open="feedbackExpanded" @toggle="feedbackExpanded = ($event.currentTarget as HTMLDetailsElement).open">
+            <summary class="records-disclosure-head">
               <h2 id="feedback-title">评价历史</h2>
               <span class="meta">{{ records.feedbackPage.total }} 份</span>
-            </div>
+            </summary>
+            <div class="records-disclosure-body" aria-labelledby="feedback-title">
             <p v-if="!feedbackItems.length" class="col-empty">还没有已发布的评价。</p>
             <template v-else>
               <ul class="fb-rows">
@@ -284,7 +291,8 @@ function chooseCourse(offeringId: string): void {
               </ul>
               <UiPager :page="page" :total="totalPages" label="评价历史分页" :meta="`第 ${page} / ${totalPages} 页`" @update:page="goToPage" />
             </template>
-          </section>
+            </div>
+          </details>
         </div>
       </template>
     </template>
