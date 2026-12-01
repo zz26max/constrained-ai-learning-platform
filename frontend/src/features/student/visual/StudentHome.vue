@@ -154,8 +154,7 @@ function dueWeekdayTime(value: string) { return timeFormat.format(new Date(value
     <ApiState :status="query.status.value" :error="query.error.value" @retry="query.load" />
 
     <div v-if="query.status.value === 'success' && query.data.value" class="home" :class="{ 'home--with-aside': hasLearningUpdates }">
-      <section class="home-current" aria-labelledby="home-current-title">
-        <header class="sec-head"><h2 id="home-current-title">{{ nextTask ? '当前任务' : selfStudyCourse ? '个人自学' : '继续学习' }}</h2></header>
+      <section class="home-current" :aria-label="nextTask ? '当前任务' : selfStudyCourse ? '个人自学' : '继续学习'">
         <section class="explore-focus" aria-labelledby="explore-focus-title">
           <CourseCover v-if="focusCourse && tasksQuery.status.value === 'success'" :mark="focusCourse.mark" class="focus-cover" />
           <ApiState :status="tasksQuery.status.value" :error="tasksQuery.error.value" @retry="tasksQuery.load" />

@@ -305,6 +305,8 @@ describe('P1-D 路由与首页', () => {
     scripted.setHandler(r=>r.operationId==='getAssignment'?okEnvelope({...summary(ASSIGNMENT_2),canSubmit:false}):normalResponse(r))
     const view=await open('/student/home')
     expect(view.get('#explore-focus-title').text()).toBe('当前没有可提交的待办')
+    expect(view.get('section.home-current').attributes('aria-label')).toBe('继续学习')
+    expect(view.find('.home-current > .sec-head').exists()).toBe(false)
     expect(view.get('[data-home-action=primary]').attributes('href')).toBe('/course/'+OFFERING)
     expect(view.find('.explore-focus [role=progressbar]').exists()).toBe(false)
   })
