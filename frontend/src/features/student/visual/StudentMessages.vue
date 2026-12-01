@@ -11,7 +11,7 @@ import type { NotificationDTO } from '../../../api/assignments'
 
 // 消息行为（列表/筛选/分页/标读/跳转/徽标）由 useMessageInbox 共享，本组件只保留视觉壳。
 const {
-  currentPage, messageFilter, query, notifications, unreadCount, totalPages,
+  currentPage, messageFilter, query, notifications, totalPages,
   listElement, clippedIds, measureOverflow, actions, navigateError, courseById,
   markRead, canOpen, open, goToPage,
 } = useMessageInbox({ withCourses: true })
@@ -37,7 +37,6 @@ function openLabel(type: NotificationDTO['type']): string {
     <header class="page-head">
       <div>
         <h1 class="page-title" tabindex="-1">消息通知</h1>
-        <p v-if="query.status.value === 'success'" class="page-summary">{{ unreadCount > 0 ? `${unreadCount} 条未读` : '全部已读' }}</p>
       </div>
     </header>
 

@@ -132,7 +132,7 @@ describe('生产消息页全局未读徽标（F1）', () => {
     const page = await open()
     expect(badgeText(page)).toBe('2')
     expect(page.find('.topbar-messages').attributes('aria-label')).toBe('消息通知，2 条未读')
-    expect(page.text()).toContain('2 条未读')
+    expect(page.find('.sr-messages .page-summary').exists()).toBe(false)
     expect(requestsOf('listMessages')).toHaveLength(1)
     expect(requestsOf('listMessages')[0]?.path).toBe('/api/v1/me/messages?page=1&pageSize=20&read=all')
   })
@@ -149,11 +149,12 @@ describe('生产消息页全局未读徽标（F1）', () => {
     expect(refresh[0]?.path).not.toContain('type=')
   })
 
-  it('筛选下标读成功后徽标更新为刷新后的全局计数，列表页头显示局部计数', async () => {
+  it('筛选下标读成功后徽标更新为刷新后的全局计数，列表项保留未读标识', async () => {
     const page = await open()
     await page.find('.filter-tabs button:nth-child(4)').trigger('click')
     await flushPromises()
-    expect(page.text()).toContain('1 条未读')
+    expect(page.find('.sr-messages .page-summary').exists()).toBe(false)
+    expect(page.findAll('.notification-item .unread-tag')).toHaveLength(1)
     const buttons = page.findAll('.notification-item button').filter(b => b.text() === '标为已读')
     await buttons[0]!.trigger('click')
     await flushPromises()
