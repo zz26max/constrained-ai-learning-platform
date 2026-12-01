@@ -230,6 +230,12 @@ describe('P1-D 路由与首页', () => {
     expect(page.find('.workspace-brand').text()).toContain('知学')
     expect(page.findAll('nav[aria-label="主导航"] [aria-current="page"]')).toHaveLength(1)
     expect(page.find('nav[aria-label="主导航"] [aria-current="page"]').text()).toBe('学习首页')
+    const groups = page.findAll('nav[aria-label="主导航"] [role="group"]')
+    expect(groups.map(group => group.attributes('aria-label'))).toEqual(['学习中心','进度与计划','沟通与支持'])
+    expect(groups.map(group => group.findAll('a.nav-item').map(link => link.text()))).toEqual([
+      ['学习首页','我的课程','我的作业'], ['学习记录','学习日历'], ['消息通知','我的求助'],
+    ])
+    expect(page.findAll('.mobile-primary-nav a').map(link => link.text())).toEqual(['首页','作业','课程','消息'])
     expect(page.find('.role-select').exists()).toBe(false)
     expect(page.find('nav[aria-label="主导航"]').text()).not.toContain('会话调试')
     useAuthStore().$patch({identity: {...DEMO_USER, roles:['student','teacher']}})
@@ -252,6 +258,9 @@ describe('P1-D 路由与首页', () => {
     expect(toggle.attributes('aria-label')).toBe('展开侧边栏')
     expect(page.get('nav[aria-label="主导航"] [aria-current="page"]').attributes('title')).toBe('学习首页')
     expect(page.get('nav[aria-label="主导航"]').text()).toContain('学习首页')
+    expect(page.findAll('.nav-groups .nav-group [role="group"]')).toHaveLength(0)
+    expect(page.findAll('.nav-groups .nav-group[role="group"]')).toHaveLength(3)
+    expect(page.findAll('.nav-groups a.nav-item')).toHaveLength(7)
     expect(localStorage.getItem('zhixue.sidebar.collapsed')).toBe('true')
     await toggle.trigger('click')
     expect(layout.classes()).not.toContain('sidebar-collapsed')

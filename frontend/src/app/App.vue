@@ -27,15 +27,22 @@ watch(role, next => {
   if (previousAiRole !== null && previousAiRole !== next) ai.resetSession()
   previousAiRole = next
 }, { immediate: true })
-const studentNav = [
-  {to:'/student/home', label:'学习首页', icon:'home', active: () => route.path === '/student/home'},
-  {to:'/course', label:'我的课程', icon:'book', active: () => route.path.startsWith('/course') || route.path.startsWith('/resource') || route.path.startsWith('/student/notices') || route.path.includes('/notices')},
-  {to:'/student/assignments', label:'我的作业', icon:'clipboard', active: () => route.path.startsWith('/student/assignments') || route.path.startsWith('/student/workspaces')},
-  {to:'/student/progress', label:'学习记录', icon:'chart', active: () => route.path.startsWith('/student/progress')},
-  {to:'/student/calendar', label:'学习日历', icon:'calendar', active: () => route.path === '/student/calendar'},
-  {to:'/student/messages', label:'消息通知', icon:'bell', active: () => route.path === '/student/messages'},
-  {to:'/student/help-requests', label:'我的求助', icon:'help', active: () => route.path.startsWith('/student/help-requests')},
+const studentNavGroups = [
+  {label:'学习中心', items:[
+    {to:'/student/home', label:'学习首页', icon:'home', active: () => route.path === '/student/home'},
+    {to:'/course', label:'我的课程', icon:'book', active: () => route.path.startsWith('/course') || route.path.startsWith('/resource') || route.path.startsWith('/student/notices') || route.path.includes('/notices')},
+    {to:'/student/assignments', label:'我的作业', icon:'clipboard', active: () => route.path.startsWith('/student/assignments') || route.path.startsWith('/student/workspaces')},
+  ]},
+  {label:'进度与计划', items:[
+    {to:'/student/progress', label:'学习记录', icon:'chart', active: () => route.path.startsWith('/student/progress')},
+    {to:'/student/calendar', label:'学习日历', icon:'calendar', active: () => route.path === '/student/calendar'},
+  ]},
+  {label:'沟通与支持', items:[
+    {to:'/student/messages', label:'消息通知', icon:'bell', active: () => route.path === '/student/messages'},
+    {to:'/student/help-requests', label:'我的求助', icon:'help', active: () => route.path.startsWith('/student/help-requests')},
+  ]},
 ]
+const studentNav = studentNavGroups.flatMap(group => group.items)
 const teacherNav = [
   {to:'/teacher', label:'教学工作台', icon:'home', active: () => route.path.startsWith('/teacher') && route.path !== '/teacher/calendar' && route.path !== '/teacher/analytics'},
   {to:'/teacher/analytics', label:'学习分析', icon:'chart', active: () => route.path === '/teacher/analytics' || route.path.endsWith('/analytics')},
@@ -45,6 +52,7 @@ const accountNav = [
   { to: '/debug/session', label: '账号与服务', icon: 'home', active: () => route.name === 'session' },
 ]
 const nav = computed(() => role.value === 'teacher' ? teacherNav : role.value === 'student' ? studentNav : adminAccount.value ? accountNav : [])
+const navGroups = computed(() => role.value === 'student' ? studentNavGroups : [{label:null, items:nav.value}])
 const location = computed(() => route.path.includes('/teacher/assignments') || route.path.includes('/teacher/submissions') ? '作业与批阅' : nav.value.find(item => item.active())?.label ?? '账号信息')
 /** 学生页面的展示样式和消息入口。 */
 const studentShell = computed(() => Boolean(props.studentVisual) && auth.phase === 'authenticated' && role.value === 'student')
@@ -88,7 +96,7 @@ function skipToMain() { document.getElementById('main-content')?.focus() }
     <header v-if="API_MODE === 'mock'" class="mock-banner" role="status">模拟模式 · 全部数据为虚构，不访问真实接口</header>
     <div :class="{'authenticated-layout':auth.phase === 'authenticated','sidebar-collapsed':auth.phase === 'authenticated' && sidebarCollapsed}">
       <button v-if="menuOpen" class="sidebar-backdrop" aria-label="关闭导航" @click="closeMenu" />
-      <aside v-if="auth.phase === 'authenticated'" id="workspace-navigation" ref="navigation" class="workspace-sidebar" :class="{'is-open':menuOpen}" aria-label="知学导航" tabindex="-1">
+      <aside v-if="auth.phase === 'authenticated'" id="workspace-navigation" ref="navigation" class="workspace-sidebar" :class="{'is-open':menuOpen,'has-grouped-navigation':role === 'student'}" aria-label="知学导航" tabindex="-1">
         <div class="sidebar-heading">
           <RouterLink class="workspace-brand" data-kubai-trigger :to="defaultEntry(auth.identity)">
             <span class="workspace-brand-mark"><AppIcon name="book" :size="18" trigger="parent" /></span>
@@ -98,12 +106,15 @@ function skipToMain() { document.getElementById('main-content')?.focus() }
         </div>
         <label v-if="dualRole" class="role-select"><span class="role-select-caption">工作空间</span><span class="role-select-compact" aria-hidden="true">{{roleLabel}}</span><select :value="role" aria-label="切换工作空间" @change="router.push(($event.target as HTMLSelectElement).value === 'teacher' ? '/teacher' : '/student/home')"><option value="student">学生工作空间</option><option value="teacher">教师工作空间</option></select></label>
         <p v-else class="sidebar-role">{{roleLabel}}工作空间</p>
-        <nav aria-label="主导航">
-          <RouterLink v-for="item in nav" :key="item.label" :to="item.to" custom v-slot="{href,navigate}">
-            <a :href="href" class="nav-item" data-kubai-trigger :class="{'is-active':item.active()}" :aria-current="item.active() ? 'page' : undefined" :title="sidebarCollapsed || immersiveChapter ? item.label : undefined" @click="navigate">
-              <AppIcon :name="item.icon" trigger="parent" /><span class="nav-label">{{ item.label }}</span>
-            </a>
-          </RouterLink>
+        <nav aria-label="主导航" :class="{'nav-groups':role === 'student'}">
+          <div v-for="group in navGroups" :key="group.label ?? role" class="nav-group" :role="group.label ? 'group' : undefined" :aria-label="group.label ?? undefined">
+            <p v-if="group.label" class="nav-group-caption" aria-hidden="true">{{ group.label }}</p>
+            <RouterLink v-for="item in group.items" :key="item.label" :to="item.to" custom v-slot="{href,navigate}">
+              <a :href="href" class="nav-item" data-kubai-trigger :class="{'is-active':item.active()}" :aria-current="item.active() ? 'page' : undefined" :title="sidebarCollapsed || immersiveChapter ? item.label : undefined" @click="navigate">
+                <AppIcon :name="item.icon" trigger="parent" /><span class="nav-label">{{ item.label }}</span>
+              </a>
+            </RouterLink>
+          </div>
         </nav>
         <div class="workspace-user"><span class="user-avatar">{{ auth.identity?.displayName.slice(0,1) }}</span><div><strong>{{ auth.identity?.displayName }}</strong><small>{{roleLabel}}</small></div><button class="button secondary" data-kubai-trigger :disabled="loggingOut" @click="logout"><AppIcon class="logout-icon" name="logout" trigger="parent" /><span class="logout-label">退出</span></button><p v-if="auth.logoutFailure" role="alert">{{ auth.logoutFailure }}</p></div>
       </aside>
