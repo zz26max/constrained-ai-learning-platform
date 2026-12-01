@@ -215,8 +215,21 @@ button,input,select,textarea {font:inherit} button {cursor:pointer} a {color:var
   .app-shell:has(.mock-banner) .workspace-sidebar { height: calc(100dvh - 40.5px); }
   .authenticated-layout.sidebar-collapsed { grid-template-columns: var(--shell-sidebar-collapsed-width) minmax(0, 1fr); }
   .sidebar-collapsed .workspace-sidebar { padding-inline: var(--space-2); }
-  .sidebar-collapsed .sidebar-heading { flex-direction: column; gap: var(--space-1); }
   .sidebar-collapsed .workspace-brand { width: 100%; justify-content: center; padding-inline: 0; }
+  .sidebar-collapsed .sidebar-toggle {
+    position: fixed;
+    z-index: 1;
+    top: calc(var(--space-4) + (var(--min-touch) - 32px) / 2);
+    left: calc(var(--shell-sidebar-collapsed-width) - 6px);
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .app-shell:has(.mock-banner) .sidebar-collapsed .sidebar-toggle {
+    top: calc(40.5px + var(--space-4) + (var(--min-touch) - 32px) / 2);
+  }
+  .sidebar-collapsed .sidebar-toggle:hover { background: var(--sunken); }
   .sidebar-collapsed :is(.sidebar-role, .role-select-caption, .workspace-user > div, .logout-label) {
     position: absolute;
     width: 1px;
