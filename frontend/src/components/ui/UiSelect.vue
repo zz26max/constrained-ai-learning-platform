@@ -385,7 +385,9 @@ onBeforeUnmount(() => {
 }
 @media (prefers-reduced-motion: no-preference) {
   .ui-select-popup {
-    animation: ui-select-enter 140ms ease-out backwards;
+    transform-origin: top center;
+    animation: ui-select-enter var(--dur-pop) var(--ease-pop) backwards,
+      ui-select-fade var(--dur-fast) ease-out backwards;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -395,13 +397,11 @@ onBeforeUnmount(() => {
   }
 }
 @keyframes ui-select-enter {
-  from {
-    opacity: 0;
-    transform: translateY(-2px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
+  from { transform: translateY(-4px) scale(.99, .96); }
+  to { transform: none; }
+}
+@keyframes ui-select-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 </style>

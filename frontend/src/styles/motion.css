@@ -24,7 +24,9 @@
   }
 
   /* 页面进入：路由挂载时整体轻微上浮淡入；登录页品牌与表单卡依次进入 */
-  .workspace-page { animation: m6-page-enter var(--dur-enter) var(--ease-out) backwards; }
+  .workspace-page:not(.sr-courses, .sr-messages, .sr-records) {
+    animation: m6-page-enter var(--dur-move) var(--ease-enter) backwards, m6-opacity-in var(--dur-fast) ease-out backwards;
+  }
   .auth-page > * { animation: m6-item-enter var(--dur-enter) var(--ease-out) backwards; }
   .auth-page > .auth-panel { animation-delay: 70ms; }
 
@@ -54,6 +56,13 @@
   .student-release .vc-inbox .notification-list > .notification-item {
     animation: m6-item-enter var(--dur-enter) var(--ease-out) backwards;
   }
+  /* 正式课程与通知列表沿用同一轻量入场，最多四组延迟。 */
+  :is(.sr-courses .course-list > li, .sr-messages .msg-list > .notification-item) {
+    animation: m6-item-enter var(--dur-move) var(--ease-enter) backwards;
+  }
+  :is(.sr-courses .course-list > li, .sr-messages .msg-list > .notification-item):nth-child(2) { animation-delay: var(--dur-stagger); }
+  :is(.sr-courses .course-list > li, .sr-messages .msg-list > .notification-item):nth-child(3) { animation-delay: calc(2 * var(--dur-stagger)); }
+  :is(.sr-courses .course-list > li, .sr-messages .msg-list > .notification-item):nth-child(n + 4) { animation-delay: calc(3 * var(--dur-stagger)); }
   .student-release .sr-home .bplus-task-group:nth-child(2),
   .student-release .sr-courses .vx-course-grid > li:nth-child(2),
   .teacher-offering-list > li:nth-child(2),
@@ -89,24 +98,32 @@
   /* 弹层：面板与遮罩同向进退，不阻塞交互 */
   :is(.workspace-dialog, .teacher-dialog, .feedback-drawer) {
     opacity: 0;
-    transform: translateY(2px);
-    transition: opacity var(--dur-enter) var(--ease-out),
-      transform var(--dur-enter) var(--ease-out),
-      display var(--dur-enter) allow-discrete,
-      overlay var(--dur-enter) allow-discrete;
+    transform: translateY(4px) scale(.985);
+    transition: opacity var(--dur-exit) ease-in,
+      transform var(--dur-exit) ease-in,
+      display var(--dur-exit) allow-discrete,
+      overlay var(--dur-exit) allow-discrete;
   }
-  :is(.workspace-dialog, .teacher-dialog, .feedback-drawer)[open] { opacity: 1; transform: none; }
+  :is(.workspace-dialog, .teacher-dialog, .feedback-drawer)[open] {
+    opacity: 1; transform: none;
+    transition: opacity var(--dur-fast) ease-out, transform var(--dur-pop) var(--ease-pop),
+      display var(--dur-pop) allow-discrete, overlay var(--dur-pop) allow-discrete;
+  }
   :is(.workspace-dialog, .teacher-dialog, .feedback-drawer)::backdrop {
     background: transparent;
-    transition: background-color var(--dur-enter) ease,
-      display var(--dur-enter) allow-discrete,
-      overlay var(--dur-enter) allow-discrete;
+    transition: background-color var(--dur-exit) ease,
+      display var(--dur-exit) allow-discrete,
+      overlay var(--dur-exit) allow-discrete;
   }
   :is(.workspace-dialog, .teacher-dialog, .feedback-drawer)[open]::backdrop { background: var(--backdrop); }
   .feedback-drawer { transform: translateX(12px); }
-  .feedback-drawer[open] { transform: none; }
+  .feedback-drawer[open] {
+    transform: none;
+    transition: opacity 150ms ease-out, transform var(--dur-shell) var(--ease-enter),
+      display var(--dur-shell) allow-discrete, overlay var(--dur-shell) allow-discrete;
+  }
   @starting-style {
-    :is(.workspace-dialog, .teacher-dialog, .feedback-drawer)[open] { opacity: 0; transform: translateY(2px); }
+    :is(.workspace-dialog, .teacher-dialog, .feedback-drawer)[open] { opacity: 0; transform: translateY(4px) scale(.985); }
     .feedback-drawer[open] { transform: translateX(12px); }
     :is(.workspace-dialog, .teacher-dialog, .feedback-drawer)[open]::backdrop { background: transparent; }
   }
@@ -131,18 +148,22 @@
   .ai-launcher-enter-to, .ai-launcher-leave-from { opacity: 1; transform: none; }
   .ai-host-enter-active, .ai-host-leave-active {
     will-change: transform, opacity;
-    transition: opacity 280ms var(--ease-out), transform var(--ai-duration) var(--ai-ease),
+    transition: opacity 150ms ease-out, transform var(--ai-duration) var(--ai-ease),
       display var(--ai-duration) allow-discrete;
+  }
+  .ai-host-leave-active {
+    transition: opacity var(--dur-exit) ease-in, transform var(--dur-exit) ease-in,
+      display var(--dur-exit) allow-discrete;
   }
   .ai-host-enter-from, .ai-host-leave-to { opacity: 0; transform: translateX(var(--ai-travel)); }
   .ai-host-enter-to, .ai-host-leave-from { opacity: 1; transform: none; }
   .ai-host-backdrop-enter-active, .ai-host-backdrop-leave-active {
-    transition: opacity 280ms ease, display var(--ai-duration) allow-discrete;
+    transition: opacity 150ms ease, display var(--dur-exit) allow-discrete;
   }
   .ai-host-backdrop-enter-from, .ai-host-backdrop-leave-to { opacity: 0; }
   .ai-host-backdrop-enter-to, .ai-host-backdrop-leave-from { opacity: 1; }
   @media (max-width: 767px) {
-    .ai-host-enter-from, .ai-host-leave-to { transform: translateY(64px); }
+    .ai-host-enter-from, .ai-host-leave-to { transform: translateY(24px); }
   }
 
   /* 筛选页签与分段控件：选择态颜色和边界平滑交接 */
@@ -152,6 +173,22 @@
     transition: color var(--dur-fast) ease, background-color var(--dur-fast) ease, border-color var(--dur-fast) ease;
   }
   .chapter-fold summary::after { transition: transform var(--dur-move) var(--ease-out); }
+  .home-update-tabs button { transition: color var(--dur-fast) ease; }
+  .home-aside [role="tabpanel"] {
+    animation: m6-opacity-in var(--dur-fast) ease-out backwards;
+  }
+  .records-disclosure-head::after { transition: transform var(--dur-move) var(--ease-enter); }
+  @supports (interpolate-size: allow-keywords) and selector(details::details-content) {
+    .sr-records :is(.records-disclosure, .needs-detail, .kp) { interpolate-size: allow-keywords; }
+    .sr-records :is(.records-disclosure, .needs-detail, .kp)::details-content {
+      block-size: 0;
+      overflow: clip;
+      opacity: 0;
+      transition: block-size var(--dur-move) var(--ease-enter),
+        opacity var(--dur-fast) ease, content-visibility var(--dur-move) allow-discrete;
+    }
+    .sr-records :is(.records-disclosure, .needs-detail, .kp)[open]::details-content { block-size: auto; opacity: 1; }
+  }
 
   /* 课程视图：同一张课程卡从旧格子移动到新格子，页面本身不淡入淡出 */
   ::view-transition-group(*) { animation-duration: var(--dur-shell); animation-timing-function: var(--ease-shell); }
@@ -165,9 +202,10 @@
 }
 
 @keyframes m6-page-enter {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: none; }
+  from { transform: translateY(4px); }
+  to { transform: none; }
 }
+@keyframes m6-opacity-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes m6-item-enter {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: none; }

@@ -84,6 +84,11 @@
   /* 动效：--ease 只用于颜色与边框；位移/透明度微动效只允许 motion.css 白名单（M6） */
   --ease: 120ms ease;
   --ease-out: cubic-bezier(.22,.61,.36,1);
+  --ease-enter: cubic-bezier(.22,1,.36,1);
+  --ease-pop: cubic-bezier(.22,1.16,.36,1);
+  --dur-pop: 180ms;
+  --dur-exit: 140ms;
+  --dur-stagger: 24ms;
   --dur-fast: 120ms;
   --dur-move: 200ms;
   --dur-enter: 280ms;

@@ -1,8 +1,8 @@
 .app-shell {
   --ai-host-width: clamp(360px, 29vw, 420px);
-  --ai-travel: 112px;
-  --ai-duration: 420ms;
-  --ai-ease: cubic-bezier(.33, 0, .2, 1);
+  --ai-travel: 24px;
+  --ai-duration: 260ms;
+  --ai-ease: var(--ease-enter);
 }
 .ai-host { }
 .ai-launcher {
