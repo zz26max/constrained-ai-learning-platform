@@ -974,3 +974,7 @@ c4bc273为回退基线。先保存真实36视口与局部对比并写审计，ed
 - 范围：`review/comprehensive-audit` 合入本地 `master`；联网执行 `git fetch --prune origin` 后，远端 master 仍为 `cd62169`，当前分支领先 3 个提交、无分叉，工作区干净。远端已删除的 `codex/p2-backend-acceptance` 跟踪引用已清理。
 - 检查：`npm --prefix frontend run verify` 全部通过（类型检查、生产构建、生产包无 mock 检查；38 个测试文件、334 项测试通过）；使用现有 `.contract-venv` 执行 `scripts/validate_contract.py` 全部 PASS（83 业务 + 2 健康操作、325 schemas、41 回归检查）；`git diff --check` 通过。系统 Python 缺少 openapi_spec_validator，已改用项目既有环境完成验证。
 - 决定：采用快进方式合并，保留原提交；不修改接口、后端或业务规则。本条不改变 §0 的现状结论。未做：新一轮真实后端浏览器验收、后端测试、远程推送。
+
+### 2026-12-01 登录与注册入口
+
+两页共用单栏表单布局，凭据错误后聚焦密码，登录与注册互跳携带已校验的站内返回路径。前端 verify 571 项测试通过，Edge 在 1440px 与 390px 宽度核对入口与注册链接。

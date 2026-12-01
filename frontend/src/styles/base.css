@@ -119,8 +119,8 @@ main h1:focus-visible {
   background: radial-gradient(58% 46% at 50% 6%, var(--blue-soft), transparent 72%);
 }
 
-/* 登录页整页两栏：去掉主区默认内边距与居中，栅格由登录页自己管 */
-.app-main:has(.auth-login) {
+/* 认证页面使用共享的全屏布局。 */
+.app-main:has(.auth-layout) {
   display: block;
   padding: 0;
   min-height: 100vh;

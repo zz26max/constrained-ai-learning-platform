@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
+import AuthLayout from './AuthLayout.vue'
 import { useRoute, useRouter } from 'vue-router'
 import { isInternalPath } from '../../app/router'
 import { useAuthStore, type RegisterFailure } from '../../stores/auth'
@@ -7,6 +8,10 @@ import { useAuthStore, type RegisterFailure } from '../../stores/auth'
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
+const returnQuery = computed(() => {
+  const path = route.query.return
+  return typeof path === 'string' && isInternalPath(path) ? { return: path } : {}
+})
 
 type RegisterStep = 'basic' | 'mode' | 'personal-confirm' | 'school-role' | 'school-student' | 'school-teacher'
 
@@ -57,10 +62,6 @@ const stepTitle = computed(() => {
     case 'school-student': return '学校模式 - 学生注册'
     case 'school-teacher': return '学校模式 - 教师注册'
   }
-})
-
-const brandFoot = computed(() => {
-  return mode.value === 'personal' ? '个人自学 · 随时注册开始' : '学校课程 · 邀请码加入班级'
 })
 
 function validateBasic(): boolean {
@@ -176,64 +177,16 @@ async function submit(): Promise<void> {
 
   const ret = route.query.return
   const target = typeof ret === 'string' && isInternalPath(ret) ? ret : '/'
-  await router.push(target)
+  await router.replace(target)
 }
 </script>
 
 <template>
-  <div class="auth-register">
-    <aside class="register-brand-panel" aria-label="知学平台介绍">
-      <div class="register-lock">
-        <span class="brand-mark" aria-hidden="true">知</span>
-        <span class="brand-name"><b>知学</b><small>学习平台</small></span>
-      </div>
-      <div class="rp-body">
-        <template v-if="step === 'basic' || step === 'mode'">
-          <p class="rp-lead">开始你的<br /><span>学习之旅。</span></p>
-          <p class="rp-sub">选择适合你的学习模式，立即开始探索丰富的课程内容。</p>
-          <div class="rp-features">
-            <div class="rp-feature">
-              <div class="rp-feature-icon">📚</div>
-              <div class="rp-feature-text">
-                <h4>个人自学</h4>
-                <p>随时注册，立即开始学习默认课程</p>
-              </div>
-            </div>
-            <div class="rp-feature">
-              <div class="rp-feature-icon">🏫</div>
-              <div class="rp-feature-text">
-                <h4>学校课程</h4>
-                <p>使用邀请码加入班级，跟随教师学习</p>
-              </div>
-            </div>
-          </div>
-        </template>
-        <template v-else>
-          <p class="rp-lead">即将完成<br /><span>账号创建。</span></p>
-          <p class="rp-sub">请确认以下信息，点击"完成注册"开始你的学习之旅。</p>
-          <div class="rp-summary">
-            <div class="rp-summary-item">
-              <span class="rp-summary-label">用户名</span>
-              <span class="rp-summary-value">{{ username }}</span>
-            </div>
-            <div class="rp-summary-item">
-              <span class="rp-summary-label">学习模式</span>
-              <span class="rp-summary-value">{{ mode === 'personal' ? '个人自学' : '学校课程' }}</span>
-            </div>
-            <div v-if="mode === 'school'" class="rp-summary-item">
-              <span class="rp-summary-label">角色</span>
-              <span class="rp-summary-value">{{ role === 'student' ? '学生' : '教师' }}</span>
-            </div>
-          </div>
-        </template>
-      </div>
-      <p class="rp-foot">{{ brandFoot }}</p>
-    </aside>
-
-    <main class="register-pane">
-      <section class="register-card" aria-labelledby="register-title">
+  <AuthLayout>
+    <section class="register-card" aria-labelledby="register-title">
         <p class="register-eyebrow">步骤 {{ stepNumber }} / {{ totalSteps }}</p>
         <h1 id="register-title" tabindex="-1">{{ stepTitle }}</h1>
+        <p v-if="step === 'personal-confirm' || step === 'school-student' || step === 'school-teacher'" class="field-hint">注册用户名：{{ username }}</p>
 
         <form class="auth-form register-form" novalidate @submit.prevent="submit" @keydown.enter="onEnter">
           <p
@@ -480,194 +433,13 @@ async function submit(): Promise<void> {
         </form>
 
         <p class="register-note">
-          已有账号？<router-link :to="{ name: 'login' }">返回登录</router-link>
+          已有账号？<router-link :to="{ name: 'login', query: returnQuery }">返回登录</router-link>
         </p>
-      </section>
-      <footer class="register-legal">© 2026 知学学习平台 · 仅限本校师生使用</footer>
-    </main>
-  </div>
+    </section>
+  </AuthLayout>
 </template>
 
 <style scoped>
-.auth-register {
-  display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(404px, 2fr);
-  min-height: 100vh;
-  background: var(--canvas);
-  color: var(--ink);
-  font-family: var(--font-sans);
-}
-
-.register-brand-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 30px;
-  min-width: 0;
-  padding: 42px 56px 24px;
-  background: var(--ink);
-  color: #fff;
-}
-
-.register-lock {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-}
-
-.brand-mark {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: var(--radius-control);
-  background: #fff;
-  color: var(--ink);
-  font-size: 16px;
-  font-weight: 700;
-}
-
-.brand-name {
-  display: grid;
-  line-height: 1.25;
-}
-
-.brand-name b {
-  font-size: 17px;
-  font-weight: 700;
-  letter-spacing: .4px;
-}
-
-.brand-name small {
-  font-size: 11.5px;
-  color: #ffffff8f;
-  letter-spacing: .3px;
-}
-
-.rp-body {
-  display: grid;
-  align-content: center;
-  gap: 24px;
-  max-width: 680px;
-  margin: auto 0;
-}
-
-.rp-lead {
-  margin: 0;
-  font-size: clamp(38px, 3.7vw, 58px);
-  font-weight: 600;
-  line-height: 1.3;
-  letter-spacing: .01em;
-  animation: register-rise .5s cubic-bezier(.2, .7, .2, 1) .04s both;
-}
-
-.rp-lead span {
-  color: #ffffff8f;
-}
-
-.rp-sub {
-  max-width: 27em;
-  margin: 0;
-  font-size: 15px;
-  line-height: 1.8;
-  color: #ffffffa3;
-  animation: register-rise .5s cubic-bezier(.2, .7, .2, 1) .12s both;
-}
-
-.rp-features {
-  display: grid;
-  gap: 16px;
-  margin-top: 8px;
-}
-
-.rp-feature {
-  display: flex;
-  gap: 12px;
-  padding: 16px;
-  background: #ffffff0d;
-  border-radius: 8px;
-  animation: register-rise .5s cubic-bezier(.2, .7, .2, 1) .2s both;
-}
-
-.rp-feature-icon {
-  font-size: 24px;
-  flex-shrink: 0;
-}
-
-.rp-feature-text h4 {
-  margin: 0 0 4px;
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.rp-feature-text p {
-  margin: 0;
-  font-size: 13px;
-  color: #ffffffa3;
-  line-height: 1.6;
-}
-
-.rp-foot {
-  margin: 0;
-  font-size: 12px;
-  color: #ffffff8c;
-}
-
-.rp-summary {
-  display: grid;
-  gap: 14px;
-  margin-top: 8px;
-  padding: 20px;
-  background: #ffffff0d;
-  border-radius: 8px;
-  animation: register-rise .5s cubic-bezier(.2, .7, .2, 1) .2s both;
-}
-
-.rp-summary-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-}
-
-.rp-summary-label {
-  font-size: 13px;
-  color: #ffffffa3;
-}
-
-.rp-summary-value {
-  font-size: 14px;
-  font-weight: 500;
-  color: #fff;
-}
-
-@keyframes register-rise {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-.register-pane {
-  display: grid;
-  grid-template-rows: 1fr auto;
-  place-items: center;
-  min-width: 0;
-  padding: 40px 32px 24px;
-}
-
-.register-card {
-  width: min(480px, 100%);
-  padding: 34px 36px 30px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  animation: register-rise .55s cubic-bezier(.2, .7, .2, 1) .08s both;
-}
-
 .register-eyebrow {
   margin: 0;
   font-size: 12px;
@@ -998,98 +770,4 @@ async function submit(): Promise<void> {
   color: var(--muted);
 }
 
-@media (max-width: 1100px) and (min-width: 981px) {
-  .register-brand-panel {
-    padding: 32px 36px 20px;
-  }
-  .register-pane {
-    padding: 32px 24px 20px;
-  }
-  .register-card {
-    padding: 30px 30px 26px;
-  }
-}
-
-@media (max-width: 980px) {
-  .auth-register {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto 1fr;
-  }
-  .register-brand-panel {
-    gap: 16px;
-    padding: 22px 28px 24px;
-  }
-  .rp-body {
-    max-width: 640px;
-    margin: 0;
-    gap: 14px;
-  }
-  .rp-lead {
-    font-size: clamp(26px, 4vw, 32px);
-  }
-  .rp-sub {
-    font-size: 13.5px;
-    line-height: 1.75;
-  }
-  .rp-foot {
-    display: none;
-  }
-  .register-pane {
-    grid-template-rows: auto 1fr;
-    place-items: start center;
-    padding: 26px 24px 16px;
-  }
-  .register-card {
-    width: min(460px, 100%);
-  }
-  .register-legal {
-    align-self: end;
-    margin-top: 16px;
-  }
-}
-
-@media (max-width: 640px) {
-  .register-brand-panel {
-    gap: 14px;
-    padding: 18px 20px 20px;
-  }
-  .brand-mark {
-    width: 30px;
-    height: 30px;
-    font-size: 15px;
-  }
-  .rp-lead {
-    font-size: 22px;
-    line-height: 1.35;
-  }
-  .rp-features {
-    display: none;
-  }
-  .register-pane {
-    padding: 22px 18px 16px;
-  }
-  .register-card {
-    padding: 24px 20px 22px;
-    border-radius: 10px;
-  }
-  .register-eyebrow {
-    letter-spacing: .06em;
-  }
-  .register-card h1 {
-    margin-top: 10px;
-    font-size: 24px;
-  }
-  .button-group {
-    flex-direction: column;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .rp-lead,
-  .rp-sub,
-  .rp-feature,
-  .register-card {
-    animation: none;
-  }
-}
 </style>
