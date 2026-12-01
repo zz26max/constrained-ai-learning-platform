@@ -17,7 +17,7 @@
  */
 import { randomUUID } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -57,7 +57,7 @@ class ApiError extends Error {
 }
 
 /** 带 cookie 与 CSRF 的最小会话客户端；只依赖 fetch，不引第三方库。 */
-class Session {
+export class Session {
   constructor() {
     this.cookies = new Map()
     this.token = null
@@ -395,7 +395,7 @@ async function main() {
   }, null, 2))
 }
 
-main().catch((error) => {
+if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) main().catch((error) => {
   console.error('\n✗ 演示数据准备失败：' + error.message)
   if (error.status === 503 || error.cause?.code === 'ECONNREFUSED') {
     console.error('  后端或数据库不可用：先恢复 Docker（MySQL 3307）并启动后端 8080。')
