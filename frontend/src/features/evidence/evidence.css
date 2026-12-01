@@ -1,19 +1,19 @@
 /* 学习证据页：延续知识库的黑白灰与克制留白，不用卡片堆叠与仪表盘图块。 */
 
 .evidence-page {
-  max-width: 880px;
-  margin: 0 auto;
-  /* 底部留出固定导航 + 安全区，避免最后一条记录被遮住 */
-  padding: 32px 24px calc(96px + env(safe-area-inset-bottom, 0px));
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 var(--space-5);
   color: var(--ink);
   font-family: var(--font-sans);
 }
 
 .evidence-head h1 {
   margin: 0 0 8px;
-  font-size: 22px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
+  font-size: var(--fs-h1);
+  font-weight: 650;
+  line-height: 1.35;
 }
 
 .evidence-lede {
@@ -304,8 +304,9 @@
 /* ---------- 窄屏 ---------- */
 @media (max-width: 640px) {
   .evidence-page {
-    padding: 20px 16px calc(104px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: var(--space-5);
   }
+  .evidence-head h1 { font-size: var(--fs-h1-sm); }
 
   .summary-cell {
     flex: 1 1 44%;

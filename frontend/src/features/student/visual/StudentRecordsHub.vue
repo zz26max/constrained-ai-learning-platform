@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import StudentRecords from './StudentRecords.vue'
 import StudentEvidencePage from '../../evidence/StudentEvidencePage.vue'
+import { recordsPageOf, recordsViewOf } from '../records-navigation'
 
 /**
  * 学习记录统一入口：学习行为 / 学习证据 两个视图。
@@ -18,13 +19,9 @@ import StudentEvidencePage from '../../evidence/StudentEvidencePage.vue'
 const route = useRoute()
 const router = useRouter()
 
-type View = 'behavior' | 'evidence'
-
-const view = computed<View>(() => {
-  if (route.name === 'student-evidence') return 'evidence'
-  const value = route.query.view
-  return value === 'evidence' || value === 'behavior' ? value : 'behavior'
-})
+const view = computed(() => recordsViewOf(route) ?? 'behavior')
+const page = computed(() => recordsPageOf(route.query.page))
+const knowledgePointId = computed(() => typeof route.query.knowledgePointId === 'string' && route.query.knowledgePointId !== '' ? route.query.knowledgePointId : null)
 
 const offeringId = computed(() => {
   const value = route.params['offeringId']
@@ -67,7 +64,7 @@ function showBehavior(): void {
 
 <template>
   <div class="records-hub">
-    <nav class="records-tabs" aria-label="学习记录视图">
+    <nav class="records-tabs" :data-view="view" aria-label="学习记录视图">
       <button
         type="button"
         :aria-current="view === 'behavior' ? 'page' : undefined"
@@ -82,40 +79,69 @@ function showBehavior(): void {
       >学习证据</button>
     </nav>
 
-    <!-- 学习行为：沿用现有页面，业务逻辑未改 -->
-    <StudentRecords v-if="view === 'behavior'" />
-    <StudentEvidencePage v-else />
+    <KeepAlive>
+      <StudentRecords v-if="view === 'behavior'" :offering-id="offeringId ?? undefined" :page="page" />
+      <StudentEvidencePage v-else :page="page" :knowledge-point-id="knowledgePointId" />
+    </KeepAlive>
   </div>
 </template>
 
 <style scoped>
+:global(html:has(.records-hub)) {
+  scrollbar-gutter: stable;
+}
+
 .records-hub {
   display: block;
+  width: 100%;
+  max-width: var(--content-max, 1200px);
+  min-width: 0;
+  margin: 0 auto;
+}
+
+.records-hub :deep(.workspace-page) {
+  animation: none;
 }
 
 .records-tabs {
+  position: relative;
   display: flex;
-  gap: 4px;
-  max-width: 880px;
-  margin: 0 auto;
-  padding: 20px 24px 0;
+  margin: 0 0 var(--space-4);
   border-bottom: 1px solid var(--line);
+  --records-tab-width: 96px;
+}
+
+.records-tabs::after {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  bottom: -1px;
+  width: var(--records-tab-width);
+  height: 2px;
+  background: var(--accent);
+  pointer-events: none;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.records-tabs[data-view='evidence']::after {
+  transform: translateX(100%);
 }
 
 .records-tabs button {
-  padding: 8px 14px;
+  width: var(--records-tab-width);
+  min-height: var(--min-touch);
+  padding: 8px 12px;
   font-family: var(--font-sans);
   font-size: 13px;
   color: var(--muted);
   background: transparent;
   border: none;
-  border-bottom: 2px solid transparent;
   cursor: pointer;
 }
 
 .records-tabs button[aria-pressed='true'] {
-  color: var(--ink);
-  border-bottom-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
 }
 
 .records-tabs button:hover {
@@ -127,9 +153,7 @@ function showBehavior(): void {
   outline-offset: -2px;
 }
 
-@media (max-width: 640px) {
-  .records-tabs {
-    padding: 14px 16px 0;
-  }
+@media (prefers-reduced-motion: reduce) {
+  .records-tabs::after { transition: none; }
 }
 </style>

@@ -22,6 +22,7 @@ import TeacherFeedbackEditor from '../features/assignments/TeacherFeedbackEditor
 import NotificationCenter from '../features/student/visual/StudentMessages.vue'
 import StudentHomePage from '../features/student/visual/StudentHome.vue'
 import StudentRecordsHub from '../features/student/visual/StudentRecordsHub.vue'
+import { recordsViewOf } from '../features/student/records-navigation'
 import NoticeListPage from '../features/notices/NoticeListPage.vue'
 import NoticeDetailPage from '../features/notices/NoticeDetailPage.vue'
 import AssignmentCalendar from '../features/calendar/AssignmentCalendar.vue'
@@ -153,6 +154,9 @@ router.afterEach((to, from, failure) => {
   }
   // 只切页时聚焦标题；筛选、分页等查询参数变化保留触发控件的焦点。
   if (to.path === from.path) return
+  // 学习记录的两个页签共享容器；从页签切换（含规范 URL 变化）不抢走控件焦点或滚动位置。
+  const fromRecordsView = recordsViewOf(from), toRecordsView = recordsViewOf(to)
+  if (fromRecordsView && toRecordsView && fromRecordsView !== toRecordsView && document.activeElement?.closest('.records-tabs')) return
   // 切页聚焦标题（FRONTEND.md 9）；标题均带 tabindex="-1"。
   void nextTick(() => {
     const heading = document.querySelector<HTMLElement>('main h1')

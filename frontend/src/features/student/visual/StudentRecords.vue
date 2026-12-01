@@ -9,7 +9,6 @@ import UiEmptyState from '../../../components/ui/UiEmptyState.vue'
 import UiPager from '../../../components/ui/UiPager.vue'
 import UiSelect from '../../../components/ui/UiSelect.vue'
 import { useAuthStore } from '../../../stores/auth'
-import { usePageQuery } from '../../../features/courses/use-page-query'
 import { formatTime } from '../../../features/courses/format'
 import { isUuid } from '../../../features/assignments/format'
 import { isSelfStudyCourse, nextSelfStudyPractice, useSelfStudyPractices } from '../../assignments/self-study-practices'
@@ -17,12 +16,16 @@ import { byRecentStudy } from '../../../features/assignments/task-presentation'
 import { evidenceQuery as evidenceQueryOf, latestEvidence as latestOf, reviewTarget as reviewTargetOf, selectNeedsPractice } from '../records-analysis'
 import { targetRoute } from '../../../features/notifications/target-route'
 import { useAiScope } from '../../ai/use-ai-scope'
+import { recordsViewOf } from '../records-navigation'
+import { useRecordsTabQuery } from '../use-records-tab-query'
 
 type KnowledgeAssessment = LearningRecordsDTO['knowledgeEvidence'][number]
 type EvidenceResult = KnowledgeAssessment['evidence'][number]['result']
 
 const route = useRoute()
 const router = useRouter()
+const props = defineProps<{ offeringId?: string; page: number }>()
+const active = computed(() => recordsViewOf(route) === 'behavior')
 const auth = useAuthStore()
 const dashApi = dashboardApi()
 const courses = coursesApi()
@@ -45,23 +48,19 @@ const RESULT_LABELS: Record<EvidenceResult, string> = {
   insufficient_evidence: '证据不足',
 }
 
-const rawId = computed(() => route.params['offeringId'])
+const rawId = computed(() => props.offeringId)
 const selecting = computed(() => rawId.value === undefined)
 const invalidLink = computed(() => !selecting.value && !isUuid(rawId.value))
-const page = computed(() => {
-  const value = Number(route.query['page'])
-  return Number.isInteger(value) && value >= 1 && value <= 2147483647 ? value : 1
-})
+const page = computed(() => props.page)
 
-const offeringsQuery = usePageQuery(async signal => ({items:(await allPages((page,pageSize,signal)=>courses.listMyCourses({status:'all',page,pageSize},{signal}).then(r=>r.data),signal)).sort(byRecentStudy)}))
-void offeringsQuery.load()
+const offeringsQuery = useRecordsTabQuery(() => active.value, () => 'courses', async signal => ({items:(await allPages((page,pageSize,signal)=>courses.listMyCourses({status:'all',page,pageSize},{signal}).then(r=>r.data),signal)).sort(byRecentStudy)}))
 const currentCourse = computed(() => offeringsQuery.data.value?.items.find(c => c.offeringId === rawId.value))
-useAiScope(() => currentCourse.value === undefined || !isUuid(rawId.value)
+useAiScope(() => !active.value || rawId.value !== route.params.offeringId || currentCourse.value === undefined || !isUuid(rawId.value)
   ? null
   : { scopeRef: { scopeType: 'studentRecords', objectId: currentCourse.value.offeringId }, title: currentCourse.value.title, description: '解释本课程已有的教师评价规则状态与复习建议；不读取原始评价、分数或作答，也不改变掌握结论。' })
 const selfStudy = computed(() => isSelfStudyCourse(currentCourse.value))
 const checksEnabled = computed(() => auth.config?.features.serverChecks === true)
-const selfStudyId = computed(() => selfStudy.value ? currentCourse.value?.offeringId : undefined)
+const selfStudyId = computed(() => active.value && selfStudy.value ? currentCourse.value?.offeringId : undefined)
 const practiceQuery = useSelfStudyPractices(() => selfStudyId.value)
 const { practices, checking, passedCount } = practiceQuery
 const nextPractice = computed(() => checksEnabled.value ? nextSelfStudyPractice(practices.value) : undefined)
@@ -76,23 +75,13 @@ const courseProgress = computed(() => {
   return progress && !progress.notConfigured && progress.total > 0 ? { completed: progress.completed, total: progress.total } : null
 })
 
-const recordsQuery = usePageQuery(async signal => {
+const recordsQuery = useRecordsTabQuery(() => active.value, () => isUuid(rawId.value) ? `${rawId.value}/${page.value}` : null, async signal => {
   if (!isUuid(rawId.value)) throw new Error('链接无效')
   return (await dashApi.getMyLearningRecords(rawId.value, { page: page.value, pageSize: PAGE_SIZE }, { signal })).data
 })
-watch(() => offeringsQuery.data.value, async value => {
-  if (selecting.value && value?.items[0]) await router.replace({ name: 'student-progress', params: { offeringId: value.items[0].offeringId } })
-})
-watch(() => route.fullPath, async () => {
-  if (selecting.value) {
-    const items = offeringsQuery.data.value?.items ?? []
-    if (offeringsQuery.status.value === 'success' && items[0]) {
-      await router.replace({ name: 'student-progress', params: { offeringId: items[0].offeringId } })
-    }
-  } else if (!invalidLink.value) {
-    await recordsQuery.load()
-  }
-}, { immediate: true })
+watch([active, selecting, offeringsQuery.status, offeringsQuery.refreshing, () => offeringsQuery.data.value?.items[0]?.offeringId], ([visible, select, status, refreshing, first]) => {
+  if (visible && select && status === 'success' && !refreshing && first) void router.replace({ name: 'student-progress', params: { offeringId: first } })
+}, { immediate: true, flush: 'post' })
 
 const records = computed(() => recordsQuery.data.value)
 const restricted = computed(() => {
@@ -144,7 +133,7 @@ function chooseCourse(offeringId: string): void {
 </script>
 
 <template>
-  <div class="workspace-page sr-records">
+  <div class="workspace-page sr-records" :aria-busy="offeringsQuery.refreshing.value || recordsQuery.refreshing.value">
     <header class="page-head">
       <div>
         <h1 class="page-title" tabindex="-1">学习记录</h1>

@@ -42,5 +42,7 @@ export function usePageQuery<T>(loader: (signal: AbortSignal) => Promise<T>) {
   }
   watch(() => auth.identity?.id, clear, { flush: 'sync' })
   onScopeDispose(invalidate)
-  return { data, status, error, load, clear }
+  // 暂停查询而不丢失快照/错误状态；仅供失活的保留视图使用，下次激活重新 load。
+  const cancelPending = () => { if (status.value === 'loading') invalidate() }
+  return { data, status, error, load, clear, cancelPending }
 }

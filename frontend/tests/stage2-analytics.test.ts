@@ -18,6 +18,7 @@ import { DashboardApi } from '../src/api/dashboard'
 import { StatsApi } from '../src/api/stats'
 import type { OfferingActivityDTO, OfferingKnowledgeMasteryDTO } from '../src/api/stats'
 import { useAuthStore } from '../src/stores/auth'
+import { useAiStore } from '../src/features/ai/use-ai-store'
 const evidenceHolder = vi.hoisted(() => ({ client: null as unknown }))
 
 vi.mock('../src/api/evidence', async () => {
@@ -466,6 +467,130 @@ describe('学习记录 → 判题证据导航', () => {
       total: 0,
     }
   }
+
+  it('首次课程列表仍在请求时离开行为页，取消后续分页读取', async () => {
+    const course = {
+      offeringId: OFFERING, courseId: '00000000-0000-4000-8000-000000000101', title: 'Web 前端开发技术',
+      mark: 'WEB', groupName: '计算机 2301 班', termId: null, termLabel: '2026 秋季学期', status: 'active',
+      teachers: [{ id: DEMO_USER.id, displayName: '李老师' }], currentChapter: null,
+      progress: { unit: 'assignment', completed: 1, total: 2, percent: 50, notConfigured: false, asOf: '2026-10-14T02:00:00Z' },
+      lastStudiedAt: null, pendingAssignmentCount: 0, unreadFeedbackCount: 0,
+    }
+    let release!: () => void
+    const firstPage = new Promise<void>(resolve => { release = resolve })
+    scripted.setHandler(async request => {
+      if (request.operationId === 'listMyCourses') {
+        await firstPage
+        return okEnvelope({ items: [course], page: 1, pageSize: 100, total: 2 })
+      }
+      if (request.operationId === 'listMyKnowledgeEvidence') return okEnvelope(evidencePage())
+      return okEnvelope(recordsWithNeeds())
+    })
+    wrapper = await open(`/student/progress/${OFFERING}`, 'student')
+    await flushPromises()
+    expect(scripted.requests.filter(request => request.operationId === 'listMyCourses')).toHaveLength(1)
+    await wrapper.findAll('.records-tabs button').find(button => button.text() === '学习证据')!.trigger('click')
+    await flushPromises()
+    expect(wrapper.find('.evidence-matrix').exists()).toBe(true)
+    release()
+    await flushPromises()
+    expect(scripted.requests.filter(request => request.operationId === 'listMyCourses')).toHaveLength(1)
+    expect(useAiStore().context?.scopeRef.scopeType).toBe('studentRecordsSummary')
+    expect(router!.currentRoute.value.query.view).toBe('evidence')
+  })
+
+  it('页签共享容器，同键返回立即显示并重新校验；失败不恢复旧记录', async () => {
+    const course = {
+      offeringId: OFFERING, courseId: '00000000-0000-4000-8000-000000000101', title: 'Web 前端开发技术',
+      mark: 'WEB', groupName: '计算机 2301 班', termId: null, termLabel: '2026 秋季学期', status: 'active',
+      teachers: [{ id: DEMO_USER.id, displayName: '李老师' }], currentChapter: null,
+      progress: { unit: 'assignment', completed: 1, total: 2, percent: 50, notConfigured: false, asOf: '2026-10-14T02:00:00Z' },
+      lastStudiedAt: null, pendingAssignmentCount: 0, unreadFeedbackCount: 0,
+    }
+    let recordsGate: Promise<void> | null = null, evidenceGate: Promise<void> | null = null
+    let releaseRecords!: () => void, releaseEvidence!: () => void
+    let refuse = false
+    scripted.setHandler(async request => {
+      if (request.operationId === 'listMyCourses') return okEnvelope({ items: [course], page: 1, pageSize: 100, total: 1 })
+      if (request.operationId === 'listMyKnowledgeEvidence') {
+        if (evidenceGate) await evidenceGate
+        return okEnvelope(evidencePage())
+      }
+      if (request.operationId === 'getMyLearningRecords') {
+        if (recordsGate) await recordsGate
+        return refuse ? failEnvelope(403, 'FORBIDDEN', {}, 'req-denied-records') : okEnvelope(recordsWithNeeds())
+      }
+      return okEnvelope(recordsWithNeeds())
+    })
+    wrapper = await open(`/student/progress/${OFFERING}`, 'student')
+    await flushPromises()
+    const tabs = wrapper.get('.records-tabs').element
+    const oldRecords = wrapper.get('.sr-records').element
+    const selectView = async (label: string) => {
+      await wrapper!.findAll('.records-tabs button').find(button => button.text() === label)!.trigger('click')
+      await flushPromises()
+    }
+    const count = (operationId: string) => scripted.requests.filter(request => request.operationId === operationId).length
+    expect(wrapper.get('.needs-list').text()).toContain('循环语句')
+    expect(useAiStore().context?.scopeRef).toMatchObject({ scopeType: 'studentRecords', objectId: OFFERING })
+    await selectView('学习证据')
+    const matrix = wrapper.get('.evidence-matrix').element
+    expect(count('getMyLearningRecords')).toBe(1)
+    expect(count('listMyCourses')).toBe(1)
+    expect(useAiStore().context?.scopeRef.scopeType).toBe('studentRecordsSummary')
+    expect(wrapper.get('.records-tabs').element).toBe(tabs)
+    expect(router!.currentRoute.value.query.returnOfferingId).toBe(OFFERING)
+
+    recordsGate = new Promise<void>(resolve => { releaseRecords = resolve })
+    refuse = true
+    await selectView('学习行为')
+    expect(wrapper.get('.sr-records').element).toBe(oldRecords)
+    expect(wrapper.get('.needs-list').text()).toContain('循环语句')
+    expect(wrapper.get('.sr-records').attributes('aria-busy')).toBe('true')
+    expect(count('getMyLearningRecords')).toBe(2)
+    expect(useAiStore().context?.scopeRef).toMatchObject({ scopeType: 'studentRecords', objectId: OFFERING })
+    releaseRecords()
+    await flushPromises()
+    expect(wrapper.find('.needs-list').exists()).toBe(false)
+    expect(wrapper.text()).toContain('无法查看该教学班的学习记录')
+
+    evidenceGate = new Promise<void>(resolve => { releaseEvidence = resolve })
+    await selectView('学习证据')
+    expect(wrapper.get('.evidence-matrix').element).toBe(matrix)
+    expect(wrapper.get('.evidence-page').attributes('aria-busy')).toBe('true')
+    expect(count('listMyKnowledgeEvidence')).toBe(2)
+    releaseEvidence()
+    await flushPromises()
+
+    recordsGate = new Promise<void>(resolve => { releaseRecords = resolve })
+    refuse = false
+    await selectView('学习行为')
+    expect(wrapper.find('.needs-list').exists()).toBe(false)
+    expect(wrapper.text()).toContain('正在加载')
+    releaseRecords()
+    await flushPromises()
+    expect(wrapper.get('.needs-list').text()).toContain('循环语句')
+
+    // 不同分页键不显示上一页的快照，仍等待本次服务端结果。
+    recordsGate = new Promise<void>(resolve => { releaseRecords = resolve })
+    await router!.push({ query: { page: '2' } })
+    await flushPromises()
+    expect(wrapper.find('.needs-list').exists()).toBe(false)
+    expect(wrapper.text()).toContain('正在加载')
+    expect(scripted.requests.filter(request => request.operationId === 'getMyLearningRecords').at(-1)?.path).toContain('page=2')
+    releaseRecords()
+    await flushPromises()
+    expect(wrapper.get('.needs-list').text()).toContain('循环语句')
+
+    // 切换身份时立即清空当前视图中的旧数据，不以同一 URL 作为授权依据。
+    recordsGate = new Promise<void>(resolve => { releaseRecords = resolve })
+    useAuthStore().$patch({ identity: { ...DEMO_USER, roles: ['student'], id: '00000000-0000-4000-8000-000000000002' } })
+    await flushPromises()
+    expect(wrapper.find('.needs-list').exists()).toBe(false)
+    releaseRecords()
+    await flushPromises()
+    expect(wrapper.get('.needs-list').text()).toContain('循环语句')
+  })
 
   it('从「查看判题证据」进入证据视图，再点「学习行为」返回并清理筛选', async () => {
     const course = {

@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { evidenceApi } from '../../api/evidence'
 import ApiState from '../../components/ApiState.vue'
-import { usePageQuery } from '../courses/use-page-query'
 import { useAiScope } from '../ai/use-ai-scope'
+import { recordsViewOf } from '../student/records-navigation'
+import { useRecordsTabQuery } from '../student/use-records-tab-query'
 import {
   MATRIX_NOTES,
   SCOPE_NOTICE,
@@ -17,31 +18,26 @@ import {
 
 const route = useRoute()
 const router = useRouter()
-useAiScope(() => ({ scopeRef: { scopeType: 'studentRecordsSummary' }, title: '学习记录总览', description: '仅解释本人可见课程的平台知识点状态与复习建议，不读取本页原始判题或行为证据。状态以平台为准。' }))
+const props = defineProps<{ page: number; knowledgePointId: string | null }>()
+const active = computed(() => recordsViewOf(route) === 'evidence')
+useAiScope(() => active.value ? ({ scopeRef: { scopeType: 'studentRecordsSummary' }, title: '学习记录总览', description: '仅解释本人可见课程的平台知识点状态与复习建议，不读取本页原始判题或行为证据。状态以平台为准。' }) : null)
 const PAGE_SIZE = 20
 
-const page = computed(() => {
-  const value = Number(route.query['page'])
-  return Number.isInteger(value) && value >= 1 && value <= 2147483647 ? value : 1
-})
-const knowledgePointId = computed(() => {
-  const value = route.query['knowledgePointId']
-  return typeof value === 'string' && value !== '' ? value : null
-})
+const page = computed(() => props.page)
+const knowledgePointId = computed(() => props.knowledgePointId)
 
-const query = usePageQuery(async signal => {
+const query = useRecordsTabQuery(() => active.value, () => JSON.stringify([page.value, knowledgePointId.value]), async signal => {
+  const requestedPage = page.value, requestedKnowledgePoint = knowledgePointId.value
   const api = await evidenceApi()
   return (await api.listMyKnowledgeEvidence(
     {
-      page: page.value,
+      page: requestedPage,
       pageSize: PAGE_SIZE,
-      ...(knowledgePointId.value === null ? {} : { knowledgePointId: knowledgePointId.value }),
+      ...(requestedKnowledgePoint === null ? {} : { knowledgePointId: requestedKnowledgePoint }),
     },
     { signal }
   )).data
 })
-
-watch([page, knowledgePointId], () => void query.load(), { immediate: true })
 
 const items = computed(() => query.data.value?.items ?? [])
 const total = computed(() => query.data.value?.total ?? 0)
@@ -74,9 +70,9 @@ function filterBy(id: string | null): void {
 </script>
 
 <template>
-  <section class="evidence-page" aria-labelledby="evidence-title">
+  <section class="evidence-page" aria-labelledby="evidence-title" :aria-busy="query.refreshing.value">
     <header class="evidence-head">
-      <h1 id="evidence-title">学习证据</h1>
+      <h1 id="evidence-title" tabindex="-1">学习证据</h1>
       <p class="evidence-lede">
         作业判题后，平台会把这次的结果记录下来。记录可能出现在正式提交之前，也可能先于提交完成。
         这里只陈述已经发生的事实，不给掌握度评分，也不做能力判断。
