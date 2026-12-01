@@ -49,19 +49,20 @@ button,input,select,textarea {font:inherit} button {cursor:pointer} a {color:var
 .workspace-brand-mark {
   display: grid;
   place-items: center;
-  width: var(--space-6);
-  height: var(--space-6);
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
   border-radius: var(--radius-control);
   background: var(--sunken);
 }
 .workspace-brand strong {
   position: absolute;
   top: 50%;
-  left: 48px;
+  left: 58px;
   transform: translateY(-50%);
   white-space: nowrap;
-  font-size: var(--fs-h3);
-  font-weight: 650;
+  font-size: var(--fs-h2);
+  font-weight: 700;
   line-height: var(--lh-tight);
 }
 .sidebar-role, .role-select {

@@ -3,7 +3,7 @@ import IntegratedTaskStatus from './CraftTaskState.vue'
 import {taskContentTone} from './content-presentation'
 import {chapterEntry} from './refinement'
 
-import { computed, watch, onMounted, onUnmounted } from 'vue'
+import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
 import { useServerClock } from '../../dashboard/use-server-clock'
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
 import { coursesApi } from '../../../api'
@@ -23,6 +23,7 @@ import { chapterOverview } from '../../../features/dashboard/bplus-presentation'
 import { useAuthStore } from '../../../stores/auth'
 import CourseCover from './CourseCover.vue'
 import { useAiScope } from '../../ai/use-ai-scope'
+import { onTablistKeydown } from '../../../components/tabs'
 
 const auth = useAuthStore()
 useAiScope(() => ({ scopeRef: { scopeType: 'studentHome' }, title: '学习首页', description: '根据当前可见课程、待办及截止时间建议学习安排；不代办、不评分或推断掌握程度。' }))
@@ -68,6 +69,18 @@ const recentCourses = computed(() => (tasksQuery.data.value?.classes ?? [])
 const focusCourse = computed(() => nextTask.value ? courseById(nextTask.value.offeringId) : selectedCourse.value)
 const hasLearningUpdates = computed(() => !selfStudyCourse.value || hasClassroom.value ||
   Boolean(query.data.value?.recentFeedback || query.data.value?.recentNotice))
+const updateTabs = computed(() => [
+  ...(!selfStudyCourse.value || hasClassroom.value ? [{ key: 'next', label: '近期任务' }] : []),
+  ...(!selfStudyCourse.value || hasClassroom.value || query.data.value?.recentFeedback ? [{ key: 'feedback', label: '最新评价' }] : []),
+  ...(query.data.value?.recentNotice ? [{ key: 'notice', label: '近期公告' }] : []),
+])
+const selectedUpdateTab = ref('next')
+const activeUpdateTab = computed(() => updateTabs.value.some(tab => tab.key === selectedUpdateTab.value)
+  ? selectedUpdateTab.value : updateTabs.value[0]?.key)
+function selectUpdateTab(index: number) {
+  const tab = updateTabs.value[index]
+  if (tab) selectedUpdateTab.value = tab.key
+}
 const chaptersQuery = usePageQuery(async signal => {
   const id = selectedCourse.value?.offeringId
   if (!id) throw new Error('没有可读取章节的课程')
@@ -234,8 +247,12 @@ function dueWeekdayTime(value: string) { return timeFormat.format(new Date(value
       </section>
 
       <aside v-if="hasLearningUpdates" class="home-aside" aria-label="学习动态">
-        <section v-if="!selfStudyCourse || hasClassroom" class="home-panel" aria-labelledby="home-next-title">
-          <header class="sec-head"><h2 id="home-next-title">近期任务</h2><RouterLink to="/student/assignments">全部任务</RouterLink></header>
+        <div class="home-update-tabs" role="tablist" aria-label="学习动态分类" @keydown="onTablistKeydown($event, selectUpdateTab)">
+          <button v-for="tab in updateTabs" :id="'home-update-tab-' + tab.key" :key="tab.key" type="button" role="tab"
+            :aria-controls="'home-update-panel-' + tab.key" :aria-selected="activeUpdateTab === tab.key"
+            :tabindex="activeUpdateTab === tab.key ? 0 : -1" @click="selectedUpdateTab = tab.key">{{ tab.label }}</button>
+        </div>
+        <section v-if="!selfStudyCourse || hasClassroom" v-show="activeUpdateTab === 'next'" id="home-update-panel-next" class="home-panel" role="tabpanel" aria-labelledby="home-update-tab-next">
           <div v-if="upcomingTasks.length" class="next-list">
             <RouterLink v-for="task in upcomingTasks" :key="task.id" class="next-row" :to="{ name: 'student-assignment', params: { id: task.id } }" :data-task-id="task.id" :data-tone="taskContentTone(task, task)">
               <span class="next-date"><b>{{ dueDay(task.dueAt) }}</b><span>{{ dueWeekdayTime(task.dueAt) }}</span></span>
@@ -246,13 +263,10 @@ function dueWeekdayTime(value: string) { return timeFormat.format(new Date(value
           <p v-else-if="tasksQuery.status.value === 'loading'" class="home-empty" role="status">正在读取近期任务…</p>
           <p v-else-if="tasksQuery.status.value === 'error'" class="home-empty">任务未完整加载，请在上方重试。</p>
           <p v-else class="home-empty">近期没有新的截止。</p>
+          <RouterLink class="home-panel-link" to="/student/assignments">全部任务</RouterLink>
         </section>
 
-        <section v-if="!selfStudyCourse || hasClassroom || query.data.value.recentFeedback" class="home-panel" aria-labelledby="home-feedback-title">
-          <header class="sec-head">
-            <h2 id="home-feedback-title">最新评价</h2>
-            <RouterLink v-if="query.data.value.recentFeedback" :to="{ name: 'student-progress', params: { offeringId: query.data.value.recentFeedback.offeringId } }">学习记录</RouterLink>
-          </header>
+        <section v-if="!selfStudyCourse || hasClassroom || query.data.value.recentFeedback" v-show="activeUpdateTab === 'feedback'" id="home-update-panel-feedback" class="home-panel" role="tabpanel" aria-labelledby="home-update-tab-feedback">
           <RouterLink v-if="query.data.value.recentFeedback" class="home-fb" :to="{ name: 'student-assignment', params: { id: query.data.value.recentFeedback.assignmentId }, query: { feedbackId: query.data.value.recentFeedback.id } }">
             <span class="home-fb-score">{{ query.data.value.recentFeedback.score }}<small>/{{ query.data.value.recentFeedback.maxScore }}</small></span>
             <span class="home-fb-main">
@@ -262,9 +276,9 @@ function dueWeekdayTime(value: string) { return timeFormat.format(new Date(value
             </span>
           </RouterLink>
           <p v-else class="home-empty">还没有已发布的评价。教师发布后会在这里显示。</p>
+          <RouterLink v-if="query.data.value.recentFeedback" class="home-panel-link" :to="{ name: 'student-progress', params: { offeringId: query.data.value.recentFeedback.offeringId } }">学习记录</RouterLink>
         </section>
-        <section v-if="query.data.value.recentNotice" class="home-panel" aria-labelledby="home-notice-title">
-          <header class="sec-head"><h2 id="home-notice-title">近期公告</h2><RouterLink to="/student/messages">消息通知</RouterLink></header>
+        <section v-if="query.data.value.recentNotice" v-show="activeUpdateTab === 'notice'" id="home-update-panel-notice" class="home-panel" role="tabpanel" aria-labelledby="home-update-tab-notice">
           <button v-if="target.canOpen(query.data.value.recentNotice.target)" type="button" class="home-notice-link" @click="target.open(query.data.value.recentNotice.target)">
             {{ query.data.value.recentNotice.title }}
           </button>
@@ -273,6 +287,7 @@ function dueWeekdayTime(value: string) { return timeFormat.format(new Date(value
             {{ query.data.value.recentNotice.sender?.displayName ?? '系统' }} · {{ formatTime(query.data.value.recentNotice.createdAt) }}
           </p>
           <ActionNotice :error="target.error.value" :message="null" />
+          <RouterLink class="home-panel-link" to="/student/messages">消息通知</RouterLink>
         </section>
       </aside>
 
@@ -413,9 +428,35 @@ function dueWeekdayTime(value: string) { return timeFormat.format(new Date(value
   gap: var(--space-1);
   padding: var(--space-4);
 }
-.home-panel + .home-panel { border-top: 1px solid var(--line); }
-.home-panel .sec-head { margin-bottom: 0; }
-.home-panel .sec-head h2 { font-size: var(--fs-control); }
+.home-update-tabs {
+  display: flex;
+  gap: var(--space-3);
+  padding-inline: var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+.home-update-tabs button {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: var(--min-touch);
+  padding: var(--space-2) 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--fs-meta);
+  white-space: nowrap;
+}
+.home-update-tabs button[aria-selected="true"] { color: var(--accent); font-weight: 650; }
+.home-update-tabs button[aria-selected="true"]::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 2px;
+  background: var(--accent);
+}
+.home-update-tabs button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.home-panel-link { justify-self: end; padding-top: var(--space-2); color: var(--accent); font-size: var(--fs-meta); }
+.home-panel-link:hover { text-decoration: underline; }
 .next-list { display: grid; }
 .next-row {
   display: grid;

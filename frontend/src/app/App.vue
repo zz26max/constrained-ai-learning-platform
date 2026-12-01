@@ -99,8 +99,8 @@ function skipToMain() { document.getElementById('main-content')?.focus() }
       <aside v-if="auth.phase === 'authenticated'" id="workspace-navigation" ref="navigation" class="workspace-sidebar" :class="{'is-open':menuOpen,'has-grouped-navigation':role === 'student'}" aria-label="知学导航" tabindex="-1">
         <div class="sidebar-heading">
           <RouterLink class="workspace-brand" data-kubai-trigger :to="defaultEntry(auth.identity)">
-            <span class="workspace-brand-mark"><AppIcon name="book" :size="18" trigger="parent" /></span>
-            <strong>知学 LMS</strong>
+            <span class="workspace-brand-mark"><AppIcon name="book" :size="24" trigger="parent" /></span>
+            <strong>知学</strong>
           </RouterLink>
           <button v-if="!immersiveChapter" class="sidebar-toggle" aria-controls="workspace-navigation" :aria-expanded="!sidebarCollapsed" :aria-label="sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'" :title="sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'" @click="toggleSidebar"><span class="sidebar-toggle-icons" aria-hidden="true"><AppIcon class="sidebar-toggle-close" name="panelLeftClose" /><AppIcon class="sidebar-toggle-open" name="panelLeftOpen" /></span></button>
         </div>
