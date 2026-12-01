@@ -108,7 +108,6 @@ function skipToMain() { document.getElementById('main-content')?.focus() }
         <p v-else class="sidebar-role">{{roleLabel}}工作空间</p>
         <nav aria-label="主导航" :class="{'nav-groups':role === 'student'}">
           <div v-for="group in navGroups" :key="group.label ?? role" class="nav-group" :role="group.label ? 'group' : undefined" :aria-label="group.label ?? undefined">
-            <p v-if="group.label" class="nav-group-caption" aria-hidden="true">{{ group.label }}</p>
             <RouterLink v-for="item in group.items" :key="item.label" :to="item.to" custom v-slot="{href,navigate}">
               <a :href="href" class="nav-item" data-kubai-trigger :class="{'is-active':item.active()}" :aria-current="item.active() ? 'page' : undefined" :title="sidebarCollapsed || immersiveChapter ? item.label : undefined" @click="navigate">
                 <AppIcon :name="item.icon" trigger="parent" /><span class="nav-label">{{ item.label }}</span>

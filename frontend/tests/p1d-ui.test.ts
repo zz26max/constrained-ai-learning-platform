@@ -232,6 +232,7 @@ describe('P1-D 路由与首页', () => {
     expect(page.find('nav[aria-label="主导航"] [aria-current="page"]').text()).toBe('学习首页')
     const groups = page.findAll('nav[aria-label="主导航"] [role="group"]')
     expect(groups.map(group => group.attributes('aria-label'))).toEqual(['学习中心','进度与计划','沟通与支持'])
+    expect(page.find('.nav-group-caption').exists()).toBe(false)
     expect(groups.map(group => group.findAll('a.nav-item').map(link => link.text()))).toEqual([
       ['学习首页','我的课程','我的作业'], ['学习记录','学习日历'], ['消息通知','我的求助'],
     ])

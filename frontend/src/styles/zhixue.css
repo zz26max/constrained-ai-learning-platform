@@ -90,17 +90,11 @@ button,input,select,textarea {font:inherit} button {cursor:pointer} a {color:var
   padding-bottom: var(--space-3);
   border-bottom: 1px solid var(--line);
 }
-.workspace-sidebar .nav-groups { gap: var(--space-4); }
+.workspace-sidebar .nav-groups { gap: var(--space-3); }
 .workspace-sidebar .nav-group { display: grid; gap: var(--space-1); }
-.workspace-sidebar .nav-group-caption {
-  margin: 0 0 var(--space-1);
-  padding-inline: var(--space-3);
-  overflow: hidden;
-  color: var(--muted);
-  font-size: var(--fs-micro);
-  font-weight: 500;
-  line-height: 1.5;
-  white-space: nowrap;
+.workspace-sidebar .nav-groups .nav-group + .nav-group {
+  border-top: 1px solid var(--line);
+  padding-top: var(--space-3);
 }
 .workspace-sidebar nav .nav-item {
   position: relative;
@@ -131,14 +125,6 @@ button,input,select,textarea {font:inherit} button {cursor:pointer} a {color:var
   background: var(--accent-subtle);
   color: var(--accent);
   font-weight: 600;
-}
-.workspace-sidebar .nav-groups .nav-item.is-active::before {
-  content: '';
-  position: absolute;
-  inset: var(--space-2) auto var(--space-2) 0;
-  width: 3px;
-  border-radius: 0 var(--radius-control) var(--radius-control) 0;
-  background: var(--accent);
 }
 .workspace-user {
   display: grid;
@@ -230,12 +216,6 @@ button,input,select,textarea {font:inherit} button {cursor:pointer} a {color:var
   .sidebar-collapsed .workspace-sidebar { padding-inline: var(--space-2); }
   .sidebar-collapsed .sidebar-heading { flex-direction: column; gap: var(--space-1); }
   .sidebar-collapsed .workspace-brand { width: 100%; justify-content: center; padding-inline: 0; }
-  .sidebar-collapsed .nav-group-caption { display: none; }
-  .sidebar-collapsed .workspace-sidebar .nav-groups { gap: var(--space-3); }
-  .sidebar-collapsed .nav-groups .nav-group + .nav-group {
-    border-top: 1px solid var(--line);
-    padding-top: var(--space-3);
-  }
   .sidebar-collapsed :is(.sidebar-role, .role-select-caption, .workspace-user > div, .logout-label) {
     position: absolute;
     width: 1px;
@@ -275,12 +255,6 @@ button,input,select,textarea {font:inherit} button {cursor:pointer} a {color:var
 @media (min-width: 1200px) {
   .immersive-chapter { --shell-sidebar-width: 64px; }
   .immersive-chapter .workspace-sidebar { padding-inline: var(--space-2); }
-  .immersive-chapter .nav-group-caption { display: none; }
-  .immersive-chapter .workspace-sidebar .nav-groups { gap: var(--space-3); }
-  .immersive-chapter .nav-groups .nav-group + .nav-group {
-    border-top: 1px solid var(--line);
-    padding-top: var(--space-3);
-  }
   .immersive-chapter .workspace-sidebar nav .nav-item,
   .immersive-chapter .workspace-brand { justify-content: center; padding-inline: 0; }
   .immersive-chapter :is(.workspace-brand strong, .nav-label, .workspace-user > div) {
