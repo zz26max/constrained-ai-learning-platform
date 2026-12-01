@@ -241,6 +241,8 @@ describe('P1-D 路由与首页', () => {
     const page = await open('/student/home')
     const layout = page.get('.authenticated-layout')
     const toggle = page.get('.sidebar-toggle')
+    expect(page.get('.workspace-sidebar .sidebar-heading .sidebar-toggle').element).toBe(toggle.element)
+    expect(page.find('.workspace-topbar .sidebar-toggle').exists()).toBe(false)
     expect(layout.classes()).not.toContain('sidebar-collapsed')
     expect(toggle.attributes('aria-expanded')).toBe('true')
     expect(toggle.attributes('aria-label')).toBe('收起侧边栏')
@@ -703,9 +705,11 @@ describe('P1-D 消息目标映射', () => {
     ]}
     const view=await open('/course')
     expect(view.findAll('.course-list--grid > li')).toHaveLength(2)
+    expect(view.find('.sr-courses .page-summary').exists()).toBe(false)
     const requests = requestsOf('listMyCourses').length
     const field = view.get('input[aria-label="搜索课程"]')
     await field.setValue(' web ')
+    expect(view.find('.sr-courses .page-summary').exists()).toBe(false)
     await view.get('button[aria-label="列表视图"]').trigger('click')
     expect(view.get('button[aria-label="列表视图"]').attributes('aria-pressed')).toBe('true')
     expect(view.findAll('.course-list--list > li')).toHaveLength(1)

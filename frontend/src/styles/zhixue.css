@@ -27,13 +27,20 @@ button,input,select,textarea {font:inherit} button {cursor:pointer} a {color:var
   background: var(--surface);
   border-right: 1px solid var(--line);
 }
+.sidebar-heading {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  margin-bottom: var(--space-4);
+}
 .workspace-brand {
   position: relative;
   display: flex;
+  flex: 1;
+  min-width: 0;
   align-items: center;
   gap: var(--space-2);
   min-height: var(--min-touch);
-  margin-bottom: var(--space-4);
   padding-inline: var(--space-2);
   overflow: hidden;
   color: var(--ink);
@@ -197,6 +204,8 @@ button,input,select,textarea {font:inherit} button {cursor:pointer} a {color:var
   .app-shell:has(.mock-banner) .workspace-sidebar { height: calc(100dvh - 40.5px); }
   .authenticated-layout.sidebar-collapsed { grid-template-columns: var(--shell-sidebar-collapsed-width) minmax(0, 1fr); }
   .sidebar-collapsed .workspace-sidebar { padding-inline: var(--space-2); }
+  .sidebar-collapsed .sidebar-heading { flex-direction: column; gap: var(--space-1); }
+  .sidebar-collapsed .workspace-brand { width: 100%; justify-content: center; padding-inline: 0; }
   .sidebar-collapsed :is(.sidebar-role, .role-select-caption, .workspace-user > div, .logout-label) {
     position: absolute;
     width: 1px;

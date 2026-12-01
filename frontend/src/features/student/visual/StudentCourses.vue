@@ -118,7 +118,6 @@ function progressAction(course: CourseSummaryDTO) {
     <header class="page-head">
       <div>
         <h1 class="page-title" tabindex="-1">我的课程</h1>
-        <p v-if="query.status.value === 'success'" class="page-summary">{{ keyword ? '搜索结果' : '课程' }} · {{ filteredCourses.length }} 门</p>
       </div>
       <div class="page-actions"><button ref="joinTrigger" class="button secondary" @click="openJoin">加入课程</button></div>
     </header>

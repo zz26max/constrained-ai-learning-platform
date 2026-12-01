@@ -89,10 +89,13 @@ function skipToMain() { document.getElementById('main-content')?.focus() }
     <div :class="{'authenticated-layout':auth.phase === 'authenticated','sidebar-collapsed':auth.phase === 'authenticated' && sidebarCollapsed}">
       <button v-if="menuOpen" class="sidebar-backdrop" aria-label="关闭导航" @click="closeMenu" />
       <aside v-if="auth.phase === 'authenticated'" id="workspace-navigation" ref="navigation" class="workspace-sidebar" :class="{'is-open':menuOpen}" aria-label="知学导航" tabindex="-1">
-        <RouterLink class="workspace-brand" data-kubai-trigger :to="defaultEntry(auth.identity)">
-          <span class="workspace-brand-mark"><AppIcon name="book" :size="18" trigger="parent" /></span>
-          <strong>知学 LMS</strong>
-        </RouterLink>
+        <div class="sidebar-heading">
+          <RouterLink class="workspace-brand" data-kubai-trigger :to="defaultEntry(auth.identity)">
+            <span class="workspace-brand-mark"><AppIcon name="book" :size="18" trigger="parent" /></span>
+            <strong>知学 LMS</strong>
+          </RouterLink>
+          <button v-if="!immersiveChapter" class="sidebar-toggle" aria-controls="workspace-navigation" :aria-expanded="!sidebarCollapsed" :aria-label="sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'" :title="sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'" @click="toggleSidebar"><span class="sidebar-toggle-icons" aria-hidden="true"><AppIcon class="sidebar-toggle-close" name="panelLeftClose" /><AppIcon class="sidebar-toggle-open" name="panelLeftOpen" /></span></button>
+        </div>
         <label v-if="dualRole" class="role-select"><span class="role-select-caption">工作空间</span><span class="role-select-compact" aria-hidden="true">{{roleLabel}}</span><select :value="role" aria-label="切换工作空间" @change="router.push(($event.target as HTMLSelectElement).value === 'teacher' ? '/teacher' : '/student/home')"><option value="student">学生工作空间</option><option value="teacher">教师工作空间</option></select></label>
         <p v-else class="sidebar-role">{{roleLabel}}工作空间</p>
         <nav aria-label="主导航">
@@ -106,7 +109,6 @@ function skipToMain() { document.getElementById('main-content')?.focus() }
       </aside>
       <div class="workspace-body">
         <header v-if="auth.phase === 'authenticated'" class="workspace-topbar">
-          <button v-if="!immersiveChapter" class="sidebar-toggle" aria-controls="workspace-navigation" :aria-expanded="!sidebarCollapsed" :aria-label="sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'" :title="sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'" @click="toggleSidebar"><span class="sidebar-toggle-icons" aria-hidden="true"><AppIcon class="sidebar-toggle-close" name="panelLeftClose" /><AppIcon class="sidebar-toggle-open" name="panelLeftOpen" /></span></button>
           <button ref="menuTrigger" class="menu-toggle" data-kubai-trigger aria-controls="workspace-navigation" :aria-expanded="menuOpen" aria-label="打开导航" @click="toggleMenu"><AppIcon name="menu" trigger="parent" /></button>
           <span v-if="!studentShell">{{roleLabel}}工作空间 <span class="crumb-divider">/</span> {{ location }}</span>
           <div class="topbar-account">
