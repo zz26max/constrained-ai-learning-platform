@@ -11,6 +11,7 @@ import { ApiClient } from '../src/api/client'
 import { AssignmentsApi } from '../src/api/assignments'
 import { CoursesApi } from '../src/api/courses'
 import { useAuthStore } from '../src/stores/auth'
+import { useNotificationsStore } from '../src/stores/notifications'
 import { createScriptedTransport, DEMO_CONFIG, DEMO_USER, failEnvelope, okEnvelope, type ScriptedResponse, type ScriptedTransport, type ScriptHandler } from './helpers'
 
 const OFFERING = '00000000-0000-4000-8000-000000000201'
@@ -132,11 +133,13 @@ afterEach(() => {
 })
 
 describe('消息中心 /student/messages', () => {
-  it('渲染消息列表与未读数，展示本身不触发已读请求', async () => {
+  it('渲染消息列表、未读项及全局未读数，展示本身不触发已读请求', async () => {
     const page = await open('/student/messages', 'student')
     expect(page.text()).toContain('新作业发布')
     expect(page.text()).toContain('周五测验')
-    expect(page.text()).toContain('2 条未读')
+    expect(page.findAll('.notification-item.unread .unread-tag')).toHaveLength(2)
+    expect(useNotificationsStore().unread).toBe(2)
+    expect(page.find('.sr-messages .page-summary').exists()).toBe(false)
     expect(requestsOf('listMessages')[0]?.path).toBe('/api/v1/me/messages?page=1&pageSize=20&read=all')
     expect(requestsOf('readMessage')).toHaveLength(0)
   })
@@ -152,7 +155,9 @@ describe('消息中心 /student/messages', () => {
     expect(reads[0]).toMatchObject({ method: 'PUT', path: `/api/v1/me/messages/${MESSAGE_1}/read` })
     expect(reads[0]?.headers['X-CSRF-Token']).toBe('csrf-student')
     expect(requestsOf('listMessages')).toHaveLength(2)
-    expect(page.text()).toContain('1 条未读')
+    expect(page.get(`[data-message-id="${MESSAGE_1}"]`).classes()).not.toContain('unread')
+    expect(page.findAll('.notification-item.unread .unread-tag')).toHaveLength(1)
+    expect(useNotificationsStore().unread).toBe(1)
   })
 
   it('标已读后的刷新期间保留列表，不整块闪空', async () => {
@@ -174,7 +179,9 @@ describe('消息中心 /student/messages', () => {
     expect(page.text()).toContain('标为已读')
     releaseRefresh()
     await flushPromises()
-    expect(page.text()).toContain('1 条未读')
+    expect(page.get(`[data-message-id="${MESSAGE_1}"]`).classes()).not.toContain('unread')
+    expect(page.findAll('.notification-item.unread .unread-tag')).toHaveLength(1)
+    expect(useNotificationsStore().unread).toBe(1)
   })
 
   it('列表为空时显示空状态', async () => {

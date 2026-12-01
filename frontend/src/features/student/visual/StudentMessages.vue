@@ -56,9 +56,9 @@ function openLabel(type: NotificationDTO['type']): string {
           :class="{ unread: notification.readAt === null }"
         >
           <div class="grow">
-            <span class="kind">{{ TYPE_LABELS[notification.type] }}<template v-if="courseById(notification.offeringId)"> · {{ courseById(notification.offeringId)!.title }}</template><template v-if="notification.sender"> · {{ notification.sender.displayName }}</template></span>
             <h3 class="notification-title" tabindex="-1" :title="notification.title">{{ notification.title }}</h3>
             <p class="notification-content">{{ notification.content }}</p>
+            <span class="kind">{{ TYPE_LABELS[notification.type] }}<template v-if="courseById(notification.offeringId)"> · {{ courseById(notification.offeringId)!.title }}</template><template v-if="notification.sender"> · {{ notification.sender.displayName }}</template></span>
             <details v-if="clippedIds.has(notification.id)" class="message-full" @toggle="measureOverflow"><summary><span class="message-expand">完整消息</span><span class="message-collapse">收起消息</span><span aria-hidden="true">⌄</span></summary><p>{{notification.content}}</p></details>
           </div>
           <div class="m-side">
