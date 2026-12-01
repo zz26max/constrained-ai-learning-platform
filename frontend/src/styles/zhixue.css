@@ -219,17 +219,37 @@ button,input,select,textarea {font:inherit} button {cursor:pointer} a {color:var
   .sidebar-collapsed .sidebar-toggle {
     position: fixed;
     z-index: 1;
-    top: calc(var(--space-4) + (var(--min-touch) - 32px) / 2);
-    left: calc(var(--shell-sidebar-collapsed-width) - 6px);
-    width: 32px;
-    height: 32px;
+    top: var(--space-4);
+    left: calc(var(--shell-sidebar-collapsed-width) - 8px);
+    width: 24px;
+    height: var(--min-touch);
+    background: transparent;
+  }
+  .sidebar-collapsed .sidebar-toggle-icons { display: none; }
+  .sidebar-collapsed .sidebar-toggle::before {
+    content: '';
+    position: absolute;
+    inset: 5px 10px 5px 2px;
     border: 1px solid var(--line);
+    border-radius: 5px;
     background: var(--surface);
   }
-  .app-shell:has(.mock-banner) .sidebar-collapsed .sidebar-toggle {
-    top: calc(40.5px + var(--space-4) + (var(--min-touch) - 32px) / 2);
+  .sidebar-collapsed .sidebar-toggle::after {
+    content: '';
+    position: absolute;
+    top: calc(50% - 2.5px);
+    left: 5px;
+    width: 5px;
+    height: 5px;
+    border-top: 1px solid currentColor;
+    border-right: 1px solid currentColor;
+    transform: rotate(45deg);
   }
-  .sidebar-collapsed .sidebar-toggle:hover { background: var(--sunken); }
+  .app-shell:has(.mock-banner) .sidebar-collapsed .sidebar-toggle {
+    top: calc(40.5px + var(--space-4));
+  }
+  .sidebar-collapsed .sidebar-toggle:hover { background: transparent; }
+  .sidebar-collapsed .sidebar-toggle:hover::before { background: var(--sunken); }
   .sidebar-collapsed :is(.sidebar-role, .role-select-caption, .workspace-user > div, .logout-label) {
     position: absolute;
     width: 1px;
