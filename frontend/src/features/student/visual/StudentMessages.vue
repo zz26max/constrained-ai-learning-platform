@@ -63,7 +63,7 @@ function openLabel(type: NotificationDTO['type']): string {
           </div>
           <div class="m-side">
             <time class="notification-time" :datetime="notification.createdAt" :title="formatTime(notification.createdAt)">{{ clock(notification.createdAt) }}</time>
-            <span v-if="notification.readAt === null" class="unread-tag">未读</span>
+            <span class="message-status" :class="notification.readAt === null ? 'unread-tag' : 'read-tag'">{{ notification.readAt === null ? '未读' : '已读' }}</span>
             <button v-if="canOpen(notification)" type="button" class="quiet-link" @click="open(notification)">{{ openLabel(notification.type) }}</button>
             <button v-if="notification.readAt === null" type="button" class="quiet-btn" :disabled="actions.pending.value" @click="markRead(notification)">标为已读</button>
           </div>
