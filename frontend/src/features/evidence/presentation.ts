@@ -270,7 +270,7 @@ export const MATRIX_NOTES = [
 
 /** 证据视图与课程无关，必须明写，避免学生误以为已按课程筛选。 */
 export const SCOPE_NOTICE =
-  '学习证据按你的全部课程汇总，与上面的课程选择无关；课程维度的筛选不在本期范围内。'
+  '这里汇总全部课程的判题记录，与所选课程无关。'
 
 /** 日期：按本地时区显示到分钟；无效值原样回退，不抛错。 */
 export function occurredText(value: string | null | undefined): string {

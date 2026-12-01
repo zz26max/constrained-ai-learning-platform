@@ -14,7 +14,6 @@ import UiSelect from '../../../components/ui/UiSelect.vue'
 import { usePageQuery } from '../../../features/courses/use-page-query'
 import { useCourseActions } from '../../../features/courses/use-course-actions'
 import type { CourseSummaryDTO } from '../../../api/courses'
-import { formatShortTime } from '../../../features/courses/format'
 import { allPages } from '../../../api/pagination'
 import { byRecentStudy } from '../../../features/assignments/task-presentation'
 import { chapterEntry } from './refinement'
@@ -46,7 +45,7 @@ function selectStatus(value: string) {
 }
 const keyword = computed(() => search.value.trim().toLocaleLowerCase())
 function courseContext(course: CourseSummaryDTO) {
-  return [course.groupName, course.teachers.map(teacher => teacher.displayName).join('、'), course.termLabel].filter(Boolean).join(' · ')
+  return [course.title.endsWith(course.groupName) ? '' : course.groupName, course.teachers.map(teacher => teacher.displayName).join('、'), course.termLabel].filter(Boolean).join(' · ')
 }
 const filteredCourses = computed(() => {
   const courses = query.data.value ?? []
@@ -149,26 +148,24 @@ function progressAction(course: CourseSummaryDTO) {
       </section>
       <ul v-else class="course-list" :class="'course-list--' + viewMode" aria-label="我的课程">
         <li v-for="course in visibleCourses" :key="course.offeringId" class="course" :style="{ viewTransitionName: `course-${course.offeringId}` }">
-          <CourseCover :mark="course.mark" class="course-art" />
           <div class="course-body">
             <div class="course-copy vx-course-copy">
-              <h2><RouterLink :to="{ name: 'course', params: { offeringId: course.offeringId } }">{{ course.title }}</RouterLink></h2>
-              <p class="course-meta">{{ courseContext(course) }}</p>
-              <span v-if="course.status === 'archived'" class="course-archive">已归档</span>
+              <CourseCover :mark="course.mark" thumbnail class="course-art" />
+              <div>
+                <h2><RouterLink :to="{ name: 'course', params: { offeringId: course.offeringId } }">{{ course.title }}</RouterLink></h2>
+                <p v-if="courseContext(course)" class="course-meta">{{ courseContext(course) }}</p>
+                <span v-if="course.status === 'archived'" class="course-archive">已归档</span>
+              </div>
             </div>
             <div class="course-learning-info">
               <CourseProgress :progress="course.progress" :title="course.title" compact />
-              <p class="course-chapter">
-                <template v-if="course.currentChapter">第 {{ course.currentChapter.number }} 章 · {{ course.currentChapter.title }}</template>
-                <template v-else>尚未开始</template>
-              </p>
+              <p v-if="course.currentChapter" class="course-chapter">第 {{ course.currentChapter.number }} 章 · {{ course.currentChapter.title }}</p>
             </div>
             <div class="course-footer">
               <div class="course-state">
                 <!-- 课程列表接口的零值可能是默认值。 -->
                 <RouterLink v-if="course.pendingAssignmentCount" :to="{ path: '/student/assignments', query: { offering: course.offeringId } }">{{ course.pendingAssignmentCount }} 项待办</RouterLink>
                 <RouterLink v-if="course.unreadFeedbackCount" :to="{ name: 'student-progress', params: { offeringId: course.offeringId } }">{{ course.unreadFeedbackCount }} 条未读反馈</RouterLink>
-                <span v-if="course.lastStudiedAt">最近学习 {{ formatShortTime(course.lastStudiedAt) }}</span>
               </div>
               <RouterLink class="course-go vx-course-primary" :to="learningEntry(course)" :aria-label="'学习课程：' + course.title">{{ actionFor(course) }} <AppIcon name="arrowRight" :size="15" /></RouterLink>
             </div>
@@ -177,7 +174,7 @@ function progressAction(course: CourseSummaryDTO) {
       </ul>
       <UiPager :page="page" :total="totalPages" label="课程分页" :meta="`第 ${page} / ${totalPages} 页`" @update:page="goToPage" />
     </template>
-    <dialog ref="joinDialog" class="workspace-dialog" aria-labelledby="join-title" @cancel="inviteCode = ''" @close="joinTrigger?.focus()"><form @submit.prevent="join"><h2 id="join-title">加入课程</h2><label>课程邀请码<input v-model="inviteCode" autocomplete="off" required :disabled="actions.pending.value" /></label><p class="muted">请输入教师提供的邀请码。无效、过期或撤销的邀请码都会显示为不可用。</p><ActionNotice :error="actions.error.value" :message="null" /><div class="form-actions"><UiButton type="submit" :disabled="actions.pending.value || !inviteCode.trim()">{{ actions.pending.value ? '正在加入…' : '确认加入' }}</UiButton><UiButton variant="secondary" @click="closeJoin">取消</UiButton></div></form></dialog>
+    <dialog ref="joinDialog" class="workspace-dialog" aria-labelledby="join-title" @cancel="inviteCode = ''" @close="joinTrigger?.focus()"><form @submit.prevent="join"><h2 id="join-title">加入课程</h2><label>课程邀请码<input v-model="inviteCode" autocomplete="off" required :disabled="actions.pending.value" /></label><p class="muted">邀请码由任课教师提供。</p><ActionNotice :error="actions.error.value" :message="null" /><div class="form-actions"><UiButton type="submit" :disabled="actions.pending.value || !inviteCode.trim()">{{ actions.pending.value ? '正在加入…' : '确认加入' }}</UiButton><UiButton variant="secondary" @click="closeJoin">取消</UiButton></div></form></dialog>
   </div>
 </template>
 
@@ -257,14 +254,15 @@ function progressAction(course: CourseSummaryDTO) {
   background: var(--surface);
 }
 .course-list--grid .course { display: flex; flex-direction: column; }
-.course-list--grid .course-art { border-radius: var(--radius-panel) var(--radius-panel) 0 0; }
+.course-copy { display: flex; align-items: center; gap: var(--space-3); }
+.course-copy .course-art { flex: none; width: 40px; height: 40px; }
 .course-body {
   display: grid;
   flex: 1;
   align-content: start;
   gap: var(--space-3);
   min-width: 0;
-  padding: var(--space-3);
+  padding: var(--space-4);
 }
 .course-copy h2 {
   margin: 0;
@@ -277,7 +275,7 @@ function progressAction(course: CourseSummaryDTO) {
 .course-meta, .course-chapter, .course-state {
   margin: 0;
   color: var(--muted);
-  font-size: var(--fs-micro);
+  font-size: var(--fs-meta);
   overflow-wrap: anywhere;
 }
 .course-meta { margin-block-start: var(--space-1); }
@@ -312,15 +310,6 @@ function progressAction(course: CourseSummaryDTO) {
 }
 .course-go:hover { text-decoration: underline; text-underline-offset: 3px; }
 .course-list--list { gap: var(--space-2); }
-.course-list--list .course {
-  display: grid;
-  grid-template-columns: 76px minmax(0, 1fr);
-  align-items: center;
-  padding-inline-start: var(--space-3);
-}
-.course-list--list .course-art { border-radius: var(--radius-control); }
-.course-list--list .course-art :deep(svg) { width: 24px; height: 24px; }
-.course-list--list .course-art :deep(.vx-glyph > span) { display: none; }
 .course-chapter-error, .course-empty { color: var(--muted); }
 .course-chapter-error :deep(button) { margin-inline-start: var(--space-2); }
 .course-empty { padding: var(--space-6); border: 1px solid var(--line); border-radius: var(--radius-panel); text-align: center; }
@@ -330,11 +319,8 @@ function progressAction(course: CourseSummaryDTO) {
 }
 @container (min-width: 790px) {
   .sr-courses .course-list--grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .course-list--list .course-body { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); align-items: center; }
+  .course-list--list .course-body { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr); align-items: center; }
   .course-list--list .course-footer { border: 0; }
-}
-@container (min-width: 1024px) {
-  .sr-courses .course-list--grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @container (max-width: 539px) {
   .course-tools { width: 100%; }

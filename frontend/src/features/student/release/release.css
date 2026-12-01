@@ -69,8 +69,8 @@
 .student-release .sr-course-home .subnav a[aria-current=page] {color:var(--sr-ink);font-weight:600;border-bottom-color:var(--sr-brand)}
 .student-release :is(.sr-course-home,.sr-chapter) .toc,.student-release :is(.sr-course-home,.sr-chapter) .toc-row {list-style:none}
 .student-release .sr-course-home .toc {margin:0;padding:0;display:grid}
-.student-release .sr-course-home .toc-row {display:flex;align-items:flex-start;gap:16px;padding:20px 0;min-width:0}
-.student-release .sr-course-home .toc-row[data-state=in_progress] {padding:20px;margin:0 -20px;background:var(--sr-surface);border-radius:var(--sr-r-m)}
+.student-release .sr-course-home .toc-row {display:flex;align-items:center;gap:16px;padding:16px;min-width:0;border-bottom:1px solid var(--sr-line)}
+.student-release .sr-course-home .toc-row[data-current=true] {background:var(--sr-surface);border-radius:var(--sr-r-m)}
 .student-release .sr-course-home .toc-n {width:30px;height:30px;flex:none;display:grid;place-items:center;border:1px solid var(--sr-line-strong);border-radius:50%;background:var(--sr-surface);color:var(--sr-muted);font-size:13px;font-variant-numeric:tabular-nums}
 .student-release .sr-course-home .toc-row[data-state=completed] .toc-n {border-color:transparent;background:var(--sr-green-soft,var(--green-soft));color:var(--green);font-weight:600}
 .student-release .sr-course-home .toc-row[data-state=in_progress] .toc-n {border:2px solid var(--sr-brand);color:var(--sr-brand);font-weight:600}
@@ -78,9 +78,9 @@
 .student-release .sr-course-home .toc-main b {font-size:15px;font-weight:600;color:var(--sr-ink)}
 .student-release .sr-course-home .toc-main .meta {display:block;margin-top:2px;font-size:13px;color:var(--sr-muted)}
 .student-release .sr-course-home .toc-main>a:hover b {color:var(--sr-brand)}
-.student-release .sr-course-home .toc-asg {display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:8px;font-size:13px}
+.student-release .sr-course-home .toc-asg {display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;font-size:13px}
 .student-release .sr-course-home .toc-asg a {color:var(--sr-brand)}
-.student-release .sr-course-home .toc-st {flex:none;white-space:nowrap;padding-top:4px;font-size:13px;color:var(--sr-muted)}
+.student-release .sr-course-home .toc-st {flex:none;white-space:nowrap;font-size:13px;color:var(--sr-muted)}
 .student-release .sr-course-home .toc-empty {padding:36px 20px;text-align:center;border:1px dashed var(--sr-line-strong);border-radius:var(--sr-r-m)}
 .student-release .sr-course-home .toc-empty h2 {font-size:15px;margin:0 0 4px}
 .student-release .sr-course-home .toc-empty p {font-size:14px;color:var(--sr-muted)}
@@ -242,7 +242,7 @@
 .student-release .sr-records .records-disclosure-body {padding:0 18px 16px}
 .student-release .sr-records .needs-list {display:grid;gap:0;padding:0;margin:0;list-style:none}
 .student-release .sr-records .needs-row {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:12px 0;border-bottom:1px solid var(--sr-line)}
-.student-release .sr-records .needs-copy {min-width:0;flex:1}
+.student-release .sr-records .needs-copy {min-width:0;flex:1 1 230px;overflow-wrap:anywhere}
 .student-release .sr-records .needs-detail {margin-top:4px;color:var(--sr-muted);font-size:13px}
 .student-release .sr-records .needs-detail summary {cursor:pointer}
 .student-release .sr-records .needs-detail p {margin:6px 0}
@@ -746,7 +746,10 @@
 /* ===== ≤760px：手机 ===== */
 @media (max-width:760px) {
   .student-release :is(.sr-home,.sr-courses,.sr-course-home,.sr-chapter,.sr-tasks,.sr-records,.sr-calendar,.sr-messages,.sr-help-list,.sr-help-detail,.sr-help-create,.sr-workspace,.sr-tutoring) h1 {font-size:25px}
-  .student-release .sr-course-home .toc-row[data-state=in_progress] {padding:16px;margin:0 -16px}
+  .student-release .sr-course-home .toc-row {display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;padding:14px 8px}
+  .student-release .sr-course-home .toc-n {grid-column:1;grid-row:1}
+  .student-release .sr-course-home .toc-st {grid-column:3;grid-row:1}
+  .student-release .sr-course-home .toc-asg {grid-column:2;grid-row:2}
   .student-release .student-tasks .task-toolbar>.ui-select {flex:1 1 100%;width:auto}
   .student-release .student-tasks .task-table-row {grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"main main" "due action" "state action";gap:8px 12px;margin:0 -8px;padding:16px 8px}
   .student-release .student-tasks .task-table-row>.button {justify-self:end;align-self:end}
@@ -764,6 +767,8 @@
   .student-release .sr-records .stats>div {padding:12px 14px}
   .student-release .sr-records .stats>div:nth-child(odd) {padding-left:0;border-left:0}
   .student-release .sr-records .stats>div:nth-child(-n+2) {border-bottom:1px solid var(--sr-line)}
+  .student-release .sr-records .needs-row {align-items:flex-start;flex-direction:column}
+  .student-release .sr-records .needs-copy {flex:auto;width:100%}
   .student-release .sr-records .reco {flex-direction:column;align-items:flex-start;gap:14px;padding:18px}
   .student-release .sr-records .kp summary {grid-template-columns:72px minmax(0,1fr);gap:8px 10px}
   .student-release .sr-records .kp summary .meta {grid-column:2;text-align:left}

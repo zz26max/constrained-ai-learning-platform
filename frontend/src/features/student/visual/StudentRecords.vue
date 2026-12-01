@@ -103,6 +103,8 @@ const masteryLegend = computed(() => OVERVIEW_ORDER.map(state => ({
 })))
 const masterySegments = computed(() => masteryLegend.value.filter(segment => segment.count > 0))
   const needsPractice = computed(() => selectNeedsPractice(knowledge.value))
+const recommendationPoint = computed(() => needsPractice.value.find(item =>
+  item.knowledgePointId === records.value?.nextRecommendation?.knowledgePointId))
   const latestEvidence = (item: KnowledgeAssessment) => latestOf(item)
   const evidenceLink = (item: KnowledgeAssessment) => {
     const query = evidenceQueryOf(item, selectedCourseId.value)
@@ -152,7 +154,7 @@ function chooseCourse(offeringId: string): void {
     <UiEmptyState v-else-if="invalidLink || restricted" role="alert" title="无法查看该教学班的学习记录" :description="invalidLink ? '链接无效，请从课程列表重新进入。' : '目标不是你可查看的教学班。'">
       <RouterLink class="button secondary" to="/student/progress">返回学习记录</RouterLink>
     </UiEmptyState>
-    <UiEmptyState v-else-if="offeringsQuery.status.value === 'success' && !offeringsQuery.data.value?.items.length" title="学习足迹，从第一门课程开始。" description="尚未加入教学班，请前往课程页了解课程。">
+    <UiEmptyState v-else-if="offeringsQuery.status.value === 'success' && !offeringsQuery.data.value?.items.length" title="还没有课程记录" description="加入课程后，就能在这里查看进度和评价。">
       <RouterLink class="button secondary" to="/course">查看我的课程 →</RouterLink>
     </UiEmptyState>
     <template v-else-if="!selecting">
@@ -167,7 +169,7 @@ function chooseCourse(offeringId: string): void {
           <template v-else>
             <div><dt>已完成实验</dt><dd><b>{{ records.summary.completedLabCount ?? 0 }}</b><small>个</small></dd></div>
             <div><dt>已发布评价</dt><dd><b>{{ records.summary.publishedFeedbackCount ?? 0 }}</b><small>份</small></dd></div>
-            <div><dt>需要练习的知识点</dt><dd><template v-if="records.summary.needsPracticeCount !== null"><b>{{ records.summary.needsPracticeCount }}</b></template><span v-else class="stat-note">暂无统计</span></dd></div>
+            <div><dt>待巩固知识点</dt><dd><template v-if="records.summary.needsPracticeCount !== null"><b>{{ records.summary.needsPracticeCount }}</b></template><span v-else class="stat-note">暂无统计</span></dd></div>
           </template>
         </dl>
 
@@ -191,7 +193,7 @@ function chooseCourse(offeringId: string): void {
           </ul>
         </section>
 
-        <section v-else-if="records.nextRecommendation" class="reco" aria-labelledby="reco-title">
+        <section v-else-if="records.nextRecommendation && !recommendationPoint" class="reco" aria-labelledby="reco-title">
           <div class="reco-main">
             <p class="eyebrow">下一步</p>
             <h2 id="reco-title">{{ records.nextRecommendation.title }}</h2>
@@ -203,28 +205,32 @@ function chooseCourse(offeringId: string): void {
           <section v-if="!selfStudy && needsPractice.length" class="col knowledge" aria-labelledby="needs-title">
             <div class="col-head">
               <h2 id="needs-title">需要巩固</h2>
-              <span class="meta">{{ needsPractice.length }} 个知识点</span>
             </div>
             <ul class="needs-list">
               <li v-for="item in needsPractice" :key="item.knowledgePointId" class="needs-row">
                 <div class="needs-copy">
                   <b>{{ item.title }}</b>
                   <details class="needs-detail">
-                    <summary>判断依据 · {{ item.evidenceCount }} 条评价</summary>
+                    <summary>查看依据</summary>
+                    <template v-if="item === recommendationPoint && records.nextRecommendation">
+                      <b v-if="records.nextRecommendation.title !== item.title">{{ records.nextRecommendation.title }}</b>
+                      <p>{{ records.nextRecommendation.reason }}</p>
+                    </template>
                     <p>{{ item.explanation }}</p>
                     <span class="meta">
-                      <template v-if="latestEvidence(item)">最近 {{ formatTime(latestEvidence(item)!.occurredAt) }} · </template>{{ FRESHNESS_LABELS[item.freshness] }}
+                      {{ item.evidenceCount }} 条评价 · <template v-if="latestEvidence(item)">最近 {{ formatTime(latestEvidence(item)!.occurredAt) }} · </template>{{ FRESHNESS_LABELS[item.freshness] }}
                     </span>
                   </details>
                 </div>
                 <div class="needs-actions">
+                  <RouterLink v-if="item === recommendationPoint && recommendationLink" class="button primary" :to="recommendationLink">{{ recommendationLabel }}</RouterLink>
                   <RouterLink v-if="reviewLink(item)" class="button secondary" :to="reviewLink(item)!">复盘评价</RouterLink>
                   <RouterLink v-if="evidenceLink(item)" class="button secondary" :to="evidenceLink(item)!">查看判题证据</RouterLink>
                 </div>
               </li>
             </ul>
           </section>
-          <p v-else-if="!selfStudy && knowledge.length" class="col-empty">当前没有判定为“需要练习”的知识点。证据不足的知识点不等于已掌握。</p>
+          <p v-else-if="!selfStudy && knowledge.length" class="col-empty">目前没有标为「需要练习」的知识点。</p>
 
         <div v-if="!selfStudy || records.summary.publishedFeedbackCount > 0" class="records-grid">
           <details class="col knowledge records-disclosure">
@@ -233,7 +239,7 @@ function chooseCourse(offeringId: string): void {
               <span class="meta">{{ knowledge.length }} 个</span>
             </summary>
             <div class="records-disclosure-body" aria-labelledby="knowledge-title">
-            <p v-if="!knowledge.length" class="col-empty">这门课没有配置知识点。教师给作业关联知识点并发布评价后，这里会显示掌握情况。</p>
+            <p v-if="!knowledge.length" class="col-empty">这门课还没有设置知识点。</p>
             <template v-else>
               <div class="mastery-overview" aria-label="知识点掌握概览">
                 <div class="mastery-bar" aria-hidden="true">

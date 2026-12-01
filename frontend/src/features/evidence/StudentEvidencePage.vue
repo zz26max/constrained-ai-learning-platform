@@ -73,55 +73,13 @@ function filterBy(id: string | null): void {
   <section class="evidence-page" aria-labelledby="evidence-title" :aria-busy="query.refreshing.value">
     <header class="evidence-head">
       <h1 id="evidence-title" tabindex="-1">学习证据</h1>
-      <p class="evidence-lede">
-        作业判题后，平台会把这次的结果记录下来。记录可能出现在正式提交之前，也可能先于提交完成。
-        这里只陈述已经发生的事实，不给掌握度评分，也不做能力判断。
-      </p>
       <p class="evidence-scope">{{ SCOPE_NOTICE }}</p>
     </header>
 
     <ApiState :status="query.status.value" :error="query.error.value" @retry="query.load()" />
 
     <template v-if="query.status.value === 'success' && view">
-      <section class="evidence-matrix" aria-labelledby="matrix-title">
-        <h2 id="matrix-title" class="matrix-title">判题结果 × 辅导介入</h2>
-
-        <table class="matrix-table">
-          <caption class="visually-hidden">判题结果与辅导介入两个维度的交叉计数</caption>
-          <thead>
-            <tr>
-              <th scope="col" class="matrix-corner">判题结果</th>
-              <th v-for="column in view.columns" :key="column.key" scope="col">{{ column.label }}</th>
-              <th scope="col" class="matrix-total-col">小计</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="row in view.rows" :key="row.key">
-              <th scope="row">{{ row.label }}</th>
-              <td v-for="cell in row.cells" :key="cell.key">{{ cell.value }}</td>
-              <td class="matrix-total-col">{{ row.total }}</td>
-            </tr>
-          </tbody>
-          <tfoot>
-            <tr>
-              <th scope="row">小计</th>
-              <td v-for="(sum, index) in view.columnTotals" :key="index">{{ sum }}</td>
-              <td class="matrix-total-col">{{ view.grandTotal }}</td>
-            </tr>
-          </tfoot>
-        </table>
-
-        <p class="matrix-summary">
-          共 <strong>{{ view.grandTotal }}</strong> 条证据，其中等待核对
-          <strong>{{ view.unresolved }}</strong> 条（已包含在上面「情况不明」这一列中，不额外计入）。
-        </p>
-
-        <ul class="matrix-notes">
-          <li v-for="note in MATRIX_NOTES" :key="note">{{ note }}</li>
-        </ul>
-      </section>
-
-      <nav v-if="knowledgePoints.length || filtered" class="evidence-filter" aria-label="按知识点筛选">
+      <nav v-if="knowledgePoints.length" class="evidence-filter" aria-label="按知识点筛选">
         <button type="button" :aria-pressed="!filtered" @click="filterBy(null)">全部知识点</button>
         <button
           v-for="point in knowledgePoints"
@@ -137,11 +95,10 @@ function filterBy(id: string | null): void {
       <section v-if="empty" class="evidence-empty">
         <h2>{{ filtered ? '这个知识点还没有判题证据' : '还没有判题证据' }}</h2>
         <p v-if="filtered">
-          当前筛选下没有记录，上面的汇总也随筛选一起变为 0。可以切回全部知识点，或去做一份启用自动判题的作业。
+          可以查看其他知识点的判题记录。
         </p>
         <p v-else>
-          当你完成并提交一份启用自动判题的作业，这里就会出现对应记录。
-          如果判题先于提交发生，记录会标为「等待核对」，提交后自动补齐。
+          完成一次自动判题后，就能在这里回看结果。
         </p>
         <div class="evidence-actions">
           <RouterLink class="evidence-link primary" :to="{ name: 'student-assignments' }">去看我的作业</RouterLink>
@@ -200,6 +157,43 @@ function filterBy(id: string | null): void {
         <span>第 {{ page }} / {{ lastPage }} 页，共 {{ total }} 条</span>
         <button type="button" :disabled="page >= lastPage" @click="goPage(page + 1)">下一页</button>
       </nav>
+
+      <details class="evidence-matrix">
+        <summary class="matrix-title">查看判题统计<span>{{ view.grandTotal }} 条记录</span></summary>
+
+        <table class="matrix-table">
+          <caption class="visually-hidden">判题结果与辅导介入两个维度的交叉计数</caption>
+          <thead>
+            <tr>
+              <th scope="col" class="matrix-corner">判题结果</th>
+              <th v-for="column in view.columns" :key="column.key" scope="col">{{ column.label }}</th>
+              <th scope="col" class="matrix-total-col">小计</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in view.rows" :key="row.key">
+              <th scope="row">{{ row.label }}</th>
+              <td v-for="cell in row.cells" :key="cell.key">{{ cell.value }}</td>
+              <td class="matrix-total-col">{{ row.total }}</td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row">小计</th>
+              <td v-for="(sum, index) in view.columnTotals" :key="index">{{ sum }}</td>
+              <td class="matrix-total-col">{{ view.grandTotal }}</td>
+            </tr>
+          </tfoot>
+        </table>
+
+        <p class="matrix-summary">
+          等待核对 {{ view.unresolved }} 条，已计入「情况不明」。
+        </p>
+
+        <ul class="matrix-notes">
+          <li v-for="note in MATRIX_NOTES" :key="note">{{ note }}</li>
+        </ul>
+      </details>
     </template>
   </section>
 </template>

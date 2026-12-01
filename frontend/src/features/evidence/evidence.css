@@ -103,7 +103,7 @@
 
 /* ---------- 空态 ---------- */
 .evidence-empty {
-  padding: 40px 0 8px;
+  padding: 24px 0 8px;
   border-top: 1px solid var(--line);
 }
 
@@ -342,13 +342,11 @@
 /* ---------- 3×3 矩阵 ---------- */
 .evidence-scope {
   margin: 10px 0 0;
-  padding: 8px 10px;
   max-width: 62ch;
   font-size: 12px;
   line-height: 1.65;
   color: var(--muted);
-  background: var(--sunken);
-  border-left: 2px solid var(--line-strong);
+
 }
 
 .evidence-matrix {
@@ -356,9 +354,17 @@
 }
 
 .matrix-title {
-  margin: 0 0 10px;
+  padding: 12px 0;
+  border-block: 1px solid var(--line);
+  cursor: pointer;
   font-size: 14px;
   font-weight: 600;
+}
+
+.matrix-title span {
+  margin-inline-start: var(--space-2);
+  color: var(--muted);
+  font-weight: 400;
 }
 
 .matrix-table {

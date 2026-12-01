@@ -557,7 +557,8 @@ describe('P1-D 学习记录', () => {
     expect(page.text()).toContain('证据较新')
     expect(page.text()).toContain('复习盒模型')
     expect(page.get('.kp-evidence a').attributes('href')).toContain(`feedbackId=${recent.id}`)
-    expect(page.get('.reco .button').attributes('href')).toBe(`/student/assignments/${ASSIGNMENT}`)
+    expect(page.find('.reco').exists()).toBe(false)
+    expect(page.get('.needs-actions .button.primary').attributes('href')).toBe(`/student/assignments/${ASSIGNMENT}`)
   })
 
   it('5f. 403/404 显示无法查看并给出返回入口', async () => {
