@@ -268,14 +268,14 @@ describe('P1-D 路由与首页', () => {
     expect(localStorage.getItem('zhixue.sidebar.collapsed')).toBe('false')
   })
 
-  it('正式首页使用服务端资格而非看板旧任务，明确补交及排序依据',async()=>{
+  it('正式首页使用服务端资格而非看板旧任务，精简展示并明确补交',async()=>{
     scripted.setHandler(r=>r.operationId==='getAssignment'?okEnvelope({...summary(ASSIGNMENT_2,{title:'真实补交任务',overdue:true}),canSubmit:true}):normalResponse(r))
     const view=await open('/student/home')
     expect(view.get('#explore-focus-title').text()).toBe('真实补交任务')
     expect(view.get('.explore-focus').text()).toContain('已逾期，可补交')
     expect(view.get('[data-home-action=primary]').text()).toContain('继续补交')
     expect(view.get('[data-home-action=primary]').attributes('href')).toBe('/student/workspaces/'+ASSIGNMENT_2)
-    expect(view.get('.polish-task-context').text()).toContain('截止时间先后')
+    expect(view.find('.polish-task-context').exists()).toBe(false)
   })
   it('正式首页资格失败不能展示成功空态，课程章节失败可重试',async()=>{
     scripted.setHandler(r=>r.operationId==='getAssignment'?failEnvelope(503,'SERVICE_UNAVAILABLE',{},'req-permission'):r.operationId==='listChapters'?failEnvelope(503,'SERVICE_UNAVAILABLE',{},'req-chapters'):normalResponse(r))

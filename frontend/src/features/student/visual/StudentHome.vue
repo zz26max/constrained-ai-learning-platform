@@ -27,7 +27,7 @@ import { useAiScope } from '../../ai/use-ai-scope'
 const auth = useAuthStore()
 useAiScope(() => ({ scopeRef: { scopeType: 'studentHome' }, title: '学习首页', description: '根据当前可见课程、待办及截止时间建议学习安排；不代办、不评分或推断掌握程度。' }))
 const home = useStudentHome({ includeSelfStudy: false })
-const { query, tasksQuery, target, nextTask, recentTasks, recentCourse, TYPE_LABELS, excerpt } = home
+const { query, tasksQuery, target, nextTask, recentTasks, recentCourse, excerpt } = home
 const selfStudyCourse = computed(() => tasksQuery.data.value?.classes.find(isSelfStudyCourse))
 const hasClassroom = computed(() => tasksQuery.data.value?.classes.some(course => !isSelfStudyCourse(course)))
 const checksEnabled = computed(() => auth.config?.features.serverChecks === true)
@@ -162,22 +162,20 @@ function dueWeekdayTime(value: string) { return timeFormat.format(new Date(value
             <template v-if="nextTask">
               <div class="focus-top">
                 <p class="explore-label">{{ courseById(nextTask.offeringId)?.title ?? '当前任务' }}</p>
-                <IntegratedTaskStatus :task="nextTask" :detail="nextTask" :show-deadline="false" />
+                <IntegratedTaskStatus :task="nextTask" :detail="nextTask" :show-deadline="false" :show-permission="nextTask.overdue" />
               </div>
               <h2 id="explore-focus-title" :title="nextTask.title">{{ nextTask.title }}</h2>
-              <p class="focus-course">{{ TYPE_LABELS[nextTask.type] }}<template v-if="nextTask.title.includes('�')"> · <span class="focus-data-warning">原始标题存在乱码，请联系教师修正。</span></template></p>
+              <p v-if="nextTask.title.includes('�')" class="focus-course focus-data-warning">原始标题存在乱码，请联系教师修正。</p>
               <div class="focus-foot">
                 <div class="focus-side">
                   <div class="focus-actions">
                     <RouterLink class="button primary" data-home-action="primary" :data-task-id="nextTask.id" :to="taskEntry(nextTask)">{{ taskAction(nextTask, nextTask) }}</RouterLink>
                     <RouterLink :to="{ name: 'student-assignment', params: { id: nextTask.id } }">查看要求</RouterLink>
                   </div>
-                  <p class="polish-task-context">按可提交任务的截止时间先后展示，包含补交任务。</p>
                 </div>
                 <div v-if="dueCountdown" class="due" :data-tone="dueCountdown.tone">
-                  <span class="due-label">{{ dueCountdown.label }}</span>
-                  <b class="due-value" :class="dueCountdown.tone">{{ dueCountdown.value }}</b>
-                  <span class="due-date">{{ formatTime(nextTask.dueAt) }}（北京时间）</span>
+                  <span class="due-summary">{{ dueCountdown.label }} <b class="due-value" :class="dueCountdown.tone">{{ dueCountdown.value }}</b></span>
+                  <span class="due-date" :title="formatTime(nextTask.dueAt) + '（北京时间）'">{{ dueDay(nextTask.dueAt) }} {{ dueWeekdayTime(nextTask.dueAt) }} 截止</span>
                 </div>
               </div>
               <p v-if="tasksQuery.data.value?.unconfirmed" class="focus-unconfirmed" role="status">
@@ -306,7 +304,12 @@ function dueWeekdayTime(value: string) { return timeFormat.format(new Date(value
 .home-note { margin: var(--space-2) 0 0; color: var(--muted); font-size: var(--fs-meta); }
 .home { display: grid; align-items: start; gap: var(--space-5); }
 .home-current, .home-courses, .home-aside { min-width: 0; }
-.home-aside { display: grid; gap: var(--space-3); }
+.home-aside {
+  display: grid;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+}
 .sec-head {
   display: flex;
   align-items: center;
@@ -383,15 +386,15 @@ function dueWeekdayTime(value: string) { return timeFormat.format(new Date(value
 .focus-foot .focus-actions { margin: 0; }
 .focus-actions > a:not(.button) { color: var(--accent); font-size: var(--fs-meta); }
 .focus-actions > a:not(.button):hover { text-decoration: underline; text-underline-offset: 3px; }
-.polish-task-context { margin: 0; color: var(--muted); font-size: var(--fs-micro); }
 .due {
   display: grid;
   gap: var(--space-1);
   justify-items: start;
   font-variant-numeric: tabular-nums;
 }
-.due-label, .due-date { color: var(--muted); font-size: var(--fs-micro); }
-.due-value { font-size: var(--fs-h2); font-weight: 650; line-height: var(--lh-tight); }
+.due-date { color: var(--muted); font-size: var(--fs-micro); }
+.due-summary { font-size: var(--fs-control); line-height: var(--lh-tight); }
+.due-value { font-size: var(--fs-control); font-weight: 650; line-height: var(--lh-tight); }
 .due-value.urgent, .due-value.late { color: var(--orange); }
 .focus-unconfirmed {
   margin: var(--space-3) 0 0;
@@ -409,10 +412,8 @@ function dueWeekdayTime(value: string) { return timeFormat.format(new Date(value
   display: grid;
   gap: var(--space-1);
   padding: var(--space-4);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-panel);
-  background: var(--surface);
 }
+.home-panel + .home-panel { border-top: 1px solid var(--line); }
 .home-panel .sec-head { margin-bottom: 0; }
 .home-panel .sec-head h2 { font-size: var(--fs-control); }
 .next-list { display: grid; }
