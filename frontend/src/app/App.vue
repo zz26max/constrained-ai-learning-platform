@@ -27,6 +27,10 @@ watch(role, next => {
   if (previousAiRole !== null && previousAiRole !== next) ai.resetSession()
   previousAiRole = next
 }, { immediate: true })
+const generalChatRoute = computed(() => auth.phase === 'authenticated' && role.value === 'student'
+  && route.meta.requiresRole === 'student'
+  && !['student-assignment', 'student-tutoring', 'student-workspace', 'student-help-new'].includes(String(route.name)))
+watch(generalChatRoute, enabled => ai.configureStudentChat(enabled), { immediate: true })
 const studentNavGroups = [
   {label:'学习中心', items:[
     {to:'/student/home', label:'学习首页', icon:'home', active: () => route.path === '/student/home'},

@@ -105,6 +105,8 @@ onBeforeUnmount(() => { if (citationResourceId.value !== null) store.closeCitati
 
     <div class="ai-scope-note">
       <p>{{ store.context?.description ?? '基于当前页面和你提供的尝试给出引导，不代替你完成作业。' }}</p>
+      <button v-if="store.canChoosePage && store.context?.scopeRef.scopeType === 'studentChat'" type="button" class="button secondary" @click="store.usePageChat">结合当前页面</button>
+      <button v-else-if="store.canChoosePage" type="button" class="button secondary" @click="store.useGeneralChat">回到通用对话</button>
       <span v-if="store.capabilities" class="ai-boundary">{{ store.capabilities.boundaryText }}</span>
     </div>
 

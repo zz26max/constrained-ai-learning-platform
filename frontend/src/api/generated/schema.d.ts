@@ -1449,7 +1449,7 @@ export interface paths {
         };
         /**
          * getAiCapabilities
-         * @description 根据业务引用返回可用性。未开放的场景不读取对象或发送数据。作业已归档或策略禁用时仍可依法读取历史；课程需真实业务访问权；评价复盘和学习记录限本人授权范围；教师分析限本人授课教学班且通过小样本抑制。归档教学班只读。学生首页仅本人。生成须独立外发批准及 Provider 可用。
+         * @description 根据业务引用返回可用性。未开放的场景不读取对象或发送数据。作业已归档或策略禁用时仍可依法读取历史；课程需真实业务访问权；评价复盘和学习记录限本人授权范围；教师分析限本人授课教学班且通过小样本抑制。归档教学班只读。学生首页仅本人。通用聊天 studentChat 使用本人无对象 ID 的会话，只需平台外发开关、整体批准及 Provider 配置；带业务资料的场景仍需独立批准。
          */
         get: operations["getAiCapabilities"];
         put?: never;
@@ -1499,7 +1499,7 @@ export interface paths {
         put?: never;
         /**
          * sendAiMessage
-         * @description 提交作业辅导或已开放的统一学习辅助/教师分析请求，复用共同用户额度与规范作用域单在途规则。课程仅 ask/explain，同班三种课程作用域共享每日额度；首页仅 ask/plan；已发布评价仅 ask/review；学习记录/教师分析仅 ask/interpret/suggest。教师分析仅授权教学班通过小样本抑制的聚合摘要，问题仅转为受控意图，不外发原文。非作业场景不接受实际尝试或工作区版本的非空值。已有同作用域在途请求时通过 pendingRequestRef 恢复轮询。
+         * @description 提交作业辅导或已开放的统一学习辅助/教师分析请求，复用共同用户额度与规范作用域单在途规则。通用对话仅 ask，输入限本次提问与同会话最近六条未过期消息；课程仅 ask/explain，同班三种课程作用域共享每日额度；首页仅 ask/plan；已发布评价仅 ask/review；学习记录/教师分析仅 ask/interpret/suggest。教师分析仅授权教学班通过小样本抑制的聚合摘要，问题仅转为受控意图，不外发原文。非作业场景不接受实际尝试或工作区版本的非空值。已有同作用域在途请求时通过 pendingRequestRef 恢复轮询。
          */
         post: operations["sendAiMessage"];
         delete?: never;
@@ -3092,9 +3092,9 @@ export interface components {
             items: components["schemas"]["IssueTag"][];
         };
         /** @enum {string} */
-        AiScopeType: "studentHome" | "courseOffering" | "courseChapter" | "courseResource" | "assignmentWork" | "publishedReview" | "studentRecords" | "studentRecordsSummary" | "teacherOfferingAnalytics";
+        AiScopeType: "studentChat" | "studentHome" | "courseOffering" | "courseChapter" | "courseResource" | "assignmentWork" | "publishedReview" | "studentRecords" | "studentRecordsSummary" | "teacherOfferingAnalytics";
         /**
-         * @description 仅 capabilities 明确返回的 action 可用；作业仅提供既有 ask、concept、next_hint，开放的课程学习仅提供 ask、explain，学生首页仅提供 ask、plan，已发布评价复盘仅提供 ask、review，学习记录及教师分析仅提供 ask、interpret、suggest。
+         * @description 仅 capabilities 明确返回的 action 可用；通用学习对话仅提供 ask，作业仅提供既有 ask、concept、next_hint，开放的课程学习仅提供 ask、explain，学生首页仅提供 ask、plan，已发布评价复盘仅提供 ask、review，学习记录及教师分析仅提供 ask、interpret、suggest。
          * @enum {string}
          */
         AiAction: "ask" | "concept" | "next_hint" | "explain" | "plan" | "review" | "interpret" | "suggest";
@@ -3103,6 +3103,9 @@ export interface components {
          * @example {
          *       "scopeType": "assignmentWork",
          *       "objectId": "00000000-0000-4000-8000-000000000001"
+         *     }
+         * @example {
+         *       "scopeType": "studentChat"
          *     }
          * @example {
          *       "scopeType": "studentHome"

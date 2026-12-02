@@ -105,6 +105,36 @@ describe('统一 AI API 契约', () => {
   })
 })
 
+describe('学生跨页对话', () => {
+  it('保留通用草稿，显式选择才带入页面，离开时恢复通用聊天', async () => {
+    const home: AiPageContext = { scopeRef: { scopeType: 'studentHome' }, title: '学习首页' }
+    const chapter: AiPageContext = { scopeRef: { scopeType: 'courseChapter', objectId: ASSIGNMENT, offeringId: OFFERING }, title: '章节' }
+    store.configureStudentChat(true)
+    store.registerPage(home)
+    expect(store.context?.scopeRef).toEqual({ scopeType: 'studentChat' })
+    expect(scripted.requests).toHaveLength(0)
+    store.setDraft({ message: '解释一下语义标签' })
+    store.removePage(home)
+    store.registerPage(chapter)
+    expect(store.ensureDraft().message).toBe('解释一下语义标签')
+    store.usePageChat()
+    expect(store.context?.scopeRef).toEqual(chapter.scopeRef)
+    expect(store.ensureDraft().message).toBe('')
+    store.removePage(chapter)
+    expect(store.ensureDraft().message).toBe('解释一下语义标签')
+    await flushPromises()
+  })
+
+  it('进入作业辅导后使用作业策略，不提供通用模式切换', async () => {
+    store.configureStudentChat(true)
+    store.registerPage(context())
+    store.useGeneralChat()
+    expect(store.canChoosePage).toBe(false)
+    expect(store.context?.scopeRef.scopeType).toBe('assignmentWork')
+    await flushPromises()
+  })
+})
+
 describe('能力驱动的助手行为', () => {
   it('未开放场景不读取会话、不创建、不发送、不轮询', async () => {
     scripted.setHandler(request => request.operationId === 'getAiCapabilities'

@@ -90,6 +90,13 @@ export function aiErrorMessage(error: unknown): { message: string; requestId: st
 export const useAiStore = defineStore('ai', () => {
   const auth = useAuthStore()
   const api = aiApi()
+  const studentChatEnabled = ref(false)
+  const pageContext = shallowRef<AiPageContext | null>(null)
+  const studentChat: AiPageContext = {
+    scopeRef: { scopeType: 'studentChat' },
+    title: '通用学习对话',
+    description: '可以在其他学生页面继续这段对话。',
+  }
   const context = shallowRef<AiPageContext | null>(null)
   const open = ref(false)
   const loadingCapabilities = ref(false)
@@ -216,7 +223,41 @@ export const useAiStore = defineStore('ai', () => {
     attemptRequired.value = false
   }
 
+  const canChoosePage = computed(() => studentChatEnabled.value && pageContext.value !== null
+    && !pageContext.value.inline && pageContext.value.scopeRef.scopeType !== 'assignmentWork')
+
+  function useGeneralChat(): void {
+    if (studentChatEnabled.value && pageContext.value?.scopeRef.scopeType !== 'assignmentWork' && !pageContext.value?.inline) setContext(studentChat)
+  }
+
+  function usePageChat(): void {
+    if (canChoosePage.value && pageContext.value) setContext(pageContext.value)
+  }
+
+  function configureStudentChat(enabled: boolean): void {
+    studentChatEnabled.value = enabled
+    if (enabled) useGeneralChat()
+    else if (context.value === studentChat) clearContext()
+  }
+
+  function registerPage(next: AiPageContext): void {
+    const keepSelection = pageContext.value !== null && context.value === pageContext.value
+      && aiScopeKey(next.scopeRef) === scopeKey.value
+    pageContext.value = next
+    if (!studentChatEnabled.value || next.inline || next.scopeRef.scopeType === 'assignmentWork' || keepSelection) setContext(next)
+    else useGeneralChat()
+  }
+
+  function removePage(previous: AiPageContext): void {
+    if (pageContext.value !== previous) return
+    pageContext.value = null
+    if (studentChatEnabled.value) useGeneralChat()
+    else clearContext()
+  }
+
   function resetSession(): void {
+    pageContext.value = null
+    studentChatEnabled.value = false
     resetMemory()
     context.value = null
     open.value = false
@@ -241,7 +282,7 @@ export const useAiStore = defineStore('ai', () => {
       notice.value = null
       attemptRequired.value = false
       panelPaused = false
-      void loadCapabilities()
+      if (next.scopeRef.scopeType !== 'studentChat' || open.value) void loadCapabilities()
     } else if (next.inline && panelPaused) {
       panelPaused = false
       void loadCapabilities()
@@ -805,6 +846,7 @@ export const useAiStore = defineStore('ai', () => {
   watch(() => auth.identity?.id, () => {
     resetMemory()
     open.value = false
+    if (context.value?.scopeRef.scopeType === 'studentChat') return
     if (context.value !== null) void loadCapabilities()
   })
   onScopeDispose(() => { cancelScopeReads(); clearThread() })
@@ -815,6 +857,7 @@ export const useAiStore = defineStore('ai', () => {
     messagePage, hasEarlierMessages, pendingRequest, followedRequest, polling, error, notice,
     unknownSend, unknownInFlight, recoveringUnknown, attemptRequired, citations, scopeKey, scopeLabel, enabled, historyAvailable, readOnly, unavailable,
     ready, activeConversation, requestPending, allowedActions, effectiveAction, activeDraft, hasDraft,
+    configureStudentChat, registerPage, removePage, canChoosePage, useGeneralChat, usePageChat,
     setContext, clearContext, openPanel, closePanel, loadCapabilities,
     loadConversations, selectConversation, loadEarlierMessages, refreshMessages,
     createConversation, ensureDraft, setDraft, clearDraft, send, recoverUnknownSend,

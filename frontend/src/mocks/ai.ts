@@ -29,7 +29,7 @@ function sameScope(a: AiScopeRef, b: AiScopeRef): boolean {
 function readScope(context: MockRequestContext): AiScopeRef | null {
   const params = searchParams(context)
   const scopeType = params.get('scopeType')
-  const allowed = ['studentHome', 'courseOffering', 'courseChapter', 'courseResource', 'assignmentWork', 'publishedReview', 'studentRecords', 'studentRecordsSummary', 'teacherOfferingAnalytics']
+  const allowed = ['studentChat', 'studentHome', 'courseOffering', 'courseChapter', 'courseResource', 'assignmentWork', 'publishedReview', 'studentRecords', 'studentRecordsSummary', 'teacherOfferingAnalytics']
   if (scopeType === null || !allowed.includes(scopeType)) return null
   return { scopeType, objectId: params.get('objectId'), offeringId: params.get('offeringId') } as AiScopeRef
 }
@@ -44,7 +44,7 @@ function advance(request: StoredRequest): void {
   request.dto.completedAt = new Date().toISOString()
   request.dto.result = {
     content,
-    citations: [{ resourceId: P1A_IDS.resourceWeb, title: 'CSS 尺寸约束与溢出' }],
+    citations: conversation?.dto.scopeRef.scopeType === 'studentChat' ? [] : [{ resourceId: P1A_IDS.resourceWeb, title: 'CSS 尺寸约束与溢出' }],
     contentUnavailableReason: null,
     mode: 'guided_question',
     hintLevel: 1,
@@ -84,16 +84,21 @@ export const aiHandlers: Record<string, MockHandler> = {
     const scope = readScope(context)
     if (scope === null) return invalid(context, '作用域无效。')
     const open = scope.scopeType === 'assignmentWork' && scope.objectId === P1B_IDS.assignmentWeb
+    const general = scope.scopeType === 'studentChat'
+    if (general) {
+      const roleError = guard(context, ['student'])
+      if (roleError) return roleError
+    }
     const historical = scope.scopeType === 'publishedReview'
     const data: AiCapabilitiesDTO = {
       scopeRef: scope,
-      enabled: open,
-      historyAvailable: open || historical,
-      allowedActions: open ? ['ask', 'concept', 'next_hint'] : [],
+      enabled: open || general,
+      historyAvailable: general || open || historical,
+      allowedActions: open ? ['ask', 'concept', 'next_hint'] : general ? ['ask'] : [],
       maxHintLevel: open ? 3 : null,
       boundaryText: open
         ? '引导模式：只解释概念、指出排查方向并提出引导问题，不提供完整可提交实现。'
-        : historical ? '当前场景仅提供历史记录，不生成新的回答。' : '当前场景尚未开放 AI 辅导。',
+        : general ? '只使用你输入的问题和本次对话记录。' : historical ? '当前场景仅提供历史记录，不生成新的回答。' : '当前场景尚未开放 AI 辅导。',
     }
     return ok(context, data)
   },
@@ -109,7 +114,7 @@ export const aiHandlers: Record<string, MockHandler> = {
     const denied = guard(context, ['student'])
     if (denied) return denied
     const payload = body(context)['scopeRef'] as AiScopeRef | undefined
-    if (payload === undefined || payload.scopeType !== 'assignmentWork') return fail(context, 403, 'AI_DISABLED', '当前场景尚未开放新对话。')
+    if (payload === undefined || !['assignmentWork', 'studentChat'].includes(payload.scopeType)) return fail(context, 403, 'AI_DISABLED', '当前场景尚未开放新对话。')
     const conversationRef = `general:${randomUUID()}`
     const dto: AiConversationDTO = { conversationRef, scopeRef: payload, createdAt: new Date().toISOString(), status: 'active', pendingRequestRef: null, lastMessageAt: null }
     conversations.set(conversationRef, { dto, messages: [], nextSequence: 1 })
