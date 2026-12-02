@@ -80,16 +80,16 @@ function showBehavior(): void {
       >学习证据</button>
     </nav>
 
-    <details class="records-guide">
-      <summary>怎么看这页</summary>
-      <p>知识点状态依据教师已发布的评价。“证据不足”表示评价信息不足，不代表尚未掌握。判题可以先于正式提交，全部通过只表示本次达到作业要求。</p>
-      <ul><li v-for="note in MATRIX_NOTES" :key="note">{{ note }}</li></ul>
-    </details>
-
     <KeepAlive>
       <StudentRecords v-if="view === 'behavior'" :offering-id="offeringId ?? undefined" :page="page" />
       <StudentEvidencePage v-else :page="page" :knowledge-point-id="knowledgePointId" />
     </KeepAlive>
+
+    <details :key="view" class="records-guide">
+      <summary>怎么看这页</summary>
+      <p>知识点状态依据教师已发布的评价。“证据不足”表示评价信息不足，不代表尚未掌握。判题可以先于正式提交，全部通过只表示本次达到作业要求。</p>
+      <ul><li v-for="note in MATRIX_NOTES" :key="note">{{ note }}</li></ul>
+    </details>
   </div>
 </template>
 
@@ -98,8 +98,8 @@ function showBehavior(): void {
   scrollbar-gutter: stable;
 }
 
-.records-guide { margin:0 0 16px; color:var(--muted); font-size:13px; }
-.records-guide summary { width:fit-content; cursor:pointer; padding:5px 0; }
+.records-guide { margin:16px 0 0; color:var(--muted); font-size:13px; }
+.records-guide summary { width:fit-content; cursor:pointer; padding:10px 0; }
 .records-guide p, .records-guide ul {max-width:68ch;line-height:1.65}
 .records-hub {
   display: block;

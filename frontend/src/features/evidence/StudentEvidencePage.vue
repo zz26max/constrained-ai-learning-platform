@@ -93,12 +93,6 @@ function filterBy(id: string | null): void {
 
       <section v-if="empty" class="evidence-empty">
         <h2>{{ filtered ? '这个知识点还没有判题证据' : '还没有判题证据' }}</h2>
-        <p v-if="filtered">
-          可以查看其他知识点的判题记录。
-        </p>
-        <p v-else>
-          完成一次自动判题后，就能在这里回看结果。
-        </p>
         <div class="evidence-actions">
           <RouterLink class="evidence-link primary" :to="{ name: 'student-assignments' }">去看我的作业</RouterLink>
           <button v-if="filtered" type="button" class="evidence-link" @click="filterBy(null)">查看全部知识点</button>
