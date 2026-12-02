@@ -553,12 +553,17 @@ describe('P1-D 学习记录', () => {
       },
     } as unknown as ReturnType<typeof recordsFor>
     const page = await open(`/student/progress/${OFFERING}`)
-    expect(page.findAll('.kp summary b').map(item => item.text())).toEqual(['盒模型', 'CSS 布局'])
-    expect(page.text()).toContain('证据较新')
-    expect(page.text()).toContain('复习盒模型')
+    expect(page.get('.vx-feedback').attributes('open')).toBeDefined()
+    expect(page.findAll('.point-heading b').map(n => n.text())).toEqual(['盒模型'])
+    expect(page.get('.point-action').attributes('href')).toBe(`/student/assignments/${ASSIGNMENT}`)
+    await page.get('.mastery-bar button[data-state="basically_mastered"]').trigger('click')
+    expect(page.findAll('.point-heading b').map(n => n.text())).toEqual(['CSS 布局'])
+    expect(page.get('.mastery-legend button[data-state="basically_mastered"]').attributes('aria-pressed')).toBe('true')
+    expect(page.text()).not.toContain('证据较新')
+    expect(page.get('.point-action').attributes('href')).toContain(`feedbackId=${recent.id}`)
     expect(page.get('.kp-evidence a').attributes('href')).toContain(`feedbackId=${recent.id}`)
-    expect(page.find('.reco').exists()).toBe(false)
-    expect(page.get('.needs-actions .button.primary').attributes('href')).toBe(`/student/assignments/${ASSIGNMENT}`)
+    await page.get('.mastery-legend button').trigger('click')
+    expect(page.findAll('.point-heading b').map(n => n.text())).toEqual(['盒模型', 'CSS 布局'])
   })
 
   it('5f. 403/404 显示无法查看并给出返回入口', async () => {

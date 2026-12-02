@@ -216,7 +216,7 @@
 /* ===== 学习记录：统计条 / 下一步 / 知识点与评价历史 ===== */
 .student-release .sr-records .page-head {margin:0 0 20px}
 .student-release .sr-records .page-actions .ui-select {width:min(320px,100%)}
-.student-release .sr-records .stats {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0 0 24px;padding:0;border-top:1px solid var(--sr-line);border-bottom:1px solid var(--sr-line)}
+.student-release .sr-records .stats {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0 0 24px;padding:0;border-top:1px solid var(--sr-line);border-bottom:1px solid var(--sr-line)}
 .student-release .sr-records .stats>div {min-width:0;padding:14px 18px;border-left:1px solid var(--sr-line)}
 .student-release .sr-records .stats>div:first-child {padding-left:0;border-left:0}
 .student-release .sr-records .stats dt {font-size:13px;color:var(--sr-muted)}
@@ -240,36 +240,51 @@
 .student-release .sr-records .records-disclosure[open]>.records-disclosure-head::after {transform:rotate(225deg);margin-bottom:-4px}
 .student-release .sr-records .records-disclosure[open]>.records-disclosure-head {border-bottom:1px solid var(--sr-line)}
 .student-release .sr-records .records-disclosure-body {padding:0 18px 16px}
-.student-release .sr-records .needs-list {display:grid;gap:0;padding:0;margin:0;list-style:none}
-.student-release .sr-records .needs-row {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:12px 0;border-bottom:1px solid var(--sr-line)}
-.student-release .sr-records .needs-copy {min-width:0;flex:1 1 230px;overflow-wrap:anywhere}
-.student-release .sr-records .needs-detail {margin-top:4px;color:var(--sr-muted);font-size:13px}
-.student-release .sr-records .needs-detail summary {cursor:pointer}
-.student-release .sr-records .needs-detail p {margin:6px 0}
-.student-release .sr-records .needs-actions {display:flex;flex-wrap:wrap;gap:8px}
-.student-release .sr-records .needs-actions .button {min-height:36px;font-size:13px}
 .student-release .sr-records .col {min-width:0}
 .student-release .sr-records .col-head {display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 8px;padding-bottom:10px;border-bottom:1px solid var(--sr-line)}
 .student-release .sr-records .col-head h2 {font-size:16px;font-weight:650}
 .student-release .sr-records .col-head .meta {font-size:12px;color:var(--sr-muted);text-align:right}
 .student-release .sr-records .col-empty {margin:12px 0 0;font-size:14px;line-height:1.65;color:var(--sr-muted)}
 .student-release .sr-records .progress-ring {width:30px;height:30px;margin-inline-end:4px;border-radius:50%;background:conic-gradient(var(--sr-brand) var(--fill),var(--sr-line) 0);mask:radial-gradient(circle,transparent 47%,black 50%)}
-.student-release .sr-records .mastery-overview figcaption {font-size:15px;font-weight:600}
-.student-release .sr-records .mastery-overview {display:grid;gap:8px;margin:12px 0 14px;padding:12px 14px;border:1px solid var(--sr-line);border-radius:var(--sr-r-s);background:var(--sr-surface)}
-.student-release .sr-records .mastery-bar {display:flex;gap:2px;height:16px;overflow:hidden;border-radius:4px;background:var(--sr-sunken)}
-.student-release .sr-records .mastery-bar span {display:block;min-width:0}
-.student-release .sr-records .mastery-bar span[data-state=basically_mastered] {background:var(--mastery-4)}
-.student-release .sr-records .mastery-bar span[data-state=learning] {background:var(--mastery-3)}
-.student-release .sr-records .mastery-bar span[data-state=needs_practice] {background:var(--mastery-2)}
-.student-release .sr-records .mastery-bar span[data-state=insufficient_evidence] {background:var(--mastery-1)}
-.student-release .sr-records .mastery-legend {display:flex;flex-wrap:wrap;gap:4px 14px;margin:0;padding:0;list-style:none;font-size:12px;color:var(--sr-muted)}
-.student-release .sr-records .mastery-legend li {display:flex;align-items:center;gap:6px}
-.student-release .sr-records .mastery-legend i {width:9px;height:9px;border-radius:2px}
-.student-release .sr-records .mastery-legend i[data-state=basically_mastered] {background:var(--mastery-4)}
-.student-release .sr-records .mastery-legend i[data-state=learning] {background:var(--mastery-3)}
-.student-release .sr-records .mastery-legend i[data-state=needs_practice] {background:var(--mastery-2)}
-.student-release .sr-records .mastery-legend i[data-state=insufficient_evidence] {background:var(--mastery-1)}
-.student-release .sr-records .mastery-legend b {font-weight:600;color:var(--sr-ink);font-variant-numeric:tabular-nums}
+/* 同一组颜色用于图段、图例和列表标签。 */
+.sr-records [data-state=basically_mastered] {--point-color:var(--green)}
+.sr-records [data-state=learning] {--point-color:var(--blue)}
+.sr-records [data-state=needs_practice] {--point-color:var(--orange)}
+.sr-records [data-state=insufficient_evidence] {--point-color:#777b81}
+.student-release .sr-records .knowledge-panel {margin-block:24px}
+.sr-records .knowledge-head,.sr-records .recommendation-next {display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+.sr-records .knowledge-head {justify-content:space-between}
+.sr-records .knowledge-head h2 {margin:0;font-size:18px}
+.sr-records .knowledge-head a,.sr-records .recommendation-next a {font-size:14px;color:var(--accent)}
+.sr-records .recommendation-next {margin-top:12px;color:var(--muted);font-size:14px}
+.sr-records .mastery-overview {margin-block:8px 4px}
+.sr-records .mastery-bar,.sr-records .mastery-legend {display:flex;gap:4px}
+.sr-records .mastery-bar button {flex-basis:0;min-width:0;height:32px;background:transparent;padding:0;border:0}
+.sr-records .mastery-bar button::before {content:'';display:block;height:12px;background:var(--point-color);border-radius:3px}
+.sr-records .mastery-bar button[aria-pressed=true]::before {outline:1px solid currentColor;outline-offset:2px}
+.sr-records .mastery-legend {flex-wrap:wrap}
+.sr-records .mastery-legend button {display:flex;align-items:center;gap:6px;min-height:36px;padding:4px 8px;border:1px solid transparent;border-radius:5px;background:transparent;font-size:13px;color:var(--muted)}
+.sr-records .mastery-legend button[aria-pressed=true] {background:var(--surface);border-color:var(--line-control);color:var(--ink);font-weight:600}
+.sr-records .mastery-legend i,.sr-records .point-state::before {content:'';width:8px;height:8px;border-radius:50%;background:var(--point-color);flex:none}
+.sr-records .point-list {list-style:none;margin:8px 0;padding:0}
+.sr-records .point-row {display:flex;align-items:flex-start;gap:12px;border-top:1px solid var(--line);padding:8px 0}
+.sr-records .point-detail {min-width:0;flex:1}
+.sr-records .point-heading {display:flex;align-items:center;gap:12px;min-height:40px;flex-wrap:wrap;font-size:14px}
+.sr-records summary.point-heading {cursor:pointer}
+.sr-records .point-heading b {overflow-wrap:anywhere}
+.sr-records .point-state {display:inline-flex;align-items:center;gap:5px;color:var(--muted);font-size:12px}
+.sr-records .point-count {margin-inline-start:auto;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.sr-records details .point-count::after {content:' ▾'}
+.sr-records details[open] .point-count::after {content:' ▴'}
+.sr-records .point-count small {background:var(--sunken);padding:2px 4px}
+.sr-records .point-action {flex:none;display:inline-flex;align-items:center;min-height:40px;padding-inline:10px;color:var(--accent);font-size:14px}
+.sr-records .point-action.primary {border-radius:5px;background:var(--accent);color:white}
+.sr-records .score-track {display:block;height:4px;margin-top:6px;border-radius:3px;overflow:hidden;background:var(--line)}
+.sr-records .score-track i {display:block;height:100%;background:var(--accent)}
+@media(max-width:640px){
+  .sr-records .point-heading {gap:4px 8px}
+  .sr-records .point-count {flex-basis:100%;margin:0}
+}
 .student-release .sr-records .mastery-note {margin:0;font-size:12px;color:var(--sr-muted)}
 .student-release .sr-records .kp {border-bottom:1px solid var(--sr-line)}
 .student-release .sr-records .kp summary {display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:12px;align-items:center;min-height:54px;padding:8px 0;cursor:pointer;list-style:none;font-size:14px}
@@ -765,12 +780,7 @@
   .student-release .sr-records .page-head {grid-template-columns:minmax(0,1fr)}
   .student-release .sr-records .page-actions {grid-column:1;grid-row:auto}
   .student-release .sr-records .page-actions .ui-select {width:100%}
-  .student-release .sr-records .stats {grid-template-columns:repeat(2,minmax(0,1fr))}
-  .student-release .sr-records .stats>div {padding:12px 14px}
-  .student-release .sr-records .stats>div:nth-child(odd) {padding-left:0;border-left:0}
-  .student-release .sr-records .stats>div:nth-child(-n+2) {border-bottom:1px solid var(--sr-line)}
-  .student-release .sr-records .needs-row {align-items:flex-start;flex-direction:column}
-  .student-release .sr-records .needs-copy {flex:auto;width:100%}
+  .student-release .sr-records .stats>div {padding:12px 8px}
   .student-release .sr-records .reco {flex-direction:column;align-items:flex-start;gap:14px;padding:18px}
   .student-release .sr-records .kp summary {grid-template-columns:72px minmax(0,1fr);gap:8px 10px}
   .student-release .sr-records .kp summary .meta {grid-column:2;text-align:left}

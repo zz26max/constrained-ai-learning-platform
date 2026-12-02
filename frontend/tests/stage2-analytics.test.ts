@@ -408,8 +408,8 @@ describe('学生知识点掌握概览', () => {
     expect(legend).toContain('学习中1')
     expect(legend).toContain('需要练习1')
     expect(legend).toContain('证据不足1')
-    expect(wrapper.findAll('.mastery-bar span')).toHaveLength(4)
-    expect(wrapper.findAll('.mastery-legend i').map(swatch => swatch.attributes('data-state')))
+    expect(wrapper.findAll('.mastery-bar button')).toHaveLength(4)
+    expect(wrapper.findAll('.mastery-legend button[data-state]').map(swatch => swatch.attributes('data-state')))
       .toEqual(['basically_mastered', 'learning', 'needs_practice', 'insufficient_evidence'])
     expect(wrapper.text()).toContain('评价信息不足，不代表尚未掌握')
     expect(wrapper.get('.stats dt').text()).toBe(unit === 'assignment' ? '作业进度' : '章节进度')
@@ -467,6 +467,21 @@ describe('学习记录 → 判题证据导航', () => {
       total: 0,
     }
   }
+
+  it('判题摘要区分无有效结论和未通过，待核对只作为总数的子集', async () => {
+    const response = evidencePage()
+    Object.assign(response.summary.matrix, { passedUnobserved: 2, failedObserved: 1, invalidUnknown: 1, total: 4 })
+    response.summary.unresolvedCount = 1
+    scripted.setHandler(() => okEnvelope(response))
+    wrapper = await open('/student/progress?view=evidence', 'student')
+    await flushPromises()
+    const summary = wrapper.get('.matrix-summary').text()
+    for (const value of ['共 4 条', '全部规则通过 2 条', '有规则没通过 1 条', '没有有效结论 1 条', '其中 1 条待核对']) {
+      expect(summary).toContain(value)
+    }
+    expect(wrapper.get('.evidence-matrix').attributes('open')).toBeUndefined()
+    expect(wrapper.findAll('.records-guide')).toHaveLength(1)
+  })
 
   it('首次课程列表仍在请求时离开行为页，取消后续分页读取', async () => {
     const course = {
@@ -531,7 +546,7 @@ describe('学习记录 → 判题证据导航', () => {
       await flushPromises()
     }
     const count = (operationId: string) => scripted.requests.filter(request => request.operationId === operationId).length
-    expect(wrapper.get('.needs-list').text()).toContain('循环语句')
+    expect(wrapper.get('.point-list').text()).toContain('循环语句')
     expect(useAiStore().context?.scopeRef).toMatchObject({ scopeType: 'studentRecords', objectId: OFFERING })
     await selectView('学习证据')
     const matrix = wrapper.get('.evidence-matrix').element
@@ -545,13 +560,13 @@ describe('学习记录 → 判题证据导航', () => {
     refuse = true
     await selectView('学习行为')
     expect(wrapper.get('.sr-records').element).toBe(oldRecords)
-    expect(wrapper.get('.needs-list').text()).toContain('循环语句')
+    expect(wrapper.get('.point-list').text()).toContain('循环语句')
     expect(wrapper.get('.sr-records').attributes('aria-busy')).toBe('true')
     expect(count('getMyLearningRecords')).toBe(2)
     expect(useAiStore().context?.scopeRef).toMatchObject({ scopeType: 'studentRecords', objectId: OFFERING })
     releaseRecords()
     await flushPromises()
-    expect(wrapper.find('.needs-list').exists()).toBe(false)
+    expect(wrapper.find('.point-list').exists()).toBe(false)
     expect(wrapper.text()).toContain('无法查看该教学班的学习记录')
 
     evidenceGate = new Promise<void>(resolve => { releaseEvidence = resolve })
@@ -565,31 +580,31 @@ describe('学习记录 → 判题证据导航', () => {
     recordsGate = new Promise<void>(resolve => { releaseRecords = resolve })
     refuse = false
     await selectView('学习行为')
-    expect(wrapper.find('.needs-list').exists()).toBe(false)
+    expect(wrapper.find('.point-list').exists()).toBe(false)
     expect(wrapper.text()).toContain('正在加载')
     releaseRecords()
     await flushPromises()
-    expect(wrapper.get('.needs-list').text()).toContain('循环语句')
+    expect(wrapper.get('.point-list').text()).toContain('循环语句')
 
     // 不同分页键不显示上一页的快照，仍等待本次服务端结果。
     recordsGate = new Promise<void>(resolve => { releaseRecords = resolve })
     await router!.push({ query: { page: '2' } })
     await flushPromises()
-    expect(wrapper.find('.needs-list').exists()).toBe(false)
+    expect(wrapper.find('.point-list').exists()).toBe(false)
     expect(wrapper.text()).toContain('正在加载')
     expect(scripted.requests.filter(request => request.operationId === 'getMyLearningRecords').at(-1)?.path).toContain('page=2')
     releaseRecords()
     await flushPromises()
-    expect(wrapper.get('.needs-list').text()).toContain('循环语句')
+    expect(wrapper.get('.point-list').text()).toContain('循环语句')
 
     // 切换身份时立即清空当前视图中的旧数据，不以同一 URL 作为授权依据。
     recordsGate = new Promise<void>(resolve => { releaseRecords = resolve })
     useAuthStore().$patch({ identity: { ...DEMO_USER, roles: ['student'], id: '00000000-0000-4000-8000-000000000002' } })
     await flushPromises()
-    expect(wrapper.find('.needs-list').exists()).toBe(false)
+    expect(wrapper.find('.point-list').exists()).toBe(false)
     releaseRecords()
     await flushPromises()
-    expect(wrapper.get('.needs-list').text()).toContain('循环语句')
+    expect(wrapper.get('.point-list').text()).toContain('循环语句')
   })
 
   it('从「查看判题证据」进入证据视图，再点「学习行为」返回并清理筛选', async () => {
@@ -619,9 +634,9 @@ describe('学习记录 → 判题证据导航', () => {
     await flushPromises()
 
     // 1. 需要巩固区域只显示 needs_practice，并给出原因
-    expect(host.find('.needs-list').text()).toContain('循环语句')
-    expect(host.find('.needs-list').text()).toContain('循环边界判断仍有错误')
-    expect(host.find('.needs-list').text()).not.toContain('变量')
+    expect(host.find('.point-list').text()).toContain('循环语句')
+    expect(host.find('.point-list').text()).toContain('循环边界判断仍有错误')
+    expect(host.find('.point-list').text()).not.toContain('变量')
 
     // 2. 复盘评价深链指向后端稳定排序的首条
     const review = host.findAll('a').find(a => a.text().includes('复盘评价'))!
@@ -636,20 +651,20 @@ describe('学习记录 → 判题证据导航', () => {
     await flushPromises()
 
     expect(hostRouter.currentRoute.value.name).toBe('student-evidence')
-    expect(hostRouter.currentRoute.value.query.knowledgePointId).toBe(KP)
+    expect(hostRouter.currentRoute.value.query.knowledgePointId).toBeUndefined()
+    expect(hostRouter.currentRoute.value.query.returnOfferingId).toBe(OFFERING)
+    const evidenceRequests = () => scripted.requests.filter(r => r.operationId === 'listMyKnowledgeEvidence')
+    expect(new URLSearchParams(evidenceRequests().at(-1)!.path.split('?')[1]).has('knowledgePointId')).toBe(false)
+    expect(host.find('.point-list').exists()).toBe(false)
+    expect(host.text()).toContain('还没有判题证据')
 
-    const evidenceRequests = scripted.requests.filter(r => r.operationId === 'listMyKnowledgeEvidence')
-    expect(evidenceRequests.length).toBeGreaterThan(0)
-    const last = evidenceRequests[evidenceRequests.length - 1]!
-    // TransportRequest 无 query 字段，从 path 解析
-    const query = new URLSearchParams(last.path.split('?')[1] ?? '')
-    expect(query.get('knowledgePointId')).toBe(KP)
-    expect(query.get('returnOfferingId')).toBeNull()
-
-    // 页面确实进入证据视图并渲染筛选空态
-    expect(host.find('.needs-list').exists()).toBe(false)
+    // 已保存的按知识点筛选链接仍可打开。返回教学班只属于前端导航。
+    await hostRouter.push({ name: 'student-evidence', query: { knowledgePointId: KP, returnOfferingId: OFFERING } })
+    await flushPromises()
+    const params = new URLSearchParams(evidenceRequests().at(-1)!.path.split('?')[1])
+    expect(params.get('knowledgePointId')).toBe(KP)
+    expect(params.has('returnOfferingId')).toBe(false)
     expect(host.text()).toContain('这个知识点还没有判题证据')
-    expect(host.text()).not.toContain('循环边界判断仍有错误')
 
     // 4. 点 Hub 的「学习行为」返回
     const behaviorTab = host.findAll('button').find(b => b.text().includes('学习行为'))!

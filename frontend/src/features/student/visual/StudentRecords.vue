@@ -13,7 +13,7 @@ import { formatTime } from '../../../features/courses/format'
 import { isUuid } from '../../../features/assignments/format'
 import { isSelfStudyCourse, nextSelfStudyPractice, useSelfStudyPractices } from '../../assignments/self-study-practices'
 import { byRecentStudy } from '../../../features/assignments/task-presentation'
-import { evidenceQuery as evidenceQueryOf, latestEvidence as latestOf, reviewTarget as reviewTargetOf, selectNeedsPractice } from '../records-analysis'
+import { reviewTarget } from '../records-analysis'
 import { targetRoute } from '../../../features/notifications/target-route'
 import { useAiScope } from '../../ai/use-ai-scope'
 import { recordsViewOf } from '../records-navigation'
@@ -37,11 +37,6 @@ const ASSESSMENT_LABELS: Record<KnowledgeAssessment['assessmentState'], string> 
   learning: '学习中',
   insufficient_evidence: '证据不足',
 }
-const FRESHNESS_LABELS: Record<KnowledgeAssessment['freshness'], string> = {
-  fresh: '证据较新',
-  stale: '证据超过 90 天',
-  none: '暂无证据',
-}
 const RESULT_LABELS: Record<EvidenceResult, string> = {
   meets_expectation: '达到预期',
   needs_practice: '需要练习',
@@ -52,9 +47,6 @@ const rawId = computed(() => props.offeringId)
 const selecting = computed(() => rawId.value === undefined)
 const invalidLink = computed(() => !selecting.value && !isUuid(rawId.value))
 const page = computed(() => props.page)
-const feedbackExpanded = ref(page.value > 1)
-watch(page, value => { if (value > 1) feedbackExpanded.value = true })
-
 const offeringsQuery = useRecordsTabQuery(() => active.value, () => 'courses', async signal => ({items:(await allPages((page,pageSize,signal)=>courses.listMyCourses({status:'all',page,pageSize},{signal}).then(r=>r.data),signal)).sort(byRecentStudy)}))
 const currentCourse = computed(() => offeringsQuery.data.value?.items.find(c => c.offeringId === rawId.value))
 useAiScope(() => !active.value || rawId.value !== route.params.offeringId || currentCourse.value === undefined || !isUuid(rawId.value)
@@ -96,26 +88,19 @@ const restricted = computed(() => {
 const knowledge = computed(() => [...(records.value?.knowledgeEvidence ?? [])]
   .sort((a, b) => STATE_ORDER.indexOf(a.assessmentState) - STATE_ORDER.indexOf(b.assessmentState)))
 const OVERVIEW_ORDER: KnowledgeAssessment['assessmentState'][] = ['basically_mastered', 'learning', 'needs_practice', 'insufficient_evidence']
-const masteryLegend = computed(() => OVERVIEW_ORDER.map(state => ({
-  state,
-  label: ASSESSMENT_LABELS[state],
-  count: knowledge.value.filter(item => item.assessmentState === state).length,
-})))
-const masterySegments = computed(() => masteryLegend.value.filter(segment => segment.count > 0))
-  const needsPractice = computed(() => selectNeedsPractice(knowledge.value))
-const recommendationPoint = computed(() => needsPractice.value.find(item =>
-  item.knowledgePointId === records.value?.nextRecommendation?.knowledgePointId))
-  const latestEvidence = (item: KnowledgeAssessment) => latestOf(item)
-  const evidenceLink = (item: KnowledgeAssessment) => {
-    const query = evidenceQueryOf(item, selectedCourseId.value)
-    return query === null ? null : { name: 'student-evidence', query }
-  }
-  const reviewLink = (item: KnowledgeAssessment) => {
-    const target = reviewTargetOf(item)
-    return target === null
-      ? null
-      : { name: 'student-assignment', params: { id: target.assignmentId }, query: { feedbackId: target.feedbackId } }
-  }
+const masterySegments = computed(() => OVERVIEW_ORDER.map(state => ({
+  state, label: ASSESSMENT_LABELS[state], count: knowledge.value.filter(item => item.assessmentState === state).length,
+})).filter(segment => segment.count > 0))
+type KnowledgeFilter = KnowledgeAssessment['assessmentState'] | 'all'
+const chosenFilter = ref<KnowledgeFilter | null>(null)
+watch([rawId, () => auth.identity?.id], () => { chosenFilter.value = null })
+const activeFilter = computed<KnowledgeFilter>(() => {
+  const selected = chosenFilter.value
+  if (selected && (selected === 'all' || masterySegments.value.some(s => s.state === selected))) return selected
+  return masterySegments.value.some(s => s.state === 'needs_practice') ? 'needs_practice' : 'all'
+})
+const recommendation = computed(() => records.value?.nextRecommendation)
+const recommendedPoint = computed(() => knowledge.value.find(item => item.knowledgePointId === recommendation.value?.knowledgePointId))
 const feedbackItems = computed(() => records.value?.feedbackPage.items ?? [])
 const totalPages = computed(() => Math.max(1, Math.ceil((records.value?.feedbackPage.total ?? 0) / PAGE_SIZE)))
 const recommendationLink = computed(() => {
@@ -127,6 +112,23 @@ const recommendationLink = computed(() => {
 const recommendationLabel = computed(() => {
   const type = records.value?.nextRecommendation?.target?.type
   return type === 'assignment' ? '去练习' : type === 'resource' ? '查看讲义' : '查看课程'
+})
+
+const pointRows = computed(() => {
+  const preferred = recommendedPoint.value
+  const ordered = preferred ? [preferred, ...knowledge.value.filter(item => item !== preferred)] : knowledge.value
+  return ordered.filter(item => activeFilter.value === 'all' || item.assessmentState === activeFilter.value).map(item => {
+    const suggested = item === preferred ? recommendation.value : null
+    const review = reviewTarget(item)
+    const action = suggested && recommendationLink.value
+      ? { to: recommendationLink.value, label: recommendationLabel.value, primary: true }
+      : review && { to: { name: 'student-assignment', params: { id: review.assignmentId }, query: { feedbackId: review.feedbackId } }, label: '复盘评价', primary: false }
+    // 通用的「证据不足」解释统一放在页头；有实际评价时保留该点的具体依据。
+    const showExplanation = item.evidenceCount > 0 || item.assessmentState !== 'insufficient_evidence'
+    const reason = suggested?.reason ?? ''
+    const explanation = showExplanation && !reason.includes(item.explanation) ? item.explanation : ''
+    return { item, action, explanation, reason, expandable: Boolean(reason || explanation || item.evidence.length) }
+  })
 })
 
 function goToPage(next: number): void {
@@ -169,19 +171,8 @@ function chooseCourse(offeringId: string): void {
           <template v-else>
             <div><dt>已完成实验</dt><dd><b>{{ records.summary.completedLabCount ?? 0 }}</b><small>个</small></dd></div>
             <div><dt>已发布评价</dt><dd><b>{{ records.summary.publishedFeedbackCount ?? 0 }}</b><small>份</small></dd></div>
-            <div><dt>待巩固知识点</dt><dd><template v-if="records.summary.needsPracticeCount !== null"><b>{{ records.summary.needsPracticeCount }}</b></template><span v-else class="stat-note">暂无统计</span></dd></div>
           </template>
         </dl>
-        <figure v-if="!selfStudy && knowledge.length" class="mastery-overview" aria-label="知识点掌握概览">
-          <figcaption>知识点分布</figcaption>
-          <div class="mastery-bar" aria-hidden="true">
-            <span v-for="segment in masterySegments" :key="segment.state" :data-state="segment.state" :style="{ flexGrow: segment.count }"></span>
-          </div>
-          <ul class="mastery-legend">
-            <li v-for="segment in masterySegments" :key="segment.state" :data-state="segment.state"><i :data-state="segment.state" aria-hidden="true"></i>{{ segment.label }}<b>{{ segment.count }}</b></li>
-          </ul>
-        </figure>
-
         <section v-if="selfStudy" class="col knowledge" aria-labelledby="practice-title">
           <div class="col-head"><h2 id="practice-title">自测练习</h2><span v-if="practices.length" class="meta">{{ passedCount }} / {{ practices.length }} 项已通过</span></div>
           <p class="mastery-note">自测结果对应每道题当前保存的版本。</p>
@@ -202,92 +193,21 @@ function chooseCourse(offeringId: string): void {
           </ul>
         </section>
 
-        <section v-else-if="records.nextRecommendation && !recommendationPoint" class="reco" aria-labelledby="reco-title">
-          <div class="reco-main">
-            <p class="eyebrow">下一步</p>
-            <h2 id="reco-title">{{ records.nextRecommendation.title }}</h2>
-            <p>{{ records.nextRecommendation.reason }}</p>
-          </div>
-          <RouterLink v-if="recommendationLink !== null" class="button primary" :to="recommendationLink">{{ recommendationLabel }}</RouterLink>
-        </section>
-
-          <section v-if="!selfStudy && needsPractice.length" class="col knowledge" aria-labelledby="needs-title">
-            <div class="col-head">
-              <h2 id="needs-title">需要巩固</h2>
-            </div>
-            <ul class="needs-list">
-              <li v-for="item in needsPractice" :key="item.knowledgePointId" class="needs-row">
-                <div class="needs-copy">
-                  <b>{{ item.title }}</b>
-                  <details class="needs-detail">
-                    <summary>查看依据</summary>
-                    <template v-if="item === recommendationPoint && records.nextRecommendation">
-                      <b v-if="records.nextRecommendation.title !== item.title">{{ records.nextRecommendation.title }}</b>
-                      <p>{{ records.nextRecommendation.reason }}</p>
-                    </template>
-                    <p>{{ item.explanation }}</p>
-                    <span class="meta">
-                      {{ item.evidenceCount }} 条评价 · <template v-if="latestEvidence(item)">最近 {{ formatTime(latestEvidence(item)!.occurredAt) }} · </template>{{ FRESHNESS_LABELS[item.freshness] }}
-                    </span>
-                  </details>
-                </div>
-                <div class="needs-actions">
-                  <RouterLink v-if="item === recommendationPoint && recommendationLink" class="button primary" :to="recommendationLink">{{ recommendationLabel }}</RouterLink>
-                  <RouterLink v-if="reviewLink(item)" class="button secondary" :to="reviewLink(item)!">复盘评价</RouterLink>
-                  <RouterLink v-if="evidenceLink(item)" class="button secondary" :to="evidenceLink(item)!">查看判题证据</RouterLink>
-                </div>
-              </li>
-            </ul>
-          </section>
-          <p v-else-if="!selfStudy && knowledge.length" class="col-empty">目前没有标为「需要练习」的知识点。</p>
-
-        <div v-if="!selfStudy || records.summary.publishedFeedbackCount > 0" class="records-grid">
-          <details class="col knowledge records-disclosure">
-            <summary class="records-disclosure-head">
-              <h2 id="knowledge-title">知识点</h2>
-              <span class="meta">{{ knowledge.length }} 个</span>
-            </summary>
-            <div class="records-disclosure-body" aria-labelledby="knowledge-title">
-            <p v-if="!knowledge.length" class="col-empty">这门课还没有设置知识点。</p>
-            <template v-else>
-                <p class="mastery-note">掌握判断依据教师已发布的知识点评价，自动判题证据不计入该判断，也不代表考试成绩。“证据不足”表示评价信息不足，不代表尚未掌握。</p>
-                <p class="mastery-note">规则 {{ knowledge[0]?.ruleVersion }} · {{ formatTime(knowledge[0]!.asOf) }} 计算</p>
-              <div class="kp-list">
-                <details v-for="item in knowledge" :key="item.knowledgePointId" class="kp">
-                  <summary>
-                    <span class="kstate" :data-state="item.assessmentState">{{ ASSESSMENT_LABELS[item.assessmentState] }}</span>
-                    <b>{{ item.title }}</b>
-                    <span class="meta">{{ item.evidenceCount }} 条证据 · {{ FRESHNESS_LABELS[item.freshness] }}</span>
-                  </summary>
-                  <div class="kp-body">
-                    <p>{{ item.explanation }}</p>
-                    <ul v-if="item.evidence.length" class="kp-evidence">
-                      <li v-for="evidence in item.evidence" :key="evidence.id">
-                          <span class="meta">教师评价</span>
-                        <span class="kres" :data-result="evidence.result">{{ RESULT_LABELS[evidence.result] }}</span>
-                        <RouterLink :to="{ name: 'student-assignment', params: { id: evidence.assignmentId }, query: { feedbackId: evidence.feedbackId } }">{{ evidence.assignmentTitle }}</RouterLink>
-                        <span class="meta">{{ formatTime(evidence.occurredAt) }}<template v-if="evidence.note"> · {{ evidence.note }}</template></span>
-                      </li>
-                    </ul>
-                  </div>
-                </details>
-              </div>
-            </template>
-            </div>
-          </details>
-
-          <details class="col feedback vx-feedback records-disclosure" :open="feedbackExpanded" @toggle="feedbackExpanded = ($event.currentTarget as HTMLDetailsElement).open">
-            <summary class="records-disclosure-head">
-              <h2 id="feedback-title">评价历史</h2>
-              <span class="meta">{{ records.feedbackPage.total }} 份</span>
-            </summary>
-            <div class="records-disclosure-body" aria-labelledby="feedback-title">
+        <details v-if="!selfStudy || records.summary.publishedFeedbackCount > 0" class="col feedback vx-feedback records-disclosure" open>
+          <summary class="records-disclosure-head">
+            <h2 id="feedback-title">评价历史</h2>
+            <span class="meta">{{ records.feedbackPage.total }} 份</span>
+          </summary>
+          <div class="records-disclosure-body" aria-labelledby="feedback-title">
             <p v-if="!feedbackItems.length" class="col-empty">还没有已发布的评价。</p>
             <template v-else>
               <ul class="fb-rows">
                 <li v-for="item in feedbackItems" :key="item.id">
                   <RouterLink class="fb-row" :class="{ 'is-recent': item.id === records.recentFeedback?.id }" :to="{ name: 'student-assignment', params: { id: item.assignmentId }, query: { feedbackId: item.id } }">
-                    <span class="fb-score">{{ item.score }}<small>/{{ item.maxScore }}</small></span>
+                    <span class="fb-score">
+                      {{ item.score }}<small>/{{ item.maxScore }}</small>
+                      <span v-if="item.maxScore > 0" class="score-track" aria-hidden="true"><i :style="{ width: (100 * item.score / item.maxScore) + '%' }" /></span>
+                    </span>
                     <div class="fb-main">
                       <b>{{ item.assignmentTitle }}</b>
                       <span class="meta">{{ item.teacher.displayName }} · {{ formatTime(item.publishedAt) }}</span>
@@ -298,9 +218,66 @@ function chooseCourse(offeringId: string): void {
               </ul>
               <UiPager :page="page" :total="totalPages" label="评价历史分页" :meta="`第 ${page} / ${totalPages} 页`" @update:page="goToPage" />
             </template>
-            </div>
-          </details>
+          </div>
+        </details>
+
+        <div v-if="!selfStudy && recommendation" class="recommendation-next">
+          <span>下一步</span>
+          <RouterLink v-if="recommendationLink" :to="recommendationLink" :title="recommendation.reason">{{ recommendationLabel }} →</RouterLink>
+          <span v-if="!recommendedPoint || !recommendationLink">{{ recommendation.title }} · {{ recommendation.reason }}</span>
         </div>
+
+        <section v-if="!selfStudy || (records.summary.publishedFeedbackCount > 0 && knowledge.length > 0)" class="knowledge-panel" aria-labelledby="knowledge-title">
+          <header class="knowledge-head">
+            <h2 id="knowledge-title">知识点</h2>
+            <RouterLink :to="{ name: 'student-evidence', query: { returnOfferingId: selectedCourseId } }">查看判题证据 →</RouterLink>
+          </header>
+          <p v-if="!knowledge.length" class="col-empty">这门课还没有设置知识点。</p>
+          <template v-else>
+            <div class="mastery-overview" role="group" aria-label="知识点掌握概览">
+              <div class="mastery-bar">
+                <button v-for="segment in masterySegments" :key="segment.state" type="button"
+                  :data-state="segment.state" :style="{ flexGrow: segment.count }"
+                  :aria-label="segment.label + '，' + segment.count + ' 个知识点'" :title="segment.label + ' · ' + segment.count"
+                  :aria-pressed="activeFilter === segment.state" aria-controls="point-list" @click="chosenFilter = segment.state"></button>
+              </div>
+              <div class="mastery-legend">
+                <button type="button" :aria-pressed="activeFilter === 'all'" aria-controls="point-list" @click="chosenFilter = 'all'">全部</button>
+                <button v-for="segment in masterySegments" :key="segment.state" type="button" :aria-pressed="activeFilter === segment.state"
+                  :data-state="segment.state" aria-controls="point-list" @click="chosenFilter = segment.state">
+                  <i aria-hidden="true"></i>{{ segment.label }}<b>{{ segment.count }}</b>
+                </button>
+              </div>
+            </div>
+            <ul id="point-list" class="point-list" aria-label="知识点列表">
+              <li v-for="row in pointRows" :key="row.item.knowledgePointId" class="point-row">
+                <component :is="row.expandable ? 'details' : 'div'" class="point-detail">
+                  <component :is="row.expandable ? 'summary' : 'div'" class="point-heading">
+                    <span class="point-state" :data-state="row.item.assessmentState">{{ ASSESSMENT_LABELS[row.item.assessmentState] }}</span>
+                    <b>{{ row.item.title }}</b>
+                    <span class="point-count" :title="row.item.ruleVersion + ' · ' + formatTime(row.item.asOf) + ' 计算'">
+                      {{ row.item.evidenceCount }} 条证据
+                      <small v-if="row.item.freshness === 'stale'" aria-label="最近证据已超过 90 天">90天+</small>
+                    </span>
+                  </component>
+                  <div v-if="row.expandable" class="kp-body">
+                    <p v-if="row.explanation">{{ row.explanation }}</p>
+                    <p v-if="row.reason">{{ row.reason }}</p>
+                    <ul v-if="row.item.evidence.length" class="kp-evidence">
+                      <li v-for="evidence in row.item.evidence" :key="evidence.id">
+                        <span class="kres" :data-result="evidence.result">{{ RESULT_LABELS[evidence.result] }}</span>
+                        <RouterLink :to="{ name: 'student-assignment', params: { id: evidence.assignmentId }, query: { feedbackId: evidence.feedbackId } }">{{ evidence.assignmentTitle }}</RouterLink>
+                        <span class="meta">{{ formatTime(evidence.occurredAt) }}<template v-if="evidence.note"> · {{ evidence.note }}</template></span>
+                      </li>
+                    </ul>
+                  </div>
+                </component>
+                <RouterLink v-if="row.action" class="point-action" :class="{ primary: row.action.primary }"
+                  :to="row.action.to" :aria-label="row.action.label + '：' + row.item.title">{{ row.action.label }}</RouterLink>
+              </li>
+            </ul>
+          </template>
+        </section>
       </template>
     </template>
   </div>

@@ -7,7 +7,6 @@ import { useAiScope } from '../ai/use-ai-scope'
 import { recordsViewOf } from '../student/records-navigation'
 import { useRecordsTabQuery } from '../student/use-records-tab-query'
 import {
-  MATRIX_NOTES,
   SCOPE_NOTICE,
   detailRows,
   headline,
@@ -73,7 +72,7 @@ function filterBy(id: string | null): void {
   <section class="evidence-page" aria-labelledby="evidence-title" :aria-busy="query.refreshing.value">
     <header class="evidence-head">
       <h1 id="evidence-title" tabindex="-1">学习证据</h1>
-      <p class="evidence-scope">{{ SCOPE_NOTICE }}</p>
+      <span class="evidence-scope" :title="SCOPE_NOTICE">全部课程</span>
     </header>
 
     <ApiState :status="query.status.value" :error="query.error.value" @retry="query.load()" />
@@ -134,11 +133,6 @@ function filterBy(id: string | null): void {
                 </div>
               </dl>
 
-              <p class="row-note">全部规则通过只说明这一次任务达到了要求，不代表这个知识点已经掌握。</p>
-              <p v-if="item.independenceResolved !== 1" class="row-note">
-                {{ resolutionOf(item.independenceResolved).note }}
-              </p>
-
               <p class="row-actions">
                 <RouterLink
                   class="evidence-link"
@@ -158,8 +152,11 @@ function filterBy(id: string | null): void {
         <button type="button" :disabled="page >= lastPage" @click="goPage(page + 1)">下一页</button>
       </nav>
 
+      <p class="matrix-summary">
+        共 {{ view.grandTotal }} 条<template v-if="view.grandTotal">，<span v-for="row in view.rows" :key="row.key">{{ row.label }} {{ row.total }} 条 · </span>其中 {{ view.unresolved }} 条待核对</template>
+      </p>
       <details class="evidence-matrix">
-        <summary class="matrix-title">查看判题统计<span>{{ view.grandTotal }} 条记录</span></summary>
+        <summary class="matrix-title">查看统计明细</summary>
 
         <table class="matrix-table">
           <caption class="visually-hidden">判题结果与辅导介入两个维度的交叉计数</caption>
@@ -186,13 +183,6 @@ function filterBy(id: string | null): void {
           </tfoot>
         </table>
 
-        <p class="matrix-summary">
-          等待核对 {{ view.unresolved }} 条，已计入「情况不明」。
-        </p>
-
-        <ul class="matrix-notes">
-          <li v-for="note in MATRIX_NOTES" :key="note">{{ note }}</li>
-        </ul>
       </details>
     </template>
   </section>

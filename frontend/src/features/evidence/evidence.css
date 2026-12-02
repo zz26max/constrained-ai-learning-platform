@@ -340,7 +340,9 @@
 }
 
 /* ---------- 3×3 矩阵 ---------- */
+.evidence-head {display:flex;align-items:baseline;gap:12px;margin-bottom:16px}
 .evidence-scope {
+  padding:2px 8px;border-radius:4px;background:var(--sunken);
   margin: 10px 0 0;
   max-width: 62ch;
   font-size: 12px;
@@ -350,7 +352,7 @@
 }
 
 .evidence-matrix {
-  margin: 24px 0 20px;
+  margin: 6px 0 20px;
 }
 
 .matrix-title {
