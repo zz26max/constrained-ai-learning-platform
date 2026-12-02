@@ -62,6 +62,8 @@ function progressText(course: CourseSummaryDTO): string {
         <div>
           <h1 class="page-title" tabindex="-1">{{ query.data.value.offering.title }}</h1>
           <p class="page-summary">{{ [offeringMeta, resume.data.value ? progressText(resume.data.value) : null].filter(Boolean).join(' · ') }}</p>
+          <progress v-if="resume.data.value && !resume.data.value.progress.notConfigured && resume.data.value.progress.total > 0"
+            class="offering-progress" :aria-label="progressText(resume.data.value)" :value="resume.data.value.progress.completed" :max="resume.data.value.progress.total" />
         </div>
         <div class="page-actions">
           <RouterLink v-if="continueChapter" class="button" :to="{ name: 'chapter', params: { offeringId: query.data.value.offering.id, chapterId: continueChapter.id } }">{{ query.data.value.offering.status === 'archived' ? '查看' : '继续' }}第 {{ continueChapter.number }} 章</RouterLink>
@@ -83,3 +85,7 @@ function progressText(course: CourseSummaryDTO): string {
     </template>
   </div>
 </template>
+
+<style scoped>
+.offering-progress { display:block; width:min(100%, 18rem); height:8px; margin-top:8px; accent-color:var(--accent); }
+</style>

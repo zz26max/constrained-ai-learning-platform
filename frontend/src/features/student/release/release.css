@@ -253,8 +253,10 @@
 .student-release .sr-records .col-head h2 {font-size:16px;font-weight:650}
 .student-release .sr-records .col-head .meta {font-size:12px;color:var(--sr-muted);text-align:right}
 .student-release .sr-records .col-empty {margin:12px 0 0;font-size:14px;line-height:1.65;color:var(--sr-muted)}
+.student-release .sr-records .progress-ring {width:30px;height:30px;margin-inline-end:4px;border-radius:50%;background:conic-gradient(var(--sr-brand) var(--fill),var(--sr-line) 0);mask:radial-gradient(circle,transparent 47%,black 50%)}
+.student-release .sr-records .mastery-overview figcaption {font-size:15px;font-weight:600}
 .student-release .sr-records .mastery-overview {display:grid;gap:8px;margin:12px 0 14px;padding:12px 14px;border:1px solid var(--sr-line);border-radius:var(--sr-r-s);background:var(--sr-surface)}
-.student-release .sr-records .mastery-bar {display:flex;gap:2px;height:8px;overflow:hidden;border-radius:4px;background:var(--sr-sunken)}
+.student-release .sr-records .mastery-bar {display:flex;gap:2px;height:16px;overflow:hidden;border-radius:4px;background:var(--sr-sunken)}
 .student-release .sr-records .mastery-bar span {display:block;min-width:0}
 .student-release .sr-records .mastery-bar span[data-state=basically_mastered] {background:var(--mastery-4)}
 .student-release .sr-records .mastery-bar span[data-state=learning] {background:var(--mastery-3)}

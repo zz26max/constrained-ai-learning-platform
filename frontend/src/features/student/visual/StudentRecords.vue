@@ -161,7 +161,7 @@ function chooseCourse(offeringId: string): void {
       <ApiState :status="recordsQuery.status.value" :error="recordsQuery.error.value" @retry="recordsQuery.load" />
       <template v-if="recordsQuery.status.value === 'success' && records">
         <dl class="stats vx-results" aria-label="学习概览">
-          <div><dt>{{ progressLabel }}</dt><dd><template v-if="courseProgress"><b>{{ courseProgress.completed }}</b>/{{ courseProgress.total }}</template><span v-else class="stat-note">未配置</span></dd></div>
+          <div><dt>{{ progressLabel }}</dt><dd><template v-if="courseProgress"><i class="progress-ring" aria-hidden="true" :style="{ '--fill': currentCourse!.progress.percent + '%' }"></i><b>{{ courseProgress.completed }}</b>/{{ courseProgress.total }}</template><span v-else class="stat-note">未配置</span></dd></div>
           <template v-if="selfStudy">
             <div><dt>已通过自测</dt><dd><b v-if="practiceQuery.status.value === 'success'">{{ passedCount }}</b><span v-else class="stat-note">待读取</span></dd></div>
             <div><dt>待完成自测</dt><dd><b v-if="practiceQuery.status.value === 'success'">{{ practices.length - passedCount }}</b><span v-else class="stat-note">待读取</span></dd></div>
@@ -172,6 +172,15 @@ function chooseCourse(offeringId: string): void {
             <div><dt>待巩固知识点</dt><dd><template v-if="records.summary.needsPracticeCount !== null"><b>{{ records.summary.needsPracticeCount }}</b></template><span v-else class="stat-note">暂无统计</span></dd></div>
           </template>
         </dl>
+        <figure v-if="!selfStudy && knowledge.length" class="mastery-overview" aria-label="知识点掌握概览">
+          <figcaption>知识点分布</figcaption>
+          <div class="mastery-bar" aria-hidden="true">
+            <span v-for="segment in masterySegments" :key="segment.state" :data-state="segment.state" :style="{ flexGrow: segment.count }"></span>
+          </div>
+          <ul class="mastery-legend">
+            <li v-for="segment in masterySegments" :key="segment.state" :data-state="segment.state"><i :data-state="segment.state" aria-hidden="true"></i>{{ segment.label }}<b>{{ segment.count }}</b></li>
+          </ul>
+        </figure>
 
         <section v-if="selfStudy" class="col knowledge" aria-labelledby="practice-title">
           <div class="col-head"><h2 id="practice-title">自测练习</h2><span v-if="practices.length" class="meta">{{ passedCount }} / {{ practices.length }} 项已通过</span></div>
@@ -241,16 +250,8 @@ function chooseCourse(offeringId: string): void {
             <div class="records-disclosure-body" aria-labelledby="knowledge-title">
             <p v-if="!knowledge.length" class="col-empty">这门课还没有设置知识点。</p>
             <template v-else>
-              <div class="mastery-overview" aria-label="知识点掌握概览">
-                <div class="mastery-bar" aria-hidden="true">
-                  <span v-for="segment in masterySegments" :key="segment.state" :data-state="segment.state" :style="{ flexGrow: segment.count }"></span>
-                </div>
-                <ul class="mastery-legend">
-                  <li v-for="segment in masteryLegend" :key="segment.state" :data-state="segment.state"><i :data-state="segment.state" aria-hidden="true"></i>{{ segment.label }}<b>{{ segment.count }}</b></li>
-                </ul>
                 <p class="mastery-note">掌握判断依据教师已发布的知识点评价，自动判题证据不计入该判断，也不代表考试成绩。“证据不足”表示评价信息不足，不代表尚未掌握。</p>
                 <p class="mastery-note">规则 {{ knowledge[0]?.ruleVersion }} · {{ formatTime(knowledge[0]!.asOf) }} 计算</p>
-              </div>
               <div class="kp-list">
                 <details v-for="item in knowledge" :key="item.knowledgePointId" class="kp">
                   <summary>
