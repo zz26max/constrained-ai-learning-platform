@@ -121,6 +121,30 @@ class StudentHomeLearningIntegrationIT {
     private String errorCode(String r){return (String)((Map<?,?>)ai.request(student,r).get("error")).get("code");}
     private int assistantCount(String r){return jdbc.queryForObject("SELECT COUNT(*) FROM ai_messages WHERE request_id=? AND role='assistant'",Integer.class,raw(r));}
     private void error(Runnable action,String code){assertThatThrownBy(action::run).isInstanceOfSatisfying(BusinessException.class,e->assertThat(e.getCode()).isEqualTo(code));}
+    @Test void generalChatUsesOnlyThisStudentsSelectedConversation() {
+        var chat = new AiScopeRef("studentChat", null, null);
+        assertThat(ai.capabilities(student, chat)).containsEntry("enabled", true).containsEntry("allowedActions", List.of("ask"));
+        error(() -> ai.capabilities(teacher, chat), "FORBIDDEN");
+        assertThatThrownBy(() -> new AiScopeRef("studentChat", own, null)).isInstanceOf(BusinessException.class);
+        String conversation = create(student, chat);
+        String first = send(student, conversation, "ask", "解释层叠顺序");
+        worker.execute(raw(first));
+        assertThat(ai.request(student, first)).containsEntry("status", "completed");
+        assertThat(provider.last.publicMaterials()).isEmpty();
+        assertThat(provider.last.history()).isEmpty();
+        error(() -> ai.messages(other, conversation, 1, 20), "NOT_FOUND");
+
+        String followup = send(student, conversation, "ask", "举个例子");
+        worker.execute(raw(followup));
+        assertThat(ai.request(student, followup)).containsEntry("status", "completed");
+        assertThat(provider.last.publicMaterials()).isEmpty();
+        assertThat(provider.last.history()).anyMatch(line -> line.contains("解释层叠顺序"));
+        String separate = send(student, create(student, chat), "ask", "什么是语义标签");
+        worker.execute(raw(separate));
+        assertThat(ai.request(student, separate)).containsEntry("status", "completed");
+        assertThat(provider.last.history()).isEmpty();
+    }
+
     @Test void narrowCurrentSnapshotAndDeadlineBoundary(){
         var cap=ai.capabilities(student,home);assertThat(cap).containsEntry("enabled",true).containsEntry("allowedActions",List.of("ask","plan"));
         String c=create(student,home),r=complete(student,c);

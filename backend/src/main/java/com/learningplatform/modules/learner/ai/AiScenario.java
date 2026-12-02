@@ -7,6 +7,8 @@ package com.learningplatform.modules.learner.ai;
  * 任务状态和业务对象确认实际可用场景。
  */
 public enum AiScenario {
+    /** General student conversation without business data. */
+    STUDENT_CHAT,
     /** 学习首页：学习规划、任务安排。 */
     LEARNING_HOME,
     /** 课程学习：知识讲解、举例、理解检查。 */

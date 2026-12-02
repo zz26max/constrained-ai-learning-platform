@@ -32,6 +32,7 @@ public class AiGeneralStore {
     public record Scope(AiScenario scene, String type, String offeringId, String chapterId, String resourceId, String feedbackId) {
         String key() {
             return switch (scene) {
+                case STUDENT_CHAT -> "STUDENT_CHAT";
                 case LEARNING_HOME -> "LEARNING_HOME";
                 case COURSE_LEARNING -> switch (type) {
                     case "courseOffering" -> "COURSE_LEARNING:offering:" + offeringId;

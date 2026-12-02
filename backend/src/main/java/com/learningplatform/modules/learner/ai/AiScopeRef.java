@@ -10,7 +10,7 @@ import java.util.Set;
 public record AiScopeRef(String scopeType, String objectId, String offeringId) {
     public AiScopeRef {
         switch (scopeType == null ? "" : scopeType) {
-            case "studentHome", "studentRecordsSummary" -> {
+            case "studentChat", "studentHome", "studentRecordsSummary" -> {
                 if (objectId != null || offeringId != null) throw AssignmentInput.invalid();
             }
             case "courseChapter", "courseResource" -> {
@@ -43,6 +43,7 @@ public record AiScopeRef(String scopeType, String objectId, String offeringId) {
     public AiScenario candidate(UserDTO user) {
         CourseAccess.role(user, "teacherOfferingAnalytics".equals(scopeType) ? "teacher" : "student");
         return switch (scopeType) {
+            case "studentChat" -> AiScenario.STUDENT_CHAT;
             case "studentHome" -> AiScenario.LEARNING_HOME;
             case "courseOffering", "courseChapter", "courseResource" -> AiScenario.COURSE_LEARNING;
             case "assignmentWork" -> AiScenario.ASSIGNMENT_TUTORING;
