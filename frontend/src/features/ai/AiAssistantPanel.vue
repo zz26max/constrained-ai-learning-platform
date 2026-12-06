@@ -12,6 +12,20 @@ const emit = defineEmits<{ close: [] }>()
 const store = useAiStore()
 const messageInput = ref<HTMLTextAreaElement | null>(null)
 const thread = ref<HTMLElement | null>(null)
+const animatedMessages = ref<string[]>([])
+const wordSegmenter = new Intl.Segmenter('zh-CN', { granularity: 'word' })
+const messageGroups = computed(() => store.messages.map((message, index, messages) => {
+  const joinsPrevious = messages[index - 1]?.role === message.role
+  const joinsNext = messages[index + 1]?.role === message.role
+  return { message, joinsPrevious, joinsNext }
+}))
+const animatedReplyWords = computed(() => new Map(store.messages
+  .filter(message => message.role === 'assistant' && animatedMessages.value.includes(message.id) && message.content !== null)
+  .map(message => {
+    const words = Array.from(wordSegmenter.segment(message.content ?? ''), item => item.segment)
+    // Long answers become readable promptly, even when they contain hundreds of words.
+    return [message.id, [...words.slice(0, 24), words.slice(24).join('')].filter(Boolean)] as const
+  })))
 const panel = ref<HTMLElement | null>(null)
 const citationTrigger = ref<HTMLElement | null>(null)
 const citationResourceId = computed(() => store.citations[0]?.resourceId ?? null)
@@ -72,24 +86,67 @@ function closeCitations(destination: 'tutoring' | 'editor' = 'tutoring'): void {
   void nextTick(() => citationTrigger.value?.focus())
 }
 
-async function scrollToLatest(): Promise<void> {
-  await nextTick()
-  if (thread.value) thread.value.scrollTop = thread.value.scrollHeight
+function atLatest(element: HTMLElement): boolean {
+  return element.scrollHeight - element.scrollTop - element.clientHeight <= 32
 }
 
-watch(() => store.messages.length, () => { void scrollToLatest() })
+let followLatest = true
+function onThreadScroll(): void {
+  if (thread.value?.clientHeight) followLatest = atLatest(thread.value)
+}
+watch(thread, element => {
+  if (element && followLatest) element.scrollTop = element.scrollHeight
+}, { flush: 'post' })
+
+// Keep the same message DOM during refreshes. Only newly appended messages in
+// this conversation enter; loading history, reopening and switching scopes do not.
+watch([() => store.activeConversationRef, () => store.messages, () => store.requestPending],
+  async ([conversation, messages, pending], [previousConversation, previousMessages], onCleanup) => {
+    const element = thread.value
+    const sameConversation = conversation === previousConversation
+    const initialHistory = !previousMessages.length && !store.sending
+    const pinned = element?.clientHeight ? atLatest(element) : followLatest
+    const previousLast = previousMessages.at(-1)?.sequence ?? 0
+    const newMessages = messages.filter(message => message.sequence > previousLast)
+    if (!sameConversation || (messages !== previousMessages && initialHistory)) {
+      animatedMessages.value = []
+    } else if (messages !== previousMessages) {
+      animatedMessages.value = newMessages.map(message => message.id)
+    }
+    const prepending = sameConversation && previousMessages.length > 0
+      && (messages[0]?.sequence ?? Infinity) < (previousMessages[0]?.sequence ?? 0)
+    const anchor = element?.clientHeight && (prepending || !pinned)
+      ? Array.from(element.querySelectorAll<HTMLElement>('[data-message-id]'))
+        .find(row => row.getBoundingClientRect().bottom > element.getBoundingClientRect().top)
+      : undefined
+    const anchorTop = anchor && element
+      ? anchor.getBoundingClientRect().top - element.getBoundingClientRect().top
+      : undefined
+    let cancelled = false
+    onCleanup(() => { cancelled = true })
+    await nextTick()
+    if (cancelled || !thread.value) return
+    const current = thread.value
+    if (!sameConversation || (initialHistory && messages !== previousMessages)) {
+      followLatest = true
+      current.scrollTop = current.scrollHeight
+    } else if (anchor?.isConnected && anchorTop !== undefined) {
+      current.scrollTop += anchor.getBoundingClientRect().top - current.getBoundingClientRect().top - anchorTop
+    } else if (!prepending && pinned) {
+      followLatest = true
+      current.scrollTo({ top: current.scrollHeight, behavior: newMessages.length && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'instant' })
+    }
+  })
 watch(() => store.attemptRequired, async required => {
   if (!required) return
   await nextTick()
   if (attemptDetails.value) attemptDetails.value.open = true
   attemptInput.value?.focus()
 })
-watch(() => store.followedRequest, value => {
-  if (value !== null && value.conversationRef !== store.activeConversationRef) void scrollToLatest()
-})
 watch(() => store.open, async value => {
   if (value && !props.embedded) {
     await nextTick()
+    if (thread.value && followLatest) thread.value.scrollTop = thread.value.scrollHeight
     messageInput.value?.focus()
   }
 })
@@ -137,19 +194,20 @@ onBeforeUnmount(() => { if (citationResourceId.value !== null) store.closeCitati
         <UiButton v-if="store.requestPending && !store.polling && !store.unknownSend" variant="secondary" @click="store.resumePending()">重新读取回复状态</UiButton>
       </div>
 
-      <div ref="thread" class="ai-thread" aria-label="辅导消息" aria-live="polite" :aria-busy="store.loadingMessages">
+      <div ref="thread" class="ai-thread" aria-label="辅导消息" aria-live="polite" :aria-busy="store.loadingMessages" @scroll="onThreadScroll">
         <UiButton v-if="store.hasEarlierMessages" class="ai-load-earlier" variant="quiet" :disabled="store.loadingEarlier" @click="store.loadEarlierMessages">{{ store.loadingEarlier ? '正在读取…' : '读取更早消息' }}</UiButton>
-        <div v-if="store.loadingMessages" class="ai-thread-status">正在读取消息…</div>
+        <div v-if="store.loadingMessages && !store.messages.length" class="ai-thread-status">正在读取消息…</div>
         <div v-else-if="store.threadError" class="ai-thread-status" role="alert">当前会话未能读取。<span v-if="store.context?.scopeRef.scopeType === 'studentRecordsSummary'">如果可读课程发生变化，可新建对话获取当前记录。</span><span v-else-if="store.context?.scopeRef.scopeType === 'teacherOfferingAnalytics'">如果班级成员发生变化，可新建对话获取当前摘要。</span><UiButton variant="secondary" @click="store.refreshMessages">重新读取消息</UiButton></div>
         <div v-else-if="!store.messages.length && !store.requestPending" class="ai-thread-empty">
           <h3>{{ store.readOnly ? '暂无历史消息' : '从你卡住的地方开始' }}</h3>
           <p v-if="!store.readOnly">先说明你想弄懂什么，或选择下面的动作。助手会依据你的尝试逐步引导。</p>
         </div>
         <ol v-else class="ai-message-list">
-          <li v-for="message in store.messages" :key="message.id" class="ai-message" :class="`is-${message.role}`">
-            <div class="ai-message-meta"><span>{{ message.role === 'user' ? '你' : '学习助手' }}</span><time :datetime="message.createdAt">{{ formatTime(message.createdAt) }}</time></div>
+          <li v-for="{ message, joinsPrevious, joinsNext } in messageGroups" :key="message.id" class="ai-message" :data-message-id="message.id" :class="[`is-${message.role}`, { 'joins-previous': joinsPrevious, 'joins-next': joinsNext, 'is-arriving': animatedMessages.includes(message.id) }]">
+            <div class="ai-message-meta" :class="{ 'sr-only': joinsPrevious }"><span>{{ message.role === 'user' ? '你' : '学习助手' }}</span><time :datetime="message.createdAt">{{ formatTime(message.createdAt) }}</time></div>
             <div class="ai-message-bubble">
-              <p v-if="message.content !== null" class="ai-message-content">{{ message.content }}</p>
+              <span class="ai-bubble-fill" aria-hidden="true"></span>
+              <p v-if="message.content !== null" class="ai-message-content"><template v-if="animatedReplyWords.has(message.id)"><span v-for="(word, index) in animatedReplyWords.get(message.id)" :key="index" class="ai-reply-word" :style="{ '--ai-word-delay': `${index * 14}ms` }">{{ word }}</span></template><template v-else>{{ message.content }}</template></p>
               <p v-else class="ai-message-unavailable">这条消息的内容已超过保留期限，无法恢复。</p>
               <span v-if="message.mode" class="ai-message-tag">{{ message.mode === 'fallback' ? '引导' : message.mode === 'debug_hint' ? `提示 ${message.hintLevel ?? ''}`.trim() : '概念引导' }}</span>
               <ul v-if="message.citations.length" class="ai-citations" aria-label="引用讲义"><li v-for="citation in message.citations" :key="citation.resourceId"><button type="button" @click="openCitation(citation, $event)">{{ citation.title }}<AppIcon name="arrowRight" :size="13" /></button></li></ul>

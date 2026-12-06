@@ -391,6 +391,33 @@ describe('能力驱动的助手行为', () => {
 })
 
 describe('长对话与请求恢复', () => {
+  it('刷新时保留既有气泡，连续发送者分组，仅新到达的回复播放入场', async () => {
+    const first = message(1, '已有回答')
+    const second = message(2, '第二条回答，中英文 HTML 混排。')
+    scripted.setHandler(request => request.operationId === 'listAiMessages'
+      ? okEnvelope(messagePage([first])) : normalResponse(request))
+    await activate()
+    wrapper = mount(AiAssistantPanel, { global: { stubs: { RouterLink: true } } })
+    const original = wrapper.get('[data-message-id="message-1"]').element
+    const response = deferred<ScriptedResponse>()
+    scripted.setHandler(request => request.operationId === 'listAiMessages'
+      ? response.promise : normalResponse(request))
+    const refreshing = store.refreshMessages()
+    await flushPromises()
+    expect(wrapper.get('[data-message-id="message-1"]').element).toBe(original)
+    expect(wrapper.find('.ai-thread-status').exists()).toBe(false)
+    response.resolve(okEnvelope(messagePage([first, second])))
+    await refreshing
+    await flushPromises()
+    expect(wrapper.get('[data-message-id="message-1"]').classes()).toContain('joins-next')
+    expect(wrapper.get('[data-message-id="message-1"]').classes()).not.toContain('is-arriving')
+    const added = wrapper.get('[data-message-id="message-2"]')
+    expect(added.classes()).toContain('joins-previous')
+    expect(added.classes()).toContain('is-arriving')
+    expect(added.get('.ai-message-content').text()).toBe(second.content)
+    expect(added.findAll('.ai-reply-word').length).toBeGreaterThan(1)
+  })
+
   it('先读尾页，再向前合并且保留跨页新消息', async () => {
     const history = Array.from({ length: 45 }, (_, index) => message(index + 1, `消息 ${index + 1}`))
     scripted.setHandler(request => {

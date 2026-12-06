@@ -162,6 +162,24 @@
   }
   .ai-host-backdrop-enter-from, .ai-host-backdrop-leave-to { opacity: 0; }
   .ai-host-backdrop-enter-to, .ai-host-backdrop-leave-from { opacity: 1; }
+  .ai-bubble-fill::before, .ai-bubble-fill::after { transition: opacity 160ms ease; }
+  .ai-message.is-user.is-arriving .ai-message-bubble {
+    transform-origin: right bottom;
+    animation: ai-bubble-send 380ms cubic-bezier(.22, 1, .36, 1) both,
+      m6-opacity-in 120ms ease-out both;
+  }
+  .ai-message.is-assistant.is-arriving .ai-bubble-fill {
+    transform-origin: left top;
+    animation: ai-bubble-reply 540ms cubic-bezier(.22, 1, .36, 1) both;
+  }
+  .ai-message.is-assistant.is-arriving .ai-reply-word {
+    animation: m6-opacity-in 240ms ease-out calc(220ms + var(--ai-word-delay, 0ms)) both;
+  }
+  .ai-message.is-assistant.is-arriving .ai-message-tag,
+  .ai-message.is-assistant.is-arriving .ai-citations,
+  .ai-message.is-assistant.is-arriving .ai-message-unavailable {
+    animation: m6-opacity-in 240ms ease-out 300ms both;
+  }
   @media (max-width: 767px) {
     .ai-host-enter-from, .ai-host-leave-to { transform: translateY(24px); }
   }
@@ -206,6 +224,14 @@
   to { transform: none; }
 }
 @keyframes m6-opacity-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ai-bubble-send {
+  from { transform: translateY(10px) scale(.9); }
+  to { transform: none; }
+}
+@keyframes ai-bubble-reply {
+  from { transform: scale(.24, .12); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
 @keyframes m6-item-enter {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: none; }
@@ -264,4 +290,5 @@
   }
   .ai-host-backdrop-enter-from, .ai-host-backdrop-leave-to { opacity: 0; }
   .ai-host-backdrop-enter-to, .ai-host-backdrop-leave-from { opacity: 1; }
+  .ai-message.is-arriving .ai-message-bubble { animation: m6-opacity-in 120ms ease-out both; }
 }
