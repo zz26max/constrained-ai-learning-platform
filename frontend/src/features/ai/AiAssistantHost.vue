@@ -8,7 +8,7 @@ const store = useAiStore()
 const launcher = ref<HTMLButtonElement | null>(null)
 const drawer = ref<HTMLElement | null>(null)
 const visible = computed(() => store.context !== null && !store.context.inline)
-const docked = computed(() => Boolean(store.context?.workspace))
+const docked = computed(() => !store.expanded)
 const compact = ref(false)
 const modal = computed(() => !docked.value || compact.value)
 
@@ -23,6 +23,11 @@ function onKeydown(event: KeyboardEvent): void {
     if (menu) {
       menu.open = false
       menu.querySelector('summary')?.focus()
+      return
+    }
+    if (store.expanded) {
+      store.toggleExpanded()
+      void nextTick(() => drawer.value?.querySelector<HTMLElement>('.ai-expand')?.focus())
       return
     }
     store.closePanel()
@@ -45,8 +50,8 @@ function close(): void {
   void nextTick(() => launcher.value?.focus())
 }
 
-watch(() => store.open, async open => {
-  if (!open || !modal.value) return
+watch([() => store.open, modal], async ([open, isModal]) => {
+  if (!open || !isModal) return
   await nextTick()
   if (drawer.value?.contains(document.activeElement)) return
   drawer.value?.querySelector<HTMLElement>('a[href], button:not(:disabled), textarea:not(:disabled), select:not(:disabled), input:not(:disabled), summary, [tabindex="0"]')?.focus()
@@ -73,7 +78,7 @@ onMounted(() => {
     </Transition>
     <Transition name="ai-host">
       <aside v-show="store.open" id="ai-assistant-panel" ref="drawer" class="ai-host-panel" :class="{ 'ai-host-docked': docked }" role="dialog" :aria-modal="modal && store.open ? 'true' : 'false'" :aria-hidden="!store.open" :inert="!store.open" aria-label="学习助手">
-        <AiAssistantPanel :fullscreen="!docked" @close="close" />
+        <AiAssistantPanel expandable :fullscreen="!docked" @close="close" />
       </aside>
     </Transition>
     <Transition name="ai-launcher">

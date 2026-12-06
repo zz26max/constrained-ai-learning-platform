@@ -99,6 +99,8 @@ export const useAiStore = defineStore('ai', () => {
   }
   const context = shallowRef<AiPageContext | null>(null)
   const open = ref(false)
+  const expanded = ref(false)
+  watch(open, value => { if (!value) expanded.value = false }, { flush: 'sync' })
   const loadingCapabilities = ref(false)
   const loadingConversations = ref(false)
   const loadingMessages = ref(false)
@@ -314,6 +316,9 @@ export const useAiStore = defineStore('ai', () => {
     panelPaused = true
     stopPolling()
     citations.value = []
+  }
+  function toggleExpanded(): void {
+    if (open.value && !context.value?.inline) expanded.value = !expanded.value
   }
 
   function setError(cause: unknown): void {
@@ -852,13 +857,13 @@ export const useAiStore = defineStore('ai', () => {
   onScopeDispose(() => { cancelScopeReads(); clearThread() })
 
   return {
-    context, open, loadingCapabilities, loadingConversations, loadingMessages, loadingEarlier, threadError,
+    context, open, expanded, loadingCapabilities, loadingConversations, loadingMessages, loadingEarlier, threadError,
     creatingConversation, sending, capabilities, conversations, activeConversationRef, messages,
     messagePage, hasEarlierMessages, pendingRequest, followedRequest, polling, error, notice,
     unknownSend, unknownInFlight, recoveringUnknown, attemptRequired, citations, scopeKey, scopeLabel, enabled, historyAvailable, readOnly, unavailable,
     ready, activeConversation, requestPending, allowedActions, effectiveAction, activeDraft, hasDraft,
     configureStudentChat, registerPage, removePage, canChoosePage, useGeneralChat, usePageChat,
-    setContext, clearContext, openPanel, closePanel, loadCapabilities,
+    setContext, clearContext, openPanel, closePanel, toggleExpanded, loadCapabilities,
     loadConversations, selectConversation, loadEarlierMessages, refreshMessages,
     createConversation, ensureDraft, setDraft, clearDraft, send, recoverUnknownSend,
     showCitation, closeCitations, resetSession, resumePending,

@@ -44,6 +44,8 @@ const panelPaths: Record<string, string> = {
   panelLeftClose: 'M3 4h18v16H3z M9 4v16 M15 9l-3 3 3 3',
   panelLeftOpen: 'M3 4h18v16H3z M9 4v16 M12 9l3 3-3 3',
   play: 'm9 6 9 6-9 6V6Z',
+  expand: 'M8 4H4v4 M16 4h4v4 M20 16v4h-4 M4 16v4h4',
+  shrink: 'M4 8h4V4 M20 8h-4V4 M16 20v-4h4 M8 20v-4H4',
 }
 </script>
 
