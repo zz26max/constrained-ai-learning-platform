@@ -155,13 +155,15 @@
     transition: opacity var(--dur-exit) ease-in, transform var(--dur-exit) ease-in,
       display var(--dur-exit) allow-discrete;
   }
-  .ai-host-enter-from, .ai-host-leave-to { opacity: 0; transform: translateX(var(--ai-travel)); }
+  .ai-host-enter-from, .ai-host-leave-to { opacity: 0; transform: translateY(12px); }
+  .ai-host-docked.ai-host-enter-from, .ai-host-docked.ai-host-leave-to { transform: translateX(24px); }
   .ai-host-enter-to, .ai-host-leave-from { opacity: 1; transform: none; }
-  .ai-host-backdrop-enter-active, .ai-host-backdrop-leave-active {
-    transition: opacity 150ms ease, display var(--dur-exit) allow-discrete;
-  }
+  .ai-host-backdrop-enter-active, .ai-host-backdrop-leave-active { transition: opacity 150ms ease, display var(--dur-exit) allow-discrete; }
   .ai-host-backdrop-enter-from, .ai-host-backdrop-leave-to { opacity: 0; }
   .ai-host-backdrop-enter-to, .ai-host-backdrop-leave-from { opacity: 1; }
+  @media (max-width: 767px) {
+    .ai-host-docked.ai-host-enter-from, .ai-host-docked.ai-host-leave-to { transform: translateY(24px); }
+  }
   .ai-bubble-fill::before, .ai-bubble-fill::after { transition: opacity 160ms ease; }
   .ai-message.is-user.is-arriving .ai-message-bubble {
     transform-origin: right bottom;
@@ -179,9 +181,6 @@
   .ai-message.is-assistant.is-arriving .ai-citations,
   .ai-message.is-assistant.is-arriving .ai-message-unavailable {
     animation: m6-opacity-in 240ms ease-out 300ms both;
-  }
-  @media (max-width: 767px) {
-    .ai-host-enter-from, .ai-host-leave-to { transform: translateY(24px); }
   }
 
   /* 筛选页签与分段控件：选择态颜色和边界平滑交接 */
@@ -285,9 +284,7 @@
   }
   .ai-host-enter-from, .ai-host-leave-to { opacity: 0; }
   .ai-host-enter-to, .ai-host-leave-from { opacity: 1; }
-  .ai-host-backdrop-enter-active, .ai-host-backdrop-leave-active {
-    transition: opacity 150ms ease, display 150ms allow-discrete !important;
-  }
+  .ai-host-backdrop-enter-active, .ai-host-backdrop-leave-active { transition: opacity 150ms ease, display 150ms allow-discrete !important; }
   .ai-host-backdrop-enter-from, .ai-host-backdrop-leave-to { opacity: 0; }
   .ai-host-backdrop-enter-to, .ai-host-backdrop-leave-from { opacity: 1; }
   .ai-message.is-arriving .ai-message-bubble { animation: m6-opacity-in 120ms ease-out both; }

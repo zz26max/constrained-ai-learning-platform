@@ -7,8 +7,10 @@ import { useAiStore } from './use-ai-store'
 const store = useAiStore()
 const launcher = ref<HTMLButtonElement | null>(null)
 const drawer = ref<HTMLElement | null>(null)
-const compact = ref(false)
 const visible = computed(() => store.context !== null && !store.context.inline)
+const docked = computed(() => Boolean(store.context?.workspace))
+const compact = ref(false)
+const modal = computed(() => !docked.value || compact.value)
 
 function mediaChanged(event: MediaQueryListEvent): void { compact.value = event.matches }
 function onKeydown(event: KeyboardEvent): void {
@@ -17,17 +19,24 @@ function onKeydown(event: KeyboardEvent): void {
   if (!store.open || event.defaultPrevented || document.querySelector('dialog[open]')) return
   if (event.key === 'Escape') {
     event.preventDefault()
+    const menu = drawer.value?.querySelector<HTMLDetailsElement>('details[data-ai-menu][open]')
+    if (menu) {
+      menu.open = false
+      menu.querySelector('summary')?.focus()
+      return
+    }
     store.closePanel()
     void nextTick(() => launcher.value?.focus())
     return
   }
-  if (!compact.value || event.key !== 'Tab' || drawer.value === null) return
+  if (!modal.value || event.key !== 'Tab' || drawer.value === null) return
   const focusable = [...drawer.value.querySelectorAll<HTMLElement>('a[href], button:not(:disabled), textarea:not(:disabled), select:not(:disabled), input:not(:disabled), summary, [tabindex="0"]')]
     .filter(element => element.getClientRects().length > 0)
   if (focusable.length === 0) return
   const first = focusable[0]!
   const last = focusable[focusable.length - 1]!
-  if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() }
+  if (!drawer.value.contains(document.activeElement)) { event.preventDefault(); (event.shiftKey ? last : first).focus() }
+  else if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() }
   else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
 }
 
@@ -37,7 +46,7 @@ function close(): void {
 }
 
 watch(() => store.open, async open => {
-  if (!open || !compact.value) return
+  if (!open || !modal.value) return
   await nextTick()
   if (drawer.value?.contains(document.activeElement)) return
   drawer.value?.querySelector<HTMLElement>('a[href], button:not(:disabled), textarea:not(:disabled), select:not(:disabled), input:not(:disabled), summary, [tabindex="0"]')?.focus()
@@ -59,18 +68,17 @@ onMounted(() => {
 
 <template>
   <div v-if="visible" class="ai-host">
-    <Transition name="ai-host-backdrop">
+    <Transition v-if="docked" name="ai-host-backdrop">
       <div v-show="store.open" class="ai-host-backdrop" aria-hidden="true" @click="close"></div>
     </Transition>
     <Transition name="ai-host">
-      <aside v-show="store.open" id="ai-assistant-panel" ref="drawer" class="ai-host-panel" role="dialog" :aria-modal="compact && store.open ? 'true' : 'false'" :aria-hidden="!store.open" :inert="!store.open" aria-label="学习助手">
-        <AiAssistantPanel @close="close" />
+      <aside v-show="store.open" id="ai-assistant-panel" ref="drawer" class="ai-host-panel" :class="{ 'ai-host-docked': docked }" role="dialog" :aria-modal="modal && store.open ? 'true' : 'false'" :aria-hidden="!store.open" :inert="!store.open" aria-label="学习助手">
+        <AiAssistantPanel :fullscreen="!docked" @close="close" />
       </aside>
     </Transition>
     <Transition name="ai-launcher">
-      <button ref="launcher" class="ai-launcher" v-show="!store.open" type="button" aria-expanded="false" aria-label="学习助手" aria-controls="ai-assistant-panel" @click="store.openPanel()">
-        <AppIcon name="spark" :size="20" />
-        <span>学习助手</span>
+      <button ref="launcher" class="ai-launcher" v-show="!store.open" type="button" aria-expanded="false" aria-label="学习助手" title="学习助手" aria-controls="ai-assistant-panel" @click="store.openPanel()">
+        <AppIcon name="spark" :size="24" />
       </button>
     </Transition>
   </div>

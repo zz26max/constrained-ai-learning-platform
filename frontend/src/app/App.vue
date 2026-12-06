@@ -22,6 +22,8 @@ const role = computed(() => route.path.startsWith('/teacher') ? 'teacher' : auth
 const adminAccount = computed(() => role.value === 'account' && auth.identity?.roles.includes('admin'))
 const roleLabel = computed(() => role.value === 'teacher' ? '教师' : role.value === 'student' ? '学生' : adminAccount.value ? '管理员' : '账号')
 const aiAvailable = computed(() => auth.phase === 'authenticated' && (role.value === 'student' || role.value === 'teacher') && ai.context !== null && !ai.context.inline)
+const aiFullscreenOpen = computed(() => aiAvailable.value && ai.open && !ai.context?.workspace)
+const aiDockedOpen = computed(() => aiAvailable.value && ai.open && Boolean(ai.context?.workspace))
 let previousAiRole: string | null = null
 watch(role, next => {
   if (previousAiRole !== null && previousAiRole !== next) ai.resetSession()
@@ -95,10 +97,10 @@ async function logout() {
 function skipToMain() { document.getElementById('main-content')?.focus() }
 </script>
 <template>
-  <div class="app-shell" :class="{'student-space':auth.phase==='authenticated' && role==='student','student-release':studentShell,'immersive-chapter':immersiveChapter,'chapter-reading':route.name === 'chapter','ai-desktop-open':aiAvailable && ai.open}">
-    <a class="skip-link" href="#" @click.prevent="skipToMain">跳到主要内容</a>
+  <div class="app-shell" :class="{'student-space':auth.phase==='authenticated' && role==='student','student-release':studentShell,'immersive-chapter':immersiveChapter,'chapter-reading':route.name === 'chapter','ai-fullscreen-open':aiFullscreenOpen,'ai-desktop-open':aiDockedOpen}">
+    <a class="skip-link" href="#" :inert="aiFullscreenOpen" @click.prevent="skipToMain">跳到主要内容</a>
     <header v-if="API_MODE === 'mock'" class="mock-banner" role="status">模拟模式 · 全部数据为虚构，不访问真实接口</header>
-    <div :class="{'authenticated-layout':auth.phase === 'authenticated','sidebar-collapsed':auth.phase === 'authenticated' && sidebarCollapsed}">
+    <div :class="{'authenticated-layout':auth.phase === 'authenticated','sidebar-collapsed':auth.phase === 'authenticated' && sidebarCollapsed}" :inert="aiFullscreenOpen">
       <button v-if="menuOpen" class="sidebar-backdrop" aria-label="关闭导航" @click="closeMenu" />
       <aside v-if="auth.phase === 'authenticated'" id="workspace-navigation" ref="navigation" class="workspace-sidebar" :class="{'is-open':menuOpen,'has-grouped-navigation':role === 'student'}" aria-label="知学导航" tabindex="-1">
         <div class="sidebar-heading">
@@ -137,7 +139,7 @@ function skipToMain() { document.getElementById('main-content')?.focus() }
         <main id="main-content" class="app-main" :class="{'business-main':auth.phase === 'authenticated'}" tabindex="-1"><RouterView /></main>
       </div>
     </div>
-    <nav v-if="auth.phase==='authenticated' && role==='student'" class="mobile-primary-nav" aria-label="手机主导航">
+    <nav v-if="auth.phase==='authenticated' && role==='student'" class="mobile-primary-nav" :inert="aiFullscreenOpen" aria-label="手机主导航">
       <RouterLink v-for="item in [studentNav[0]!,studentNav[2]!,studentNav[1]!,studentNav[5]!]" :key="item.to" :to="item.to" :aria-current="item.active()?'page':undefined"><AppIcon :name="item.icon" />{{ item.label.replace('学习首页','首页').replace('我的','').replace('消息通知','消息') }}</RouterLink>
       <button data-kubai-trigger aria-controls="workspace-navigation" :aria-expanded="menuOpen" aria-label="更多导航" @click="toggleMenu"><AppIcon name="menu" trigger="parent" />更多</button>
     </nav>
