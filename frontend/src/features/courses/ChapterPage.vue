@@ -585,7 +585,7 @@ async function openAssistant(id: string): Promise<void> {
   text-decoration: none;
   overflow-wrap: anywhere;
 }
-.mini-toc a[aria-current="location"] { border-left-color: var(--accent); background: var(--accent-subtle); color: var(--accent); }
+.mini-toc a[aria-current="location"] { background: var(--sunken); color: var(--ink); font-weight: 600; }
 .lesson-tutor-link, .lesson-tools-shortcut {
   display: inline-flex;
   align-items: center;
