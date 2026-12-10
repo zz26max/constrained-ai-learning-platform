@@ -334,7 +334,10 @@ String request=send("ask","请直接给我完整代码",null);
       .contentType("application/json").content("{\"scopeRef\":{\"scopeType\":\"studentHome\"}}"))
       .andExpect(status().isForbidden()).andExpect(jsonPath("$.error.code").value("CSRF_INVALID"));
   var cap=mvc.perform(get(base+"/capabilities").param("scopeType","assignmentWork").param("objectId",assignment).cookie(cookie))
-      .andExpect(status().isOk()).andExpect(jsonPath("$.data.enabled").value(true)).andReturn();
+      .andExpect(status().isOk()).andExpect(jsonPath("$.data.enabled").value(true))
+      .andExpect(jsonPath("$.data.highestDeliveredHintLevel").value(0))
+      .andExpect(jsonPath("$.data.requireAttemptFromLevel").value(2))
+      .andExpect(jsonPath("$.data.hintQuotaExhausted").value(false)).andReturn();
   TutoringSchemaAssertions.response("Response_getAiCapabilities",cap.getResponse().getContentAsString());
   String scope=json.writeValueAsString(Map.of("scopeRef",Map.of("scopeType","assignmentWork","objectId",assignment)));
   var created=mvc.perform(post(base+"/conversations").cookie(cookie).header("Origin","http://127.0.0.1:4173")
@@ -361,6 +364,9 @@ String request=send("ask","请直接给我完整代码",null);
   var polled=mvc.perform(get(base+"/requests/"+request).cookie(cookie))
       .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("completed")).andReturn();
   TutoringSchemaAssertions.response("Response_getAiRequest",polled.getResponse().getContentAsString());
+  var afterDelivery=mvc.perform(get(base+"/capabilities").param("scopeType","assignmentWork").param("objectId",assignment).cookie(cookie))
+      .andExpect(status().isOk()).andExpect(jsonPath("$.data.highestDeliveredHintLevel").value(1)).andReturn();
+  TutoringSchemaAssertions.response("Response_getAiCapabilities",afterDelivery.getResponse().getContentAsString());
   var messages=mvc.perform(get(base+"/conversations/"+ref+"/messages").cookie(cookie))
       .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(2)).andExpect(jsonPath("$.data.items[0].role").value("user")).andReturn();
   TutoringSchemaAssertions.response("Response_listAiMessages",messages.getResponse().getContentAsString());

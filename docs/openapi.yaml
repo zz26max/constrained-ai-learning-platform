@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: 个性化学习平台接口契约
-  version: 1.10.0
+  version: 1.11.0
   description: 设计基线 2026-10-11。实现状态以各 operation 的 x-implementation-status 为准，并由后端生产路由测试双向核对；本段不重复维护接口状态数量。
     x-contract-status：reviewed 表示静态契约审计，draft 表示尚未审定的草案，均不等于运行验收；implemented 不表示联调环境已部署。字段以此文件为唯一结构源；运行规则见 DEVELOPMENT.md，存储见 BACKEND.md。
 servers:
@@ -6708,7 +6708,16 @@ components:
         maxHintLevel:
           anyOf: [{type: integer, minimum: 1, maximum: 3}, {type: 'null'}]
         boundaryText: {type: string, maxLength: 1000}
-      required: [scopeRef, enabled, historyAvailable, allowedActions, maxHintLevel, boundaryText]
+        highestDeliveredHintLevel:
+          anyOf: [{type: integer, minimum: 0, maximum: 3}, {type: 'null'}]
+          description: 本人在该作业已获交付的最高提示层级，跨会话累计；0 表示尚未交付。场景未启用或无层级概念时为 null。
+        requireAttemptFromLevel:
+          anyOf: [{type: integer, minimum: 1, maximum: 2}, {type: 'null'}]
+          description: 目标层级达到该值时必须提供实际尝试；场景未启用或无门槛时为 null。
+        hintQuotaExhausted:
+          anyOf: [{type: boolean}, {type: 'null'}]
+          description: 本人当日额度（该作业额度或全站额度）是否已用尽；场景未启用或无额度概念时为 null。
+      required: [scopeRef, enabled, historyAvailable, allowedActions, maxHintLevel, boundaryText, highestDeliveredHintLevel, requireAttemptFromLevel, hintQuotaExhausted]
     AiConversationWrite:
       type: object
       additionalProperties: false
@@ -11931,3 +11940,4 @@ x-change-log:
 - {version: 1.9.4, date: '2026-11-29', changes: ['R9-C3 学习记录辅助：本人 studentRecordsSummary/授权教学班 studentRecords 作用域、ask/interpret/suggest，解释有限的现有 knowledge-v2 状态及复习建议；独立开关和资料批准默认关闭。路径、字段、枚举及旧场景行为不变。']}
 - {version: 1.9.5, date: '2026-11-29', changes: ['R9-C3 教师分析：本人授权 teacherOfferingAnalytics；ask/interpret/suggest，完整聚合分布小样本抑制及已确认共性复习方向；不发送教师原问题、逐人记录或原始证据；独立开关和审批默认关闭，路径、字段和枚举不变。']}
 - {version: 1.10.0, date: '2026-12-03', changes: ['增加学生通用学习对话 studentChat，仅发送问题及本会话历史。']}
+- {version: 1.11.0, date: '2026-12-10', changes: ['AiCapabilitiesDTO 新增三个必填字段：highestDeliveredHintLevel（本人跨会话已交付最高层级）、requireAttemptFromLevel（需提供尝试的起始层级）、hintQuotaExhausted（当日额度是否用尽）；场景未启用或无对应概念时为 null。', '取值与 sendAiMessage 的层级、尝试门槛和当日额度判定同源，前端据此在发送前呈现门槛，不再展示边界文字。']}

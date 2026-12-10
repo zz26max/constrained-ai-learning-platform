@@ -46,11 +46,13 @@ public class GeneralAiAdapter implements AiSceneAdapter {
     public Map<String,Object> capabilities(UserDTO user,AiScopeRef ref){
         var scene=scenes.get(ref.candidate(user));
         if(scene==null||!scene.opened())return map("enabled",false,"historyAvailable",false,
-                "allowedActions",List.of(),"maxHintLevel",null,"boundaryText","该场景尚未开放。");
+                "allowedActions",List.of(),"maxHintLevel",null,"boundaryText","该场景尚未开放。",
+                "highestDeliveredHintLevel",null,"requireAttemptFromLevel",null,"hintQuotaExhausted",null);
         var resolved=scene.resolve(user,ref,false);
         boolean enabled=available(scene,resolved);
         return map("enabled",enabled,"historyAvailable",true,"allowedActions",enabled?scene.actions():List.of(),
-                "maxHintLevel",null,"boundaryText",scene.boundary());
+                "maxHintLevel",null,"boundaryText",scene.boundary(),
+                "highestDeliveredHintLevel",null,"requireAttemptFromLevel",null,"hintQuotaExhausted",null);
     }
 
     @Transactional(isolation=Isolation.READ_COMMITTED)

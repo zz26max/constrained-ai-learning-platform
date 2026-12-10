@@ -3125,6 +3125,12 @@ export interface components {
             allowedActions: components["schemas"]["AiAction"][];
             maxHintLevel: number | null;
             boundaryText: string;
+            /** @description 本人在该作业已获交付的最高提示层级，跨会话累计；0 表示尚未交付。场景未启用或无层级概念时为 null。 */
+            highestDeliveredHintLevel: number | null;
+            /** @description 目标层级达到该值时必须提供实际尝试；场景未启用或无门槛时为 null。 */
+            requireAttemptFromLevel: number | null;
+            /** @description 本人当日额度（该作业额度或全站额度）是否已用尽；场景未启用或无额度概念时为 null。 */
+            hintQuotaExhausted: boolean | null;
         };
         AiConversationWrite: {
             scopeRef: components["schemas"]["AiScopeRef"];

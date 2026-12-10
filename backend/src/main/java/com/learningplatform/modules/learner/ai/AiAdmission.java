@@ -51,6 +51,13 @@ public class AiAdmission {
             throw daily();
     }
 
+    /** Read-only daily probe for capability hints: no locks, no admission side effects, no minute window. */
+    public boolean dailyExhausted(String userId, String assignmentId, int scopeLimit, Instant now) {
+        var day = day(now);
+        return legacy.count(TutoringSql.COUNT_ASSIGNMENT_BUDGET, userId, assignmentId, day) >= scopeLimit
+                || (long) legacy.count(TutoringSql.COUNT_USER_BUDGET, userId, day) + generalCount(userId, day, null) >= dailyUserLimit;
+    }
+
     /** Reserved for authorized general-scope enqueues, not a public authorization boundary. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void checkGeneral(String userId, String scopeKey, Instant now) {

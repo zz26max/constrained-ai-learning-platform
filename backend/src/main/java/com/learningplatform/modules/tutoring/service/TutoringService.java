@@ -31,7 +31,12 @@ public class TutoringService {
   if("draft".equals(a.status()))throw CourseAccess.notFound();
   var policy=currentPolicy(a);var decision=tutorPolicyResolver.resolve(scenarioResolver.resolveForAssignment(user,a,true),policy);
   boolean enabled="active".equals(ctx.offering().status())&&decision.supportsAssignmentTutoring();
-  return map("enabled",enabled,"historyAvailable",true,"allowedActions",enabled?policy.get("allowedActions"):List.of(),"maxHintLevel",enabled?decision.maxHintLevel():null,"boundaryText",boundary());
+  if(!enabled)return map("enabled",false,"historyAvailable",true,"allowedActions",List.of(),"maxHintLevel",null,"boundaryText",boundary(),"highestDeliveredHintLevel",null,"requireAttemptFromLevel",null,"hintQuotaExhausted",null);
+  // The same per-student progress and daily budgets that send() enforces, so the client can show the gate before asking.
+  var progress=db.one(FIND_PROGRESS,user.id(),assignmentId);int highest=progress==null?0:((Number)progress.get("highest_delivered_hint_level")).intValue();
+  return map("enabled",true,"historyAvailable",true,"allowedActions",policy.get("allowedActions"),"maxHintLevel",decision.maxHintLevel(),"boundaryText",boundary(),
+   "highestDeliveredHintLevel",highest,"requireAttemptFromLevel",((Number)policy.get("requireAttemptFromLevel")).intValue(),
+   "hintQuotaExhausted",admission.dailyExhausted(user.id(),assignmentId,((Number)policy.get("dailyAssignmentLimit")).intValue(),clock.instant()));
  }
  public static String boundary(){return "允许概念解释、排错方向与引导提问，禁止完整核心实现和代码块。";}
  public static Map<String,Object> defaults(String assignmentId){return map("assignmentId",assignmentId,"version",0,"enabled",false,"allowedActions",List.of("ask","concept","next_hint"),"allowedModes",List.of("concept","debug_hint","guided_question"),"restrictCompleteSolution",true,"allowCodeBlocks",false,"maxHintLevel",3,"requireAttemptFromLevel",2,"dailyUserLimit",30,"dailyAssignmentLimit",12,"perMinuteLimit",3,"maxOutputTokens",800,"boundaryText",boundary());}

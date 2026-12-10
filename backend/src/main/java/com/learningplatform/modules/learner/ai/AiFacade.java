@@ -34,7 +34,8 @@ public class AiFacade {
         var data = adapter != null
                 ? adapter.capabilities(user, scope)
                 : map("enabled",false,"historyAvailable",false,"allowedActions",List.of(),
-                      "maxHintLevel",null,"boundaryText","该场景尚未开放。");
+                      "maxHintLevel",null,"boundaryText","该场景尚未开放。",
+                      "highestDeliveredHintLevel",null,"requireAttemptFromLevel",null,"hintQuotaExhausted",null);
         var result = new java.util.LinkedHashMap<>(data);
         result.put("scopeRef",scope);
         return result;
