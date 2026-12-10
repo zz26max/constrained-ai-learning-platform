@@ -1,6 +1,6 @@
 # 前端开发手册
 
-基线：契约 1.3.0 · 状态更新：2026-11-08 · P0/P1 已有真实实现与验收，P2 后端与前端知识评价/标签 UI 已完成，阶段二教师学习分析与学生掌握概览已验收，双模式注册页已上线，工作区改为 IDE 式分栏并内嵌 AI 求助抽屉；当前状态以 STATUS §0 为准。
+基线：契约 1.11.0 · 状态更新：2026-12-10 · P0/P1 已有真实实现与验收，P2 后端与前端知识评价/标签 UI 已完成，阶段二教师学习分析与学生掌握概览已验收，双模式注册页已上线，工作区改为 IDE 式分栏并内嵌 AI 求助抽屉；当前状态以 STATUS §0 为准。
 
 先读 [公共架构与业务规则](DEVELOPMENT.md)，只从 [OpenAPI](openapi.yaml) 获取接口类型、枚举和错误码；不维护手写 DTO 副本。正式工程已位于 frontend，website-prototype 保留原型与视觉参考；当前阶段、未决事项与待修复问题见 [STATUS §0](STATUS.md)。
 
@@ -191,6 +191,7 @@ API 字符串均为不可信输入。Vue 普通文本插值可用于文字显示
 - 空课程、无待办和加载失败分别说明原因与下一步；长标题自然换行，页面不横向溢出，教师表格在自己的容器内滚动。
 - 正式界面沿用 `zhixue.css` 等既有样式表组织主题，色值、字号与圆角一律引用 tokens 变量；日历独立样式，不直接加载React原型CSS或运行时。素材按需放入正式工程 `src/assets/`。
 - 样式分层冻结（2026-10-24 起）：`features/student/visual/` 下的历史叠层（student/content/craft/integration/polish/refinement/secondary/visual）只维护不再新增；学生端新页面与新组件的样式只进 `tokens.css`、`release.css`、`styles/motion.css` 与页面自身样式，禁止新增第 9 个叠层文件。
+- AI 助手不展示边界或规则文字（`boundaryText` 与页面上下文描述都不渲染）：层级、尝试门槛与当日额度取自 `getAiCapabilities` 的 `highestDeliveredHintLevel`、`requireAttemptFromLevel`、`hintQuotaExhausted`，用「下一层提示」内的点阵、需要时才出现并取得焦点的尝试输入框、以及额度用尽时整块置灰表达。提问方式放在输入框之后，浮钮用中性底色加细边框，AI 回复用左侧色条加虚线描边。
 
 ### V4 视觉令牌
 
@@ -198,9 +199,10 @@ API 字符串均为不可信输入。Vue 普通文本插值可用于文字显示
 
 | 类别 | tokens |
 | --- | --- |
-| 表面 | `--canvas #FAFAF9`、`--surface #FFFFFF`、`--sunken #F3F3F1` |
-| 文字与线 | `--ink #18181B`、`--muted #71717A`、`--line #E7E7E5`。交互边框使用更清晰的 `--line-control` |
-| 强调 | `--accent #48574B`、`--accent-subtle #E9EEEA`。焦点环使用 `--focus-ring` |
+| 表面 | `--canvas #F8FAFC`、`--surface #FFFFFF`、`--sunken #F1F5F9` |
+| 文字与线 | `--ink #0F172A`、`--muted #475569`、`--line #E2E8F0`。交互边框使用更清晰的 `--line-control` |
+| 强调 | `--accent #2853BC`、`--accent-subtle #EEF2FF`。焦点环使用 `--focus-ring` |
+| AI | `--ai #4C527D`、`--ai-soft #F4F3F9`，只用于 AI 内容的色条与层级点阵，刻意不用品牌蓝，避免与可点击元素混在一起 |
 | 语义 | `--green/--green-soft` `--orange/--orange-soft` `--red/--red-soft` |
 | 学科 | `--subject-code/data/systems/explore/neutral` 及其浅色变体，用于课程或主题标记 |
 | 字体 | `--font-sans` 系统中文栈 `--font-serif` 仅日期与分数 `--font-mono` 代码 |
@@ -217,7 +219,7 @@ API 字符串均为不可信输入。Vue 普通文本插值可用于文字显示
 
 - **首页**。桌面主区约七三分栏。主栏放继续学习焦点和紧凑课程行，辅助栏放真实待办、评价和公告。手机按任务优先级纵向排列。
 - **课程**。桌面网格最多四列，随可用内容宽度降到三、二或一列。课程封面区约 16:9，进度、近期位置和下一步入口按一致层级呈现。
-- **作业**：表格行约 82px，截止列两行（月日与时刻同行 / 相对截止），列宽 128/1fr/190/112；资格读取失败用 notice-warn 并在区块内重试。
+- **作业**：表格行约 82px，截止列两行（月日与时刻同行 / 相对截止），列宽 118/minmax(0,560px)/200/auto，标题列到 560px 封顶以收紧空白，行底边框与悬停底色仍满宽；资格读取失败用 notice-warn 并在区块内重试。
 - **记录**：章节路径是节点轨 + 连续行，不是“一章一卡”；当前章用 3px 学科色侧线。成果面板只保留“已开放章节/已完成实验/已发布评价”，阅读读数只出现在页头。
 - **日历**：月格 92px，空态与日程容器收紧；手机仍只显示周条，视图切换在手机隐藏。
 - **消息**。未读通过浅强调底、侧线和“未读”文字区分。类型文字和图标提示来源，主操作描边，标记已读为文字操作。
