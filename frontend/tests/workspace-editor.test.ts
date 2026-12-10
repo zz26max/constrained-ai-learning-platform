@@ -348,11 +348,11 @@ describe('工作区题面与实时求助', () => {
     const toggle = page.get('.ws-head-actions .ws-problem-toggle')
 
     await toggle.trigger('click')
-    expect(problem.isVisible()).toBe(false)
+    expect(page.get('.ws-problem-slot').attributes('inert')).toBeDefined()
     expect(toggle.attributes('aria-expanded')).toBe('false')
 
     await toggle.trigger('click')
-    expect(problem.isVisible()).toBe(true)
+    expect(page.get('.ws-problem-slot').attributes('inert')).toBeUndefined()
     expect(problem.text()).toContain('把卡片改成两列')
     expect(toggle.attributes('aria-expanded')).toBe('true')
   })
@@ -365,7 +365,7 @@ describe('工作区题面与实时求助', () => {
     editor.element.setSelectionRange(3, 8)
 
     await page.findAll('button').find(button => button.text() === '运行')!.trigger('click')
-    expect(page.get('.ws-problem').isVisible()).toBe(false)
+    expect(page.get('.ws-problem-slot').attributes('inert')).toBeDefined()
     expect(page.get('.ws-work-inner').attributes('data-view')).toBe('preview')
     const frame = page.get('iframe[title="学生作品隔离预览"]')
     expect(frame.attributes('sandbox')).toBe('allow-scripts')

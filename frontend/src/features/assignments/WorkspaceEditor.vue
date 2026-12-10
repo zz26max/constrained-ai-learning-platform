@@ -595,36 +595,38 @@ onBeforeUnmount(() => {
     </UiNotice>
 
     <template v-if="query.status.value === 'success' && query.data.value">
-      <div class="ws-ide-grid">
-        <aside v-show="problemVisible" id="workspace-problem" class="ws-problem" aria-label="题目与要求">
-          <div class="ws-problem-head">题目</div>
-          <div class="ws-problem-body">
-            <div class="ws-prob-compact">
-              <span v-if="due.hasDue" class="ws-prob-due" :data-tone="due.overdue ? 'late' : ''">{{ due.relative }}</span>
-              <span v-if="attemptsText" class="ws-prob-attempts">{{ attemptsText }}</span>
+      <div class="ws-ide-grid" :class="{ 'is-problem-collapsed': !problemVisible }">
+        <div class="ws-problem-slot" :inert="!problemVisible">
+          <aside id="workspace-problem" class="ws-problem" aria-label="题目与要求">
+            <div class="ws-problem-head">题目</div>
+            <div class="ws-problem-body">
+              <div class="ws-prob-compact">
+                <span v-if="due.hasDue" class="ws-prob-due" :data-tone="due.overdue ? 'late' : ''">{{ due.relative }}</span>
+                <span v-if="attemptsText" class="ws-prob-attempts">{{ attemptsText }}</span>
+              </div>
+
+              <section class="ws-prob-block">
+                <SafeMarkdown v-if="detail?.description" :content="detail.description" />
+                <p v-else class="meta">按下面的要求完成作答。</p>
+              </section>
+
+              <section v-if="requirements.length" class="ws-prob-block">
+                <h3 class="ws-prob-section-title">要求</h3>
+                <ol class="ws-req"><li v-for="(req, index) in requirements" :key="index"><SafeMarkdown :content="req" /></li></ol>
+              </section>
+
+              <section v-if="rubric.length" class="ws-prob-block">
+                <h3 class="ws-prob-section-title">评分标准</h3>
+                <table class="ws-rubric">
+                  <thead><tr><th>评分项</th><th class="r">分值</th></tr></thead>
+                  <tbody><tr v-for="criterion in rubric" :key="criterion.criterionId"><td>{{ criterion.title }}<span v-if="criterion.description" class="crit-desc">{{ criterion.description }}</span></td><td class="r num">{{ criterion.maxScore }}</td></tr></tbody>
+                </table>
+              </section>
+
+              <RouterLink class="ws-prob-link" :to="{ name: 'student-assignment', params: { id: assignmentId } }">提交记录与评价 →</RouterLink>
             </div>
-
-            <section class="ws-prob-block">
-              <SafeMarkdown v-if="detail?.description" :content="detail.description" />
-              <p v-else class="meta">按下面的要求完成作答。</p>
-            </section>
-
-            <section v-if="requirements.length" class="ws-prob-block">
-              <h3 class="ws-prob-section-title">要求</h3>
-              <ol class="ws-req"><li v-for="(req, index) in requirements" :key="index"><SafeMarkdown :content="req" /></li></ol>
-            </section>
-
-            <section v-if="rubric.length" class="ws-prob-block">
-              <h3 class="ws-prob-section-title">评分标准</h3>
-              <table class="ws-rubric">
-                <thead><tr><th>评分项</th><th class="r">分值</th></tr></thead>
-                <tbody><tr v-for="criterion in rubric" :key="criterion.criterionId"><td>{{ criterion.title }}<span v-if="criterion.description" class="crit-desc">{{ criterion.description }}</span></td><td class="r num">{{ criterion.maxScore }}</td></tr></tbody>
-              </table>
-            </section>
-
-            <RouterLink class="ws-prob-link" :to="{ name: 'student-assignment', params: { id: assignmentId } }">提交记录与评价 →</RouterLink>
-          </div>
-        </aside>
+          </aside>
+        </div>
 
         <section class="ws-work" aria-label="作答区">
           <div v-if="isWebLab" class="ws-view-switch" role="group" aria-label="作答视图">

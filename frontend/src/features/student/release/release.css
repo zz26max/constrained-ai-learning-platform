@@ -538,8 +538,11 @@
 .student-release .sr-workspace .teacher-dialog .notice {margin:10px 0;font-size:13px}
 
 /* ===== IDE 分栏：左题目 + 右侧作答区 ===== */
-.student-release .sr-workspace .ws-ide-grid {display:flex;gap:24px;align-items:stretch}
-.student-release .sr-workspace .ws-problem {flex:0 0 340px;min-width:0;display:flex;flex-direction:column;border:1px solid var(--sr-line);border-radius:var(--sr-r-m);background:var(--sr-surface);font-size:14px;line-height:1.7;overflow:hidden}
+.student-release .sr-workspace .ws-ide-grid {display:grid;grid-template-columns:340px minmax(0,1fr);gap:24px}
+.student-release .sr-workspace .ws-ide-grid.is-problem-collapsed {grid-template-columns:0px minmax(0,1fr);gap:0}
+.student-release .sr-workspace .ws-problem-slot {display:grid;grid-template-columns:minmax(0,1fr);min-width:0;min-height:0;overflow:clip}
+.student-release .sr-workspace .is-problem-collapsed .ws-problem-slot {visibility:hidden}
+.student-release .sr-workspace .ws-problem {min-width:340px;min-height:0;display:flex;flex-direction:column;border:1px solid var(--sr-line);border-radius:var(--sr-r-m);background:var(--sr-surface);font-size:14px;line-height:1.7;overflow:hidden}
 .student-release .sr-workspace .ws-problem-head {flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:0 10px 0 16px;border-bottom:1px solid var(--sr-line);font-size:13px;font-weight:650;color:var(--sr-ink)}
 .student-release .sr-workspace .ws-problem-body {flex:1;min-height:0;padding:16px;overflow-y:auto}
 .student-release .sr-workspace .ws-prob-compact {display:flex;flex-wrap:wrap;gap:8px 12px;margin:0 0 14px;padding-bottom:12px;border-bottom:1px solid var(--sr-line);font-size:12px;color:var(--sr-muted)}
@@ -712,8 +715,11 @@
   .student-release .student-tasks .task-table-row>.button {grid-area:action}
   .student-release .sr-assignment .detail-grid {grid-template-columns:minmax(0,1fr);gap:32px}
   .student-release .sr-assignment .status-box {position:static}
-  .student-release .sr-workspace .ws-ide-grid {flex-direction:column}
-  .student-release .sr-workspace .ws-problem {flex:0 0 auto;width:100%}
+  .student-release .sr-workspace .ws-ide-grid,
+  .student-release .sr-workspace .ws-ide-grid.is-problem-collapsed {grid-template-columns:minmax(0,1fr)}
+  .student-release .sr-workspace .ws-problem-slot {grid-template-rows:minmax(0,1fr)}
+  .student-release .sr-workspace .is-problem-collapsed .ws-problem-slot {grid-template-rows:minmax(0,0fr)}
+  .student-release .sr-workspace .ws-problem {min-width:0}
   .student-release .sr-workspace .ws-problem-body {overflow:visible}
   .student-release .sr-workspace .ws-tutor-inline {flex:0 0 auto;max-height:400px;border-left:0;border-top:1px solid var(--sr-line)}
   .student-release .sr-calendar .vx-time-grid {grid-template-columns:minmax(0,1fr);gap:28px}

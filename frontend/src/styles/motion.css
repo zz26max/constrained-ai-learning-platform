@@ -1,5 +1,5 @@
 /* 全站微交互层：FRONTEND §9「动效白名单（M6）」的唯一实现。
-   侧栏外壳与工作区并排预览使用结构过渡，让出主区宽度。
+   外壳侧栏和工作区面板使用结构过渡，让出主区空间。
    正常动效包在 no-preference 内，减少动态时保留短淡入淡出。 */
 @media (prefers-reduced-motion: no-preference) {
   @media (min-width: 768px) {
@@ -41,6 +41,31 @@
     .sr-workspace .ws-work-inner[data-view="preview"] > .ws-code-shell,
     .sr-workspace .ws-work-inner[data-view="code"] > .ws-output { opacity: 0; }
     .sr-workspace .ws-work-inner[data-view="code"] > .ws-output.ws-preview-leave-active { visibility: visible; }
+  }
+
+  /* 题目栏与检查详情回收各自的空间，保留编辑区的位置与内容。 */
+  .sr-workspace .ws-ide-grid {
+    transition: grid-template-columns var(--dur-move) var(--ease-out), gap var(--dur-move) var(--ease-out);
+  }
+  .sr-workspace .ws-problem-slot {
+    transition: opacity var(--dur-fast) ease-out, visibility 0s;
+  }
+  .sr-workspace .is-problem-collapsed .ws-problem-slot {
+    opacity: 0;
+    transition-delay: 0s, var(--dur-move);
+  }
+  @media (max-width: 1100px) {
+    .sr-workspace .ws-problem-slot { transition-property: grid-template-rows, opacity, visibility; transition-duration: var(--dur-move), var(--dur-fast), 0s; transition-timing-function: var(--ease-out), ease-out, linear; }
+    .sr-workspace .is-problem-collapsed .ws-problem-slot { transition-delay: 0s, 0s, var(--dur-move); }
+  }
+  @supports (interpolate-size: allow-keywords) {
+    .sr-workspace .ws-check::details-content {
+      interpolate-size: allow-keywords;
+      block-size: 0;
+      overflow: clip;
+      transition: block-size var(--dur-move) var(--ease-out), content-visibility var(--dur-move) allow-discrete;
+    }
+    .sr-workspace .ws-check[open]::details-content { block-size: auto; }
   }
 
   /* 页面进入：路由挂载时整体轻微上浮淡入；登录页品牌与表单卡依次进入 */
