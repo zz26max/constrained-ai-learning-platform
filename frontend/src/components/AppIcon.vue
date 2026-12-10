@@ -4,15 +4,19 @@ import AlignLeft from 'kubai-icons-vue/line/icons/align-left'
 import ArrowRight from 'kubai-icons-vue/line/icons/arrow-right'
 import Bell from 'kubai-icons-vue/line/icons/bell'
 import BookOpen from 'kubai-icons-vue/line/icons/book-open'
+import Braces from 'kubai-icons-vue/line/icons/braces'
 import CalendarDays from 'kubai-icons-vue/line/icons/calendar-days'
 import ChartBar from 'kubai-icons-vue/line/icons/chart-bar'
 import CircleHelp from 'kubai-icons-vue/line/icons/circle-help'
 import Clipboard from 'kubai-icons-vue/line/icons/clipboard'
+import Code from 'kubai-icons-vue/line/icons/code'
+import FileText from 'kubai-icons-vue/line/icons/file-text'
 import Grid from 'kubai-icons-vue/line/icons/grid'
 import Home from 'kubai-icons-vue/line/icons/home'
 import List from 'kubai-icons-vue/line/icons/list'
 import LogOut from 'kubai-icons-vue/line/icons/log-out'
 import Menu from 'kubai-icons-vue/line/icons/menu'
+import Palette from 'kubai-icons-vue/line/icons/palette'
 import Search from 'kubai-icons-vue/line/icons/search'
 import X from 'kubai-icons-vue/line/icons/x'
 
@@ -26,7 +30,11 @@ const icons = {
   alignLeft: AlignLeft,
   home: Home,
   book: BookOpen,
+  braces: Braces,
   clipboard: Clipboard,
+  code: Code,
+  fileText: FileText,
+  palette: Palette,
   chart: ChartBar,
   calendar: CalendarDays,
   bell: Bell,

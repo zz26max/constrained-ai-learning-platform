@@ -56,6 +56,11 @@ const assignmentQuery = usePageQuery(async signal => {
 })
 
 const activeTab = ref<string>('index.html')
+const fileIcons: Partial<Record<string, string>> = {
+  'index.html': 'code',
+  'script.js': 'braces',
+  'style.css': 'palette',
+}
 const activeTabIndex = computed(() => query.data.value?.files.findIndex(f => f.path === activeTab.value) ?? -1)
 function activateFileTab(index: number) {
   const file = query.data.value?.files[index]
@@ -608,7 +613,8 @@ onBeforeUnmount(() => {
                       @click="activeTab = file.path"
                       @keydown="onTablistKeydown($event, activateFileTab)"
                     >
-                      {{ file.path }}
+                      <AppIcon class="file-tab-icon" :name="fileIcons[file.path] ?? 'fileText'" :size="15" aria-hidden="true" />
+                      <span>{{ file.path }}</span>
                     </button>
                   </div>
                   <UiButton
@@ -789,7 +795,42 @@ onBeforeUnmount(() => {
   gap: 6px;
   white-space: nowrap;
 }
-.file-tab-list { display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.file-tab-list {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  padding-block: 3px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.file-tab {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 30px;
+  padding: 0 var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--muted);
+  font: 13px / 1.4 Consolas, 'Cascadia Code', monospace;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.file-tab:hover { background: var(--surface); color: var(--ink); }
+.file-tab[aria-selected="true"] {
+  border-color: var(--line-control);
+  background: var(--accent-subtle);
+  color: var(--accent);
+  font-weight: 600;
+}
+.file-tab-list .file-tab:focus-visible { outline-offset: -2px; }
+@media (max-width: 640px) {
+  .file-tab { padding-inline: var(--space-1); }
+  .file-tab-icon { display: none; }
+}
 .file-tabs .file-format.button {
   flex: none;
   align-self: center;
@@ -803,7 +844,7 @@ onBeforeUnmount(() => {
 }
 .file-tabs .file-format.button:focus-visible { outline-offset: -2px; }
 @media (pointer: coarse) {
-  .file-tabs .file-format.button { min-height: var(--min-touch); }
+  .file-tab, .file-tabs .file-format.button { min-height: var(--min-touch); }
 }
 .file-format-message { margin: 0; padding: var(--space-1) var(--space-3); color: var(--muted); font-size: var(--fs-meta); }
 .editor {

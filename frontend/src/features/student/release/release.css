@@ -569,9 +569,6 @@
 .student-release .sr-workspace .ws-code-shell .workspace-editor {min-height:0}
 .student-release .sr-workspace .ws-editor-col.has-output .editor {border-bottom-left-radius:0;border-bottom-right-radius:0}
 .student-release .sr-workspace .file-tabs {display:flex;gap:2px;padding:0 6px;border:1px solid var(--sr-line);border-bottom:0;border-radius:var(--sr-r-m) var(--sr-r-m) 0 0;background:var(--sr-sunken)}
-.student-release .sr-workspace .file-tab {display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border:0;border-bottom:2px solid transparent;background:none;color:var(--sr-muted);font:13px/1.4 Consolas,'Cascadia Code',monospace;white-space:nowrap;flex:none;cursor:pointer}
-.student-release .sr-workspace .file-tab:hover {color:var(--sr-ink)}
-.student-release .sr-workspace .file-tab[aria-selected=true] {background:var(--sr-surface);color:var(--sr-ink);border-bottom-color:var(--sr-brand)}
 .student-release .sr-workspace .editor {flex:1;min-height:0;border:1px solid var(--sr-line);border-radius:0 0 var(--sr-r-m) var(--sr-r-m);background:var(--sr-surface);overflow:hidden}
 
 /* 底部输出面板与编辑器共享固定工作区高度 */
