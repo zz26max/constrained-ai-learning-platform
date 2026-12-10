@@ -27,6 +27,7 @@
   },
   "dependencies": {
     "echarts": "^6.1.0",
+    "js-beautify": "2.0.3",
     "kubai-icons-vue": "^0.16.0",
     "marked": "^18.1.1",
     "pinia": "^4.0.3",

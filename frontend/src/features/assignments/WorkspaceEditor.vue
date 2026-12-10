@@ -25,7 +25,8 @@ import AppIcon from '../../components/AppIcon.vue'
 import { useAiScope } from '../ai/use-ai-scope'
 import { useAiStore } from '../ai/use-ai-store'
 import { indent, newline, outdent, type TextEdit } from './editor-text'
-import { highlightEditorSource, splitEditorLines } from './editor-syntax'
+import { highlightEditorSource } from './editor-syntax'
+import { canFormatEditorFile, formatEditorSource } from './editor-format'
 import { isSelfStudyCourse, nextSelfStudyPractice, passedSelfCheck, useSelfStudyPractices } from './self-study-practices'
 
 const route = useRoute()
@@ -75,9 +76,10 @@ const outputOpen = ref(false)
 const problemVisible = ref(true)
 const previewRef = ref<{ run: () => void } | null>(null)
 const editorRef = ref<HTMLTextAreaElement | null>(null)
-const editorScrollTop = ref(0)
+const editorScroll = ref({ top: 0, left: 0 })
 function syncEditorScroll(event: Event): void {
-  editorScrollTop.value = (event.target as HTMLTextAreaElement).scrollTop
+  const { scrollTop: top, scrollLeft: left } = event.target as HTMLTextAreaElement
+  editorScroll.value = { top, left }
 }
 
 // 保存目标固定为已加载工作区的作业，不随路由参数变化，避免旧编辑写入新作业。
@@ -130,10 +132,14 @@ const currentFile = computed(() => {
   return query.data.value?.files.find(f => f.path === activeTab.value)
 })
 const editorContent = computed(() => fileContents.value[activeTab.value] ?? currentFile.value?.content ?? '')
+const formatting = ref(false)
+const formatMessage = ref('')
+watch([assignmentId, activeTab, editorContent], () => { formatMessage.value = '' })
 // Textareas normalize CR and CRLF when displaying a value. Match that display without changing the saved source.
 const editorDisplay = computed(() => editorContent.value.replace(/\r\n?/g, '\n'))
 const syntax = computed(() => highlightEditorSource(activeTab.value, editorDisplay.value))
-const editorLines = computed(() => splitEditorLines(syntax.value, editorDisplay.value))
+const lineCount = computed(() => editorDisplay.value.split('\n').length)
+const lineNumbers = computed(() => Array.from({ length: lineCount.value }, (_, index) => index + 1).join('\n'))
 
 const canSave = computed(() => {
   return query.data.value?.canSave ?? false
@@ -297,6 +303,26 @@ function handleFileEdit(content: string): void {
     files,
     activeFile: activeTab.value as 'index.html' | 'style.css' | 'script.js' | 'answer.sql' | 'answer.md'
   })
+}
+
+async function formatCurrentFile(): Promise<void> {
+  const file = activeTab.value
+  if (!canFormatEditorFile(file) || readOnly.value || frozen.value || formatting.value) return
+  const generation = loadGeneration
+  const source = editorContent.value
+  formatting.value = true
+  formatMessage.value = ''
+  try {
+    const formatted = await formatEditorSource(file, source)
+    if (generation !== loadGeneration || activeTab.value !== file || editorContent.value !== source
+      || readOnly.value || frozen.value) return
+    if (formatted !== source) handleFileEdit(formatted)
+    else formatMessage.value = '代码已符合格式。'
+  } catch {
+    if (generation === loadGeneration && activeTab.value === file) formatMessage.value = '格式化失败，请重试。'
+  } finally {
+    formatting.value = false
+  }
 }
 
 /** 把纯文本操作写回工作区，等 `:value` 应用到 DOM 后再恢复光标与选区。 */
@@ -568,35 +594,39 @@ onBeforeUnmount(() => {
           <div class="ws-work-inner">
             <div class="ws-editor-col" :class="{ 'has-output': outputOpen }">
               <div class="ws-code-shell">
-                <div class="file-tabs" role="tablist" aria-label="文件切换">
-                <button
-                  v-for="(file, index) in query.data.value.files"
-                  :id="`workspace-file-tab-${index}`"
-                  :key="file.path"
-                  type="button"
-                  role="tab"
-                  class="file-tab"
-                  :aria-selected="activeTab === file.path"
-                  :tabindex="activeTab === file.path ? 0 : -1"
-                  @click="activeTab = file.path"
-                  @keydown="onTablistKeydown($event, activateFileTab)"
-                >
-                  {{ file.path }}
-                </button>
-              </div>
+                <div class="file-tabs">
+                  <div class="file-tab-list" role="tablist" aria-label="文件切换">
+                    <button
+                      v-for="(file, index) in query.data.value.files"
+                      :id="`workspace-file-tab-${index}`"
+                      :key="file.path"
+                      type="button"
+                      role="tab"
+                      class="file-tab"
+                      :aria-selected="activeTab === file.path"
+                      :tabindex="activeTab === file.path ? 0 : -1"
+                      @click="activeTab = file.path"
+                      @keydown="onTablistKeydown($event, activateFileTab)"
+                    >
+                      {{ file.path }}
+                    </button>
+                  </div>
+                  <UiButton v-if="canFormatEditorFile(activeTab)" class="file-format" variant="quiet"
+                    :disabled="readOnly || frozen || formatting" @click="formatCurrentFile">
+                    {{ formatting ? '格式化中…' : '格式化代码' }}
+                  </UiButton>
+                </div>
+                <p v-if="formatMessage" class="file-format-message" role="status">{{ formatMessage }}</p>
 
               <section class="editor" role="tabpanel" :aria-labelledby="activeTabIndex >= 0 ? `workspace-file-tab-${activeTabIndex}` : undefined"
-                :class="{ 'has-syntax': syntax.length }" :style="{ '--gutter-columns': String(editorLines.length).length }">
-                <div class="editor-gutter" aria-hidden="true"></div>
-                <div class="editor-highlight" aria-hidden="true">
-                  <div class="editor-code" :style="{ transform: `translateY(${-editorScrollTop}px)` }">
-                    <div v-for="(line, index) in editorLines" :key="index" class="editor-line">
-                      <span class="editor-line-number">{{ index + 1 }}</span>
-                      <span class="editor-text"><span v-for="(token, tokenIndex) in line" :key="tokenIndex" :data-kind="token.kind">{{ token.text }}</span></span>
-                    </div>
-                  </div>
+                :style="{ '--gutter-columns': String(lineCount).length }">
+                <div class="editor-gutter" aria-hidden="true">
+                  <div class="editor-lines" :style="{ transform: `translateY(${-editorScroll.top}px)` }">{{ lineNumbers }}</div>
                 </div>
-                <div class="editor-input" :class="{ 'is-readonly': readOnly, 'is-frozen': frozen }">
+                <div class="editor-input" :class="{ 'has-syntax': syntax.length, 'is-readonly': readOnly, 'is-frozen': frozen }">
+                  <div v-if="syntax.length" class="editor-highlight" aria-hidden="true">
+                    <div class="editor-code" :style="{ transform: `translate(${-editorScroll.left}px, ${-editorScroll.top}px)` }"><span v-for="(token, index) in syntax" :key="index" :data-kind="token.kind">{{ token.text }}</span></div>
+                  </div>
                   <textarea
                     ref="editorRef"
                     :value="editorContent"
@@ -606,7 +636,7 @@ onBeforeUnmount(() => {
                     :aria-label="activeTab"
                     title="Tab 缩进，Shift+Tab 反缩进，Esc 后 Tab 可移出编辑器"
                     rows="20"
-                    wrap="soft"
+                    wrap="off"
                     spellcheck="false"
                     @scroll="syncEditorScroll"
                     @keydown="onEditorKeydown"
@@ -750,44 +780,29 @@ onBeforeUnmount(() => {
   gap: 6px;
   white-space: nowrap;
 }
+.file-tab-list { display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.file-format { flex: none; margin-inline-start: auto; white-space: nowrap; font-size: var(--fs-meta); }
+.file-format-message { margin: 0; padding: var(--space-1) var(--space-3); color: var(--muted); font-size: var(--fs-meta); }
 .editor {
-  --editor-gutter-width: calc(var(--gutter-columns) * 1ch + 1.25rem);
-  position: relative;
   display: grid;
-  grid-template-columns: var(--editor-gutter-width) minmax(0, 1fr);
+  grid-template-columns: calc(var(--gutter-columns) * 1ch + 1.25rem) minmax(0, 1fr);
   font: 14px / 1.65 Consolas, 'Cascadia Code', monospace;
   color: var(--ink);
 }
 .editor-gutter, .editor-input { position: relative; min-width: 0; overflow: hidden; }
 .editor-gutter { border-inline-end: 1px solid var(--line); background: var(--sunken); }
-.editor-code, .workspace-editor {
+.editor-lines, .editor-code, .workspace-editor {
   box-sizing: border-box;
   font: inherit;
   font-variant-ligatures: none;
   letter-spacing: normal;
-  white-space: pre-wrap;
-  overflow-wrap: break-word;
+  white-space: pre;
   tab-size: 2;
 }
+.editor-lines { position: absolute; inset-inline: 0; padding: 14px 7px; text-align: end; color: var(--muted); user-select: none; }
 .editor-input.is-readonly, .editor-input.is-frozen { background: var(--sunken); }
-.editor-highlight {
-  position: absolute;
-  z-index: 1;
-  inset: 0;
-  overflow: hidden;
-  scrollbar-gutter: stable;
-  pointer-events: none;
-  user-select: none;
-}
-.editor-code { padding: 14px 16px 14px calc(var(--editor-gutter-width) + 16px); }
-.editor-line { position: relative; min-height: 1lh; }
-.editor-line-number {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-end: calc(100% + 23px);
-  color: var(--muted);
-}
-.editor:not(.has-syntax) .editor-text { visibility: hidden; }
+.editor-highlight { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.editor-code { width: max-content; padding: 14px 16px; }
 .workspace-editor {
   position: relative;
   display: block;
@@ -801,8 +816,7 @@ onBeforeUnmount(() => {
   background: transparent;
   color: inherit;
   caret-color: var(--ink);
-  overflow: hidden auto;
-  scrollbar-gutter: stable;
+  overflow: auto;
   resize: none;
 }
 .workspace-editor:focus-visible { outline: 2px solid var(--sr-brand, var(--blue)); outline-offset: -2px; }
@@ -816,7 +830,7 @@ onBeforeUnmount(() => {
 .editor-code [data-kind='string'] { color: #17614d; }
 .editor-code [data-kind='number'] { color: #934716; }
 @media (forced-colors: active) {
-  .editor-text { visibility: hidden; }
+  .editor-highlight { display: none; }
   .has-syntax .workspace-editor { color: CanvasText; caret-color: CanvasText; }
   .has-syntax .workspace-editor::selection { color: HighlightText; background: Highlight; }
 }
