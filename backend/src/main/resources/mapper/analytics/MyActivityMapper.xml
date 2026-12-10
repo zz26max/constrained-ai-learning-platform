@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.learningplatform.modules.analytics.mapper.MyActivityMapper">
+<resultMap id="myEvent" type="com.learningplatform.modules.analytics.mapper.MyActivityMapper$MyEvent"><constructor>
+<arg name="type" column="type" javaType="java.lang.String"/>
+<arg name="receivedAt" column="received_at" javaType="java.time.Instant" typeHandler="com.learningplatform.common.mybatis.UtcInstantTypeHandler"/>
+</constructor></resultMap>
+<resultMap id="myEventRow" type="com.learningplatform.modules.analytics.mapper.MyActivityMapper$MyEventRow"><constructor>
+<arg name="id" column="id" javaType="java.lang.String"/>
+<arg name="type" column="type" javaType="java.lang.String"/>
+<arg name="source" column="source" javaType="java.lang.String"/>
+<arg name="receivedAt" column="received_at" javaType="java.time.Instant" typeHandler="com.learningplatform.common.mybatis.UtcInstantTypeHandler"/>
+<arg name="chapterId" column="chapter_id" javaType="java.lang.String"/>
+<arg name="chapterTitle" column="chapter_title" javaType="java.lang.String"/>
+<arg name="assignmentId" column="assignment_id" javaType="java.lang.String"/>
+<arg name="assignmentTitle" column="assignment_title" javaType="java.lang.String"/>
+<arg name="resourceId" column="resource_id" javaType="java.lang.String"/>
+<arg name="resourceTitle" column="resource_title" javaType="java.lang.String"/>
+</constructor></resultMap>
+<select id="myEvents" resultMap="myEvent">
+SELECT type,received_at FROM learning_events
+WHERE offering_id=#{offeringId} AND user_id=#{userId}
+AND received_at &gt;= #{from,typeHandler=com.learningplatform.common.mybatis.UtcInstantTypeHandler}
+AND received_at &lt; #{to,typeHandler=com.learningplatform.common.mybatis.UtcInstantTypeHandler}
+ORDER BY received_at,id
+</select>
+<select id="recentEvents" resultMap="myEventRow">
+SELECT e.id,e.type,e.source,e.received_at,e.chapter_id,c.title AS chapter_title,
+ e.assignment_id,a.title AS assignment_title,
+ CONVERT(JSON_UNQUOTE(JSON_EXTRACT(e.payload,'$.resourceId')) USING ascii) AS resource_id,
+ r.title AS resource_title
+FROM learning_events e
+LEFT JOIN chapters c ON c.id=e.chapter_id AND c.offering_id=e.offering_id
+LEFT JOIN assignments a ON a.id=e.assignment_id AND a.offering_id=e.offering_id
+LEFT JOIN resources r ON r.id=CONVERT(JSON_UNQUOTE(JSON_EXTRACT(e.payload,'$.resourceId')) USING ascii) AND r.offering_id=e.offering_id
+WHERE e.offering_id=#{offeringId} AND e.user_id=#{userId}
+AND e.type IN ('chapter_opened','resource_opened','editor_opened','preview_opened','workspace_saved','assignment_submitted','help_request_created','tutoring_completed','check_completed')
+ORDER BY e.received_at DESC,e.id DESC
+LIMIT #{limit}
+</select>
+</mapper>

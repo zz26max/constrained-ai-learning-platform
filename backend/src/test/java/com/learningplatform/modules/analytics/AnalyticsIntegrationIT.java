@@ -77,6 +77,7 @@ class AnalyticsIntegrationIT {
     @Autowired private DashboardService dashboard;
     @Autowired private TeacherStatsService stats;
     @Autowired private OfferingAnalyticsService analytics;
+    @Autowired private MyActivityService myActivity;
     @Autowired private LearnerContextProvider learnerContext;
     @Autowired private org.springframework.test.web.servlet.MockMvc mvc;
     @Autowired private com.learningplatform.modules.auth.service.DatabaseSessionService sessions;
@@ -413,6 +414,129 @@ class AnalyticsIntegrationIT {
         }
         assertThatThrownBy(() -> analytics.activity(o.id(), STUDENT)).satisfies(t -> assertCode(t, 403, "FORBIDDEN"));
         assertThatThrownBy(() -> analytics.mastery(o.id(), OTHER_TEACHER)).satisfies(t -> assertCode(t, 404, "NOT_FOUND"));
+    }
+
+    private String clientResourceEvent(String offering, String user, String chapterId, String resourceId, String receivedAt) {
+        String id = UUID.randomUUID().toString();
+        Instant instant = Instant.parse(receivedAt);
+        jdbc.update("INSERT INTO learning_events(id,user_id,offering_id,chapter_id,type,source,occurred_at,received_at,payload,client_event_id,session_id) VALUES(?,?,?,?,'resource_opened','client',?,?,?,?,?)",
+                id, user, offering, chapterId, ts(instant), ts(instant),
+                JSON.writeValueAsString(Map.of("resourceId", resourceId)), UUID.randomUUID().toString(), UUID.randomUUID().toString());
+        return id;
+    }
+
+    private String checkerEvent(String offering, String user, String assignmentId, String receivedAt) {
+        String id = UUID.randomUUID().toString();
+        Instant instant = Instant.parse(receivedAt);
+        jdbc.update("INSERT INTO learning_events(id,user_id,offering_id,assignment_id,type,source,occurred_at,received_at,payload,source_event_key) VALUES(?,?,?,?,'check_completed','checker',?,?,'{}',?)",
+                id, user, offering, assignmentId, ts(instant), ts(instant), "fixture:" + UUID.randomUUID());
+        return id;
+    }
+
+    @Test void myActivityCountsOwnNineKindsAndReturnsRecentTargets() {
+        var o = createOffering();
+        enrollStudent(o.id(), STUDENT);
+        enrollStudent(o.id(), OTHER_STUDENT);
+        String chapter = UUID.randomUUID().toString();
+        jdbc.update("INSERT INTO chapters(id,offering_id,position,title,summary,status,is_required,content_version,published_at,created_at,updated_at) VALUES(?,?,1,'弹性布局','Summary','published',1,1,?,?,?)",
+                chapter, o.id(), ts(NOW), ts(NOW), ts(NOW));
+        String resource = UUID.randomUUID().toString();
+        jdbc.update("INSERT INTO resources(id,offering_id,chapter_id,title,content_markdown,position,status,created_at,updated_at) VALUES(?,?,?,'弹性布局讲义','# fixture',1,'active',?,?)",
+                resource, o.id(), chapter, ts(NOW), ts(NOW));
+        var assignment = publishAssignment(o.id(), "卡片布局练习");
+
+        // 2026-10-14T16:30Z 之后已是 Asia/Shanghai 的 10-15。
+        learningEvent(o.id(), STUDENT.id(), "workspace_saved", "2026-10-14T16:30:00Z");
+        learningEvent(o.id(), STUDENT.id(), "assignment_submitted", "2026-10-14T15:45:00Z");
+        learningEvent(o.id(), STUDENT.id(), "feedback_published", "2026-10-14T15:50:00Z");
+        learningEvent(o.id(), STUDENT.id(), "not_a_fact", "2026-10-15T01:00:00Z");
+        learningEvent(o.id(), STUDENT.id(), "chapter_opened", "2026-09-30T15:59:59Z");
+        learningEvent(o.id(), OTHER_STUDENT.id(), "workspace_saved", "2026-10-14T15:30:00Z");
+        clientResourceEvent(o.id(), STUDENT.id(), chapter, resource, "2026-10-14T16:40:00Z");
+        checkerEvent(o.id(), STUDENT.id(), assignment.id(), "2026-10-14T16:50:00Z");
+
+        var activity = myActivity.activity(STUDENT, o.id(), 20);
+        assertThat(activity.from()).isEqualTo("2026-10-02");
+        assertThat(activity.to()).isEqualTo("2026-10-15");
+        assertThat(activity.days()).hasSize(14);
+        var oct14 = activity.days().get(12);
+        var oct15 = activity.days().get(13);
+        assertThat(oct14.date()).isEqualTo("2026-10-14");
+        assertThat(oct14.assignmentSubmittedCount()).isEqualTo(1);
+        assertThat(oct14.workspaceSavedCount()).isZero();
+        assertThat(oct15.date()).isEqualTo("2026-10-15");
+        assertThat(oct15.workspaceSavedCount()).isEqualTo(1);
+        assertThat(oct15.resourceOpenedCount()).isEqualTo(1);
+        assertThat(oct15.checkCompletedCount()).isEqualTo(1);
+        assertThat(activity.days().getFirst().chapterOpenedCount()).isZero();
+        // 只统计本人事件；教师动作与未知类型不计入。
+        assertThat(activity.totals().workspaceSavedCount()).isEqualTo(1);
+        assertThat(activity.totals().assignmentSubmittedCount()).isEqualTo(1);
+        assertThat(activity.totals().resourceOpenedCount()).isEqualTo(1);
+        assertThat(activity.totals().checkCompletedCount()).isEqualTo(1);
+        assertThat(activity.totals().chapterOpenedCount()).isZero();
+        assertThat(activity.totals().editorOpenedCount()).isZero();
+
+        // 明细只含本人、只含九类，按 received_at 倒序，不受 14 天窗口限制。
+        var recent = activity.recentEvents();
+        assertThat(recent).hasSize(5);
+        assertThat(recent.get(0).type()).isEqualTo("check_completed");
+        assertThat(recent.get(0).source()).isEqualTo("checker");
+        assertThat(recent.get(0).assignmentId()).isEqualTo(assignment.id());
+        assertThat(recent.get(0).assignmentTitle()).isEqualTo("卡片布局练习");
+        assertThat(recent.get(1).type()).isEqualTo("resource_opened");
+        assertThat(recent.get(1).source()).isEqualTo("client");
+        assertThat(recent.get(1).resourceId()).isEqualTo(resource);
+        assertThat(recent.get(1).resourceTitle()).isEqualTo("弹性布局讲义");
+        assertThat(recent.get(1).chapterTitle()).isEqualTo("弹性布局");
+        assertThat(recent.get(2).type()).isEqualTo("workspace_saved");
+        assertThat(recent.get(3).type()).isEqualTo("assignment_submitted");
+        assertThat(recent.get(4).type()).isEqualTo("chapter_opened");
+        assertThat(recent.stream().map(event -> event.type())).doesNotContain("feedback_published", "not_a_fact");
+        assertThat(myActivity.activity(STUDENT, o.id(), 2).recentEvents()).hasSize(2);
+    }
+
+    @Test void myActivityRequiresStudentMembershipAndValidLimit() {
+        var o = createOffering();
+        enrollStudent(o.id(), STUDENT);
+        learningEvent(o.id(), STUDENT.id(), "workspace_saved", "2026-10-15T01:00:00Z");
+        assertThatThrownBy(() -> myActivity.activity(OUTSIDER, o.id(), 20)).satisfies(t -> assertCode(t, 404, "NOT_FOUND"));
+        assertThatThrownBy(() -> myActivity.activity(TEACHER, o.id(), 20)).satisfies(t -> assertCode(t, 403, "FORBIDDEN"));
+        assertThatThrownBy(() -> myActivity.activity(STUDENT, "not-a-uuid", 20)).satisfies(t -> assertCode(t, 422, "VALIDATION_ERROR"));
+        assertThatThrownBy(() -> myActivity.activity(STUDENT, o.id(), 0)).satisfies(t -> assertCode(t, 422, "VALIDATION_ERROR"));
+        assertThatThrownBy(() -> myActivity.activity(STUDENT, o.id(), 51)).satisfies(t -> assertCode(t, 422, "VALIDATION_ERROR"));
+        // 教学班归档后仍可读本人历史。
+        jdbc.update("UPDATE course_offerings SET status='archived' WHERE id=?", o.id());
+        assertThat(myActivity.activity(STUDENT, o.id(), 20).totals().workspaceSavedCount()).isEqualTo(1);
+    }
+
+    @Test void myActivityHttpRequiresStudentSessionAndReturnsOwnWindow() throws Exception {
+        var o = createOffering();
+        enrollStudent(o.id(), STUDENT);
+        learningEvent(o.id(), STUDENT.id(), "workspace_saved", "2026-10-15T01:00:00Z");
+        var studentCookie = new jakarta.servlet.http.Cookie("lp_session", httpLogin(STUDENT).token());
+        var teacherCookie = new jakarta.servlet.http.Cookie("lp_session", httpLogin(TEACHER).token());
+        String path = "/api/v1/me/offerings/" + o.id() + "/activity";
+        var response = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(path)
+                        .cookie(studentCookie).header("X-Request-ID", "req-my-activity").accept("application/json"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("Cache-Control", "no-store"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("X-Request-ID", "req-my-activity"))
+                .andReturn();
+        var data = JSON.readTree(response.getResponse().getContentAsString()).path("data");
+        assertThat(data.path("days").size()).isEqualTo(14);
+        assertThat(data.path("totals").path("workspaceSavedCount").asInt()).isEqualTo(1);
+        assertThat(data.path("recentEvents").size()).isEqualTo(1);
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(path).cookie(teacherCookie))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isForbidden());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(path))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isUnauthorized());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/me/offerings/not-a-uuid/activity").cookie(studentCookie))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().is(422));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(path + "?limit=0").cookie(studentCookie))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().is(422));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(path + "?limit=51").cookie(studentCookie))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().is(422));
     }
 
     @Test void knowledgeFeedbackHttpWritePublishesFrozenEvidenceAndStudentView() throws Exception {

@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: 个性化学习平台接口契约
-  version: 1.11.0
+  version: 1.12.0
   description: 设计基线 2026-10-11。实现状态以各 operation 的 x-implementation-status 为准，并由后端生产路由测试双向核对；本段不重复维护接口状态数量。
     x-contract-status：reviewed 表示静态契约审计，draft 表示尚未审定的草案，均不等于运行验收；implemented 不表示联调环境已部署。字段以此文件为唯一结构源；运行规则见 DEVELOPMENT.md，存储见 BACKEND.md。
 servers:
@@ -655,6 +655,43 @@ paths:
         '422': {$ref: '#/components/responses/getCsrfToken_422'}
         '500': {$ref: '#/components/responses/getCsrfToken_500'}
         '503': {$ref: '#/components/responses/getCsrfToken_503'}
+  /api/v1/me/offerings/{offeringId}/activity:
+    get:
+      operationId: getMyActivity
+      summary: getMyActivity
+      description: 权限：本班学生本人。请求约定：可选 `limit`（1..50，默认 20）只控制最近行为明细条数。结果约定：200 本人近 14 个 Asia/Shanghai 自然日逐日行为计数、区间汇总与最近行为明细；`date/from/to` 均为 Asia/Shanghai 自然日，按 `received_at` 分日，无事件的日期补零；明细按 `received_at` 倒序、只含本人事件且不受 14 天窗口限制，对象标题可空（已归档或删除）。统计 9 类：客户端四类、`workspace_saved`、`assignment_submitted`、`help_request_created`、`tutoring_completed` 与 `check_completed`；不计 `feedback_published`（教师动作）。客户端事件在同一标签页内同一对象只上报一次，计数是打开过的对象数而非次数，也不代表学习时长；超过保留期的客户端事件可能被清理。行为数据不作为成绩、排名或能力结论。业务规则以 DEVELOPMENT.md 为准。
+      tags:
+      - student
+      x-phase: P2
+      x-implementation-status: implemented
+      x-contract-status: reviewed
+      x-permission: 本班学生本人
+      x-csrf-required: false
+      x-idempotency: none
+      parameters:
+      - name: offeringId
+        in: path
+        required: true
+        schema: {$ref: '#/components/schemas/UUID'}
+      - name: X-Request-ID
+        in: header
+        required: false
+        schema: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$', maxLength: 64, minLength: 1}
+      - name: limit
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 50, default: 20}
+      responses:
+        '200': {$ref: '#/components/responses/getMyActivity_200'}
+        '400': {$ref: '#/components/responses/getCsrfToken_400'}
+        '401': {$ref: '#/components/responses/logout_401'}
+        '403': {$ref: '#/components/responses/getMe_403'}
+        '404': {$ref: '#/components/responses/logout_404'}
+        '406': {$ref: '#/components/responses/getCsrfToken_406'}
+        '422': {$ref: '#/components/responses/getCsrfToken_422'}
+        '500': {$ref: '#/components/responses/getCsrfToken_500'}
+        '503': {$ref: '#/components/responses/getCsrfToken_503'}
+      x-sort: received_at DESC, id DESC
   /api/v1/me/offerings/{offeringId}/messages/mark-read:
     put:
       operationId: markMessagesAsRead
@@ -6346,6 +6383,132 @@ components:
         days:
         - {date: '2026-10-31', activeStudentCount: 2, chapterOpenedCount: 3, resourceOpenedCount: 1, editorOpenedCount: 2, previewOpenedCount: 1, workspaceSavedCount: 2, assignmentSubmittedCount: 1, helpRequestCreatedCount: 1, tutoringCompletedCount: 1}
         totals: {activeStudentCount: 2, chapterOpenedCount: 3, resourceOpenedCount: 1, editorOpenedCount: 2, previewOpenedCount: 1, workspaceSavedCount: 2, assignmentSubmittedCount: 1, helpRequestCreatedCount: 1, tutoringCompletedCount: 1}
+    MyActivityDayDTO:
+      type: object
+      additionalProperties: false
+      properties:
+        date: {type: string, format: date, pattern: '^\d{4}-\d{2}-\d{2}$', description: Asia/Shanghai 自然日。}
+        chapterOpenedCount: {type: integer, minimum: 0, maximum: 2147483647}
+        resourceOpenedCount: {type: integer, minimum: 0, maximum: 2147483647}
+        editorOpenedCount: {type: integer, minimum: 0, maximum: 2147483647}
+        previewOpenedCount: {type: integer, minimum: 0, maximum: 2147483647}
+        workspaceSavedCount: {type: integer, minimum: 0, maximum: 2147483647}
+        assignmentSubmittedCount: {type: integer, minimum: 0, maximum: 2147483647}
+        helpRequestCreatedCount: {type: integer, minimum: 0, maximum: 2147483647}
+        tutoringCompletedCount: {type: integer, minimum: 0, maximum: 2147483647}
+        checkCompletedCount: {type: integer, minimum: 0, maximum: 2147483647, description: 本人判题完成次数；教师活动看板不统计该类。}
+      required:
+      - date
+      - chapterOpenedCount
+      - resourceOpenedCount
+      - editorOpenedCount
+      - previewOpenedCount
+      - workspaceSavedCount
+      - assignmentSubmittedCount
+      - helpRequestCreatedCount
+      - tutoringCompletedCount
+      - checkCompletedCount
+    MyActivityTotalsDTO:
+      type: object
+      additionalProperties: false
+      properties:
+        chapterOpenedCount: {type: integer, minimum: 0, maximum: 2147483647}
+        resourceOpenedCount: {type: integer, minimum: 0, maximum: 2147483647}
+        editorOpenedCount: {type: integer, minimum: 0, maximum: 2147483647}
+        previewOpenedCount: {type: integer, minimum: 0, maximum: 2147483647}
+        workspaceSavedCount: {type: integer, minimum: 0, maximum: 2147483647}
+        assignmentSubmittedCount: {type: integer, minimum: 0, maximum: 2147483647}
+        helpRequestCreatedCount: {type: integer, minimum: 0, maximum: 2147483647}
+        tutoringCompletedCount: {type: integer, minimum: 0, maximum: 2147483647}
+        checkCompletedCount: {type: integer, minimum: 0, maximum: 2147483647}
+      required:
+      - chapterOpenedCount
+      - resourceOpenedCount
+      - editorOpenedCount
+      - previewOpenedCount
+      - workspaceSavedCount
+      - assignmentSubmittedCount
+      - helpRequestCreatedCount
+      - tutoringCompletedCount
+      - checkCompletedCount
+    MyActivityEventDTO:
+      type: object
+      additionalProperties: false
+      properties:
+        id: {$ref: '#/components/schemas/UUID'}
+        type: {type: string, enum: [chapter_opened, resource_opened, editor_opened, preview_opened, workspace_saved, assignment_submitted, help_request_created, tutoring_completed, check_completed]}
+        source: {type: string, enum: [client, server, checker], description: client 为本机上报，server 与 checker 为平台记录。}
+        receivedAt: {$ref: '#/components/schemas/Timestamp'}
+        chapterId:
+          anyOf:
+          - {$ref: '#/components/schemas/UUID'}
+          - {type: 'null'}
+        chapterTitle:
+          anyOf:
+          - {type: string, maxLength: 200, minLength: 1}
+          - {type: 'null'}
+        assignmentId:
+          anyOf:
+          - {$ref: '#/components/schemas/UUID'}
+          - {type: 'null'}
+        assignmentTitle:
+          anyOf:
+          - {type: string, maxLength: 200, minLength: 1}
+          - {type: 'null'}
+        resourceId:
+          anyOf:
+          - {$ref: '#/components/schemas/UUID'}
+          - {type: 'null'}
+        resourceTitle:
+          anyOf:
+          - {type: string, maxLength: 200, minLength: 1}
+          - {type: 'null'}
+      required:
+      - id
+      - type
+      - source
+      - receivedAt
+      - chapterId
+      - chapterTitle
+      - assignmentId
+      - assignmentTitle
+      - resourceId
+      - resourceTitle
+    MyActivityDTO:
+      type: object
+      additionalProperties: false
+      properties:
+        offeringId: {$ref: '#/components/schemas/UUID'}
+        from: {type: string, format: date, pattern: '^\d{4}-\d{2}-\d{2}$'}
+        to: {type: string, format: date, pattern: '^\d{4}-\d{2}-\d{2}$'}
+        days:
+          type: array
+          items: {$ref: '#/components/schemas/MyActivityDayDTO'}
+          minItems: 1
+          maxItems: 31
+        totals: {$ref: '#/components/schemas/MyActivityTotalsDTO'}
+        recentEvents:
+          type: array
+          items: {$ref: '#/components/schemas/MyActivityEventDTO'}
+          minItems: 0
+          maxItems: 50
+      required:
+      - offeringId
+      - from
+      - to
+      - days
+      - totals
+      - recentEvents
+      examples:
+      - offeringId: 00000000-0000-4000-8000-000000000001
+        from: '2026-10-18'
+        to: '2026-10-31'
+        days:
+        - {date: '2026-10-31', chapterOpenedCount: 2, resourceOpenedCount: 1, editorOpenedCount: 1, previewOpenedCount: 1, workspaceSavedCount: 3, assignmentSubmittedCount: 1, helpRequestCreatedCount: 0, tutoringCompletedCount: 1, checkCompletedCount: 2}
+        totals: {chapterOpenedCount: 2, resourceOpenedCount: 1, editorOpenedCount: 1, previewOpenedCount: 1, workspaceSavedCount: 3, assignmentSubmittedCount: 1, helpRequestCreatedCount: 0, tutoringCompletedCount: 1, checkCompletedCount: 2}
+        recentEvents:
+        - {id: 00000000-0000-4000-8000-0000000000d1, type: assignment_submitted, source: server, receivedAt: '2026-10-31T09:12:00Z', chapterId: 00000000-0000-4000-8000-0000000000b1, chapterTitle: 弹性布局, assignmentId: 00000000-0000-4000-8000-0000000000a1, assignmentTitle: 卡片布局练习, resourceId: null, resourceTitle: null}
+        - {id: 00000000-0000-4000-8000-0000000000d2, type: resource_opened, source: client, receivedAt: '2026-10-31T08:30:00Z', chapterId: 00000000-0000-4000-8000-0000000000b1, chapterTitle: 弹性布局, assignmentId: null, assignmentTitle: null, resourceId: 00000000-0000-4000-8000-0000000000e1, resourceTitle: 弹性布局讲义}
     KnowledgeStateDistributionDTO:
       type: object
       additionalProperties: false
@@ -10324,6 +10487,15 @@ components:
       required:
       - data
       - requestId
+    Response_getMyActivity:
+      type: object
+      additionalProperties: false
+      properties:
+        data: {$ref: '#/components/schemas/MyActivityDTO'}
+        requestId: {type: string, maxLength: 64, minLength: 1}
+      required:
+      - data
+      - requestId
     Response_getOfferingKnowledgeMastery:
       type: object
       additionalProperties: false
@@ -11546,6 +11718,14 @@ components:
       content:
         application/json:
           schema: {$ref: '#/components/schemas/Response_getOfferingActivity'}
+    getMyActivity_200:
+      description: 200 本人近 14 天逐日行为计数、区间汇总与最近行为明细；无事件日期补零，明细只含本人事件
+      headers:
+        X-Request-ID: {$ref: '#/components/headers/XRequestID'}
+        Cache-Control: {$ref: '#/components/headers/CacheControl'}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Response_getMyActivity'}
     getOfferingKnowledgeMastery_200:
       description: 200 班级知识点掌握分布；按 knowledge-v2 聚合，masteryRate 不是成绩
       headers:
@@ -11941,3 +12121,4 @@ x-change-log:
 - {version: 1.9.5, date: '2026-11-29', changes: ['R9-C3 教师分析：本人授权 teacherOfferingAnalytics；ask/interpret/suggest，完整聚合分布小样本抑制及已确认共性复习方向；不发送教师原问题、逐人记录或原始证据；独立开关和审批默认关闭，路径、字段和枚举不变。']}
 - {version: 1.10.0, date: '2026-12-03', changes: ['增加学生通用学习对话 studentChat，仅发送问题及本会话历史。']}
 - {version: 1.11.0, date: '2026-12-10', changes: ['AiCapabilitiesDTO 新增三个必填字段：highestDeliveredHintLevel（本人跨会话已交付最高层级）、requireAttemptFromLevel（需提供尝试的起始层级）、hintQuotaExhausted（当日额度是否用尽）；场景未启用或无对应概念时为 null。', '取值与 sendAiMessage 的层级、尝试门槛和当日额度判定同源，前端据此在发送前呈现门槛，不再展示边界文字。']}
+- {version: 1.12.0, date: '2026-12-10', changes: ['新增 getMyActivity：学生本人读取本班近 14 天逐日行为计数、区间汇总与最近行为明细（limit 1..50，默认 20）。', '新增 MyActivityDTO、MyActivityDayDTO、MyActivityTotalsDTO、MyActivityEventDTO；不复用也不修改教师端 ActivityDayDTO 与 ActivityTotalsDTO。', '统计 9 类，含 check_completed、不含 feedback_published，与教师活动看板的 8 类口径不同；行为数据不作为成绩或能力结论。']}
