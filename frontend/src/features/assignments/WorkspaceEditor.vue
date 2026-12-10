@@ -821,12 +821,11 @@ onBeforeUnmount(() => {
 }
 .file-tab:hover { background: var(--surface); color: var(--ink); }
 .file-tab[aria-selected="true"] {
-  border-color: var(--line-control);
   background: var(--accent-subtle);
   color: var(--accent);
   font-weight: 600;
 }
-.file-tab-list .file-tab:focus-visible { outline-offset: -2px; }
+.file-tab-list .file-tab:focus-visible { outline-width: 2px; outline-offset: -1px; }
 @media (max-width: 640px) {
   .file-tab { padding-inline: var(--space-1); }
   .file-tab-icon { display: none; }
