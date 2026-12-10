@@ -357,18 +357,31 @@ describe('工作区题面与实时求助', () => {
     expect(toggle.attributes('aria-expanded')).toBe('true')
   })
 
-  it('窄屏运行时聚焦预览并收起题目，关闭后保留编辑器内容', async () => {
+  it('窄屏首次运行加载隔离预览，切回代码保留编辑器与选区', async () => {
     vi.spyOn(window, 'matchMedia').mockImplementation(query => ({ matches: query === '(max-width: 1100px)' }) as MediaQueryList)
     const page = await openWorkspace()
-    await page.get<HTMLTextAreaElement>('textarea.workspace-editor').setValue('<p>保留的代码</p>')
+    const editor = page.get<HTMLTextAreaElement>('textarea.workspace-editor')
+    await editor.setValue('<p>保留的代码</p>')
+    editor.element.setSelectionRange(3, 8)
 
     await page.findAll('button').find(button => button.text() === '运行')!.trigger('click')
     expect(page.get('.ws-problem').isVisible()).toBe(false)
-    expect(page.find('.ws-output').exists()).toBe(true)
+    expect(page.get('.ws-work-inner').attributes('data-view')).toBe('preview')
+    const frame = page.get('iframe[title="学生作品隔离预览"]')
+    expect(frame.attributes('sandbox')).toBe('allow-scripts')
+    expect(frame.attributes('srcdoc')).toContain('\\u003cp\\u003e保留的代码\\u003c/p\\u003e')
+    await page.get('button[aria-label="390px 预览宽度"]').trigger('click')
+    expect(frame.classes()).toContain('is-mobile')
+
+    await page.get('button[aria-controls="workspace-code-pane"]').trigger('click')
+    expect(page.get('.ws-work-inner').attributes('data-view')).toBe('code')
+    expect(page.get('textarea.workspace-editor').element).toBe(editor.element)
+    expect(editor.element.selectionStart).toBe(3)
+    expect(editor.element.selectionEnd).toBe(8)
 
     await page.get('button[aria-label="关闭运行结果"]').trigger('click')
     expect(page.find('button[aria-label="关闭运行结果"]').exists()).toBe(false)
-    expect(page.get<HTMLTextAreaElement>('textarea.workspace-editor').element.value).toBe('<p>保留的代码</p>')
+    expect(editor.element.value).toBe('<p>保留的代码</p>')
   })
 
   it('首次打开时加载 AI 求助，收起后保留提问草稿与附带选项', async () => {
@@ -633,7 +646,9 @@ describe('工作区自动检查', () => {
     const check = requestsOf('createCheck')[0]!
     expect(scripted.requests.indexOf(save)).toBeLessThan(scripted.requests.indexOf(check))
     expect(bodyOf(check)).toEqual({ workspaceRevision: 2 })
-    expect(page.text()).toContain('通过 0 / 1 项')
+    const result = page.get<HTMLDetailsElement>('details.ws-check')
+    expect(result.element.open).toBe(false)
+    expect(result.get('summary').text()).toContain('通过 0 / 1 项')
     expect(page.text()).toContain('标题缺失')
     await page.get('textarea.workspace-editor').setValue('new edit')
     expect(page.text()).toContain('此结果对应旧版本')

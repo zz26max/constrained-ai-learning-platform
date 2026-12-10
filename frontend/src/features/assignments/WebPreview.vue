@@ -2,12 +2,12 @@
 import { onBeforeUnmount, ref } from 'vue'
 import { buildWebPreview, previewMessage } from './web-preview'
 import { trackLearningEvent } from '../analytics/reporter'
-const props = withDefaults(defineProps<{ files: Record<string, string>; offeringId?: string; assignmentId?: string; showRun?: boolean }>(), { offeringId: undefined, assignmentId: undefined, showRun: true })
+const props = defineProps<{ files: Record<string, string>; offeringId?: string; assignmentId?: string; mobile?: boolean }>()
 const frame = ref<HTMLIFrameElement | null>(null), source = ref(''), nonce = ref(''), message = ref('')
 function preview(): void {
   nonce.value = crypto.randomUUID(); source.value = buildWebPreview(props.files, nonce.value); message.value = '正在加载预览…'
   if (props.offeringId !== undefined && props.assignmentId !== undefined) {
-    trackLearningEvent({ type: 'preview_opened', offeringId: props.offeringId, assignmentId: props.assignmentId, viewport: 'desktop' })
+    trackLearningEvent({ type: 'preview_opened', offeringId: props.offeringId, assignmentId: props.assignmentId, viewport: props.mobile ? 'mobile' : 'desktop' })
   }
 }
 function reset(): void { source.value = ''; nonce.value = ''; message.value = '' }
@@ -22,15 +22,24 @@ defineExpose({ run: preview })
 </script>
 <template>
   <section class="preview" aria-label="Web 隔离预览">
-    <div class="preview-bar">
-      <span class="meta">运行结果 · 隔离预览，不代表自动检查</span>
-      <span class="preview-actions">
-        <button v-if="showRun" type="button" class="quiet-btn" @click="preview">{{ source ? '刷新' : '运行' }}</button>
-        <button type="button" class="quiet-btn" :disabled="!source" @click="reset">重置</button>
-      </span>
+    <p v-if="message" class="meta preview-status" role="status">{{ message }}</p>
+    <div v-if="source" class="preview-viewport">
+      <iframe
+        :key="nonce"
+        ref="frame"
+        :class="{ 'is-mobile': mobile }"
+        title="学生作品隔离预览"
+        sandbox="allow-scripts"
+        referrerpolicy="no-referrer"
+        :srcdoc="source"
+      />
     </div>
-    <p class="meta preview-status" role="status">{{ message || (source ? '' : '点「运行」后在隔离沙箱中加载 index.html，不访问网络。') }}</p>
-    <iframe v-if="source" :key="nonce" ref="frame" title="学生作品隔离预览" sandbox="allow-scripts" referrerpolicy="no-referrer" :srcdoc="source" />
   </section>
 </template>
-<style scoped>iframe { width: 100%; min-height: 360px; border: 0; border-top: 1px solid var(--sr-line); background: #fff; }</style>
+<style scoped>
+.preview { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.preview-status { margin: 0; padding: var(--space-1) var(--space-3); }
+.preview-viewport { display: flex; flex: 1; min-height: 0; overflow: auto; background: var(--sunken); }
+.preview-viewport iframe { display: block; flex: none; width: 100%; height: 100%; margin-inline: auto; border: 0; background: #fff; }
+.preview-viewport iframe.is-mobile { width: 390px; }
+</style>

@@ -78,6 +78,8 @@ const confirmSubmit = ref(false)
 const submitting = ref(false)
 const submitFailure = ref<string | null>(null)
 const outputOpen = ref(false)
+const workspaceView = ref<'code' | 'preview'>('code')
+const mobilePreview = ref(false)
 const problemVisible = ref(true)
 const previewRef = ref<{ run: () => void } | null>(null)
 const editorRef = ref<HTMLTextAreaElement | null>(null)
@@ -108,6 +110,9 @@ const { state: saveState, scheduleSave, cancelPending, flush, recover, resolveCo
 
 watch(() => route.params.id, async () => {
   const generation = ++loadGeneration
+  outputOpen.value = false
+  workspaceView.value = 'code'
+  mobilePreview.value = false
   const loadingId = assignmentId.value
   void assignmentQuery.load()
   await query.load()
@@ -205,6 +210,16 @@ const frozen = computed(() => submitting.value || actions.pending.value || check
 const readOnly = computed(() => !canSave.value || auth.phase !== 'authenticated')
 const checkIsStale = computed(() => check.checkedRevision.value !== null
   && (hasUnsavedEdits.value || check.checkedRevision.value !== saveState.value.lastSavedRevision))
+const checkSummary = computed(() => {
+  if (check.preparing.value) return '准备检查…'
+  if (check.error.value || check.result.value?.error) return '检查未完成'
+  if (check.status.value === 'queued') return '排队中…'
+  if (check.status.value === 'running') return '正在检查…'
+  const result = check.result.value?.result
+  if (result) return `通过 ${result.passed} / ${result.total} 项${checkIsStale.value ? ' · 旧版本' : ''}`
+  if (check.configured.value === false) return '未配置'
+  return canRunChecks.value ? '尚未检查' : '服务不可用'
+})
 const passedPracticeOffering = computed(() => selfStudy.value && canSave.value && !checkIsStale.value && passedSelfCheck(check.result.value)
   ? offeringId.value : undefined)
 const practiceQuery = useSelfStudyPractices(() => passedPracticeOffering.value)
@@ -388,14 +403,26 @@ function openSubmitDialog(): void {
   submitDialog.value?.showModal()
 }
 
-function runPreview(): void {
+async function runPreview(): Promise<void> {
+  const generation = loadGeneration
   if (window.matchMedia('(max-width: 1100px)').matches) problemVisible.value = false
   outputOpen.value = true
-  previewRef.value?.run()
+  workspaceView.value = 'preview'
+  await nextTick()
+  if (generation === loadGeneration && outputOpen.value) previewRef.value?.run()
 }
 
-function resumeEditing(): void {
+async function closePreview(): Promise<void> {
+  outputOpen.value = false
+  workspaceView.value = 'code'
+  await nextTick()
+  editorRef.value?.focus()
+}
+
+async function resumeEditing(): Promise<void> {
   if (window.matchMedia('(max-width: 767px)').matches) ai.closePanel()
+  workspaceView.value = 'code'
+  await nextTick()
   editorRef.value?.focus()
 }
 
@@ -596,42 +623,45 @@ onBeforeUnmount(() => {
         </aside>
 
         <section class="ws-work" aria-label="作答区">
-          <div class="ws-work-inner">
-            <div class="ws-editor-col" :class="{ 'has-output': outputOpen }">
-              <div class="ws-code-shell">
-                <div class="file-tabs">
-                  <div class="file-tab-list" role="tablist" aria-label="文件切换">
-                    <button
-                      v-for="(file, index) in query.data.value.files"
-                      :id="`workspace-file-tab-${index}`"
-                      :key="file.path"
-                      type="button"
-                      role="tab"
-                      class="file-tab"
-                      :aria-selected="activeTab === file.path"
-                      :tabindex="activeTab === file.path ? 0 : -1"
-                      @click="activeTab = file.path"
-                      @keydown="onTablistKeydown($event, activateFileTab)"
-                    >
-                      <AppIcon class="file-tab-icon" :name="fileIcons[file.path] ?? 'fileText'" :size="15" aria-hidden="true" />
-                      <span>{{ file.path }}</span>
-                    </button>
-                  </div>
-                  <UiButton
-                    v-if="canFormatEditorFile(activeTab)"
-                    class="file-format"
-                    variant="secondary"
-                    aria-label="格式化代码"
-                    title="格式化当前文件"
-                    :aria-busy="formatting"
-                    :disabled="readOnly || frozen || formatting"
-                    @click="formatCurrentFile"
+          <div v-if="outputOpen" class="ws-view-switch" role="group" aria-label="作答视图">
+            <button type="button" aria-controls="workspace-code-pane" :aria-pressed="workspaceView === 'code'" @click="workspaceView = 'code'">代码</button>
+            <button type="button" aria-controls="workspace-preview-pane" :aria-pressed="workspaceView === 'preview'" @click="workspaceView = 'preview'">预览</button>
+          </div>
+          <div class="ws-work-inner" :class="{ 'has-output': outputOpen }" :data-view="workspaceView">
+            <div id="workspace-code-pane" class="ws-code-shell">
+              <div class="file-tabs">
+                <div class="file-tab-list" role="tablist" aria-label="文件切换">
+                  <button
+                    v-for="(file, index) in query.data.value.files"
+                    :id="`workspace-file-tab-${index}`"
+                    :key="file.path"
+                    type="button"
+                    role="tab"
+                    class="file-tab"
+                    :aria-selected="activeTab === file.path"
+                    :tabindex="activeTab === file.path ? 0 : -1"
+                    @click="activeTab = file.path"
+                    @keydown="onTablistKeydown($event, activateFileTab)"
                   >
-                    <AppIcon name="alignLeft" :size="15" aria-hidden="true" />
-                    <span>{{ formatting ? '格式化中…' : '格式化' }}</span>
-                  </UiButton>
+                    <AppIcon class="file-tab-icon" :name="fileIcons[file.path] ?? 'fileText'" :size="15" aria-hidden="true" />
+                    <span>{{ file.path }}</span>
+                  </button>
                 </div>
-                <p v-if="formatMessage" class="file-format-message" role="status">{{ formatMessage }}</p>
+                <UiButton
+                  v-if="canFormatEditorFile(activeTab)"
+                  class="file-format"
+                  variant="secondary"
+                  aria-label="格式化代码"
+                  title="格式化当前文件"
+                  :aria-busy="formatting"
+                  :disabled="readOnly || frozen || formatting"
+                  @click="formatCurrentFile"
+                >
+                  <AppIcon name="alignLeft" :size="15" aria-hidden="true" />
+                  <span>{{ formatting ? '格式化中…' : '格式化' }}</span>
+                </UiButton>
+              </div>
+              <p v-if="formatMessage" class="file-format-message" role="status">{{ formatMessage }}</p>
 
               <section class="editor" role="tabpanel" :aria-labelledby="activeTabIndex >= 0 ? `workspace-file-tab-${activeTabIndex}` : undefined"
                 :style="{ '--gutter-columns': String(lineCount).length }">
@@ -659,68 +689,68 @@ onBeforeUnmount(() => {
                   />
                 </div>
               </section>
-              </div>
-
-              <section v-if="check.configured.value !== null || check.error.value" class="ws-check" aria-label="自动检查结果">
-                <h2>自动检查</h2>
-                <p v-if="isWebLab && check.configured.value" class="meta">检查 HTML/CSS 静态结构与样式，不执行 JavaScript。</p>
-                <p v-if="check.configured.value && !canRunChecks" class="meta">自动检查服务当前不可用。</p>
-                <p v-if="check.checkedRevision.value !== null" class="meta">
-                  检查版本 r{{ check.checkedRevision.value }}。{{ checkIsStale ? '此结果对应旧版本。重新检查可更新判题结果和 AI 排错依据。' : '' }}
-                </p>
-                <ApiState v-if="check.error.value" status="error" :error="check.error.value" @retry="check.retry" />
-                <p v-else-if="check.status.value === 'queued'" role="status">排队中…</p>
-                <p v-else-if="check.status.value === 'running'" role="status">正在检查…</p>
-                <UiNotice v-else-if="check.result.value?.error" tone="error" role="alert">
-                  检查未完成。{{ check.result.value.error.message }}
-                  <span v-if="canRunChecks && canSave">可重新检查当前作品。</span>
-                </UiNotice>
-                <template v-else-if="check.result.value?.result">
-                  <p role="status">通过 {{ check.result.value.result.passed }} / {{ check.result.value.result.total }} 项。{{ selfStudy ? '这是练习自测结果。' : '正式成绩以教师评价为准。' }}</p>
-                  <div v-if="passedPracticeOffering" class="ws-practice-next">
-                    <ApiState :status="practiceQuery.status.value" :error="practiceQuery.error.value" @retry="practiceQuery.load" />
-                    <RouterLink v-if="nextPractice" class="button primary" :to="{ name: 'student-workspace', params: { id: nextPractice.task.id } }">
-                      下一题 · {{ nextPractice.task.title }}
-                    </RouterLink>
-                    <RouterLink v-else-if="allPracticesPassed" class="button primary" :to="{ name: 'course', params: { offeringId: passedPracticeOffering } }">回课程继续学</RouterLink>
-                    <RouterLink :to="{ name: 'student-progress', params: { offeringId: passedPracticeOffering } }">查看自测记录</RouterLink>
-                  </div>
-                  <ol class="ws-check-items">
-                    <li v-for="(item, index) in check.result.value.result.items" :key="item.ruleId" :data-status="item.status">
-                      <span class="ws-check-no">第 {{ index + 1 }} 项</span>
-                      <span class="ws-check-state">{{ item.status === 'pass' ? '通过' : '未通过' }}</span>
-                      <span v-if="item.title" class="ws-check-detail">{{ item.title }}</span>
-                      <span v-else-if="itemDetail(item.message)" class="ws-check-detail">{{ itemDetail(item.message) }}</span>
-                    </li>
-                  </ol>
-                  <pre v-if="check.result.value.result.output">{{ check.result.value.result.output }}</pre>
-                  <p v-if="check.result.value.result.truncated" class="meta">输出已截断。</p>
-                </template>
-                <p v-else-if="check.configured.value === false">此作业尚未配置自动检查。</p>
-              </section>
-
-              <Transition name="ws-output">
-                <div v-if="isWebLab && outputOpen" class="ws-output">
-                  <div class="ws-output-head">
-                    <span class="ws-output-title">运行结果 <small>隔离预览</small></span>
-                    <div class="ws-output-actions">
-                      <button type="button" class="ws-output-rerun" @click="previewRef?.run()">重新运行</button>
-                      <button type="button" class="ws-output-close" @click="outputOpen = false" aria-label="关闭运行结果">关闭</button>
-                    </div>
-                  </div>
-                  <WebPreview
-                    ref="previewRef"
-                    :key="editingAssignmentId"
-                    :files="fileContents"
-                    :offering-id="detail?.offeringId"
-                    :assignment-id="editingAssignmentId"
-                    :show-run="false"
-                  />
-                </div>
-              </Transition>
             </div>
 
+            <section v-if="isWebLab && outputOpen" id="workspace-preview-pane" class="ws-output" aria-label="运行结果">
+              <div class="ws-output-head">
+                <span class="ws-output-title">运行结果</span>
+                <div class="ws-output-actions">
+                  <button type="button" :aria-pressed="mobilePreview" aria-label="390px 预览宽度" @click="mobilePreview = !mobilePreview">390px</button>
+                  <button type="button" @click="previewRef?.run()">重新运行</button>
+                  <button type="button" @click="closePreview" aria-label="关闭运行结果">关闭</button>
+                </div>
+              </div>
+              <WebPreview
+                ref="previewRef"
+                :key="editingAssignmentId"
+                :files="fileContents"
+                :offering-id="detail?.offeringId"
+                :assignment-id="editingAssignmentId"
+                :mobile="mobilePreview"
+              />
+            </section>
           </div>
+
+          <details v-if="check.configured.value !== null || check.error.value" :key="assignmentId" class="ws-check" aria-label="自动检查结果">
+            <summary>
+              <span>自动检查</span>
+              <span class="ws-check-summary" role="status">{{ checkSummary }}</span>
+            </summary>
+            <div class="ws-check-body">
+              <p v-if="isWebLab && check.configured.value" class="meta">检查 HTML/CSS 静态结构与样式，不执行 JavaScript。</p>
+              <p v-if="check.configured.value && !canRunChecks" class="meta">自动检查服务当前不可用。</p>
+              <p v-if="check.checkedRevision.value !== null" class="meta">
+                检查版本 r{{ check.checkedRevision.value }}。{{ checkIsStale ? '此结果对应旧版本。重新检查可更新判题结果和 AI 排错依据。' : '' }}
+              </p>
+              <ApiState v-if="check.error.value" status="error" :error="check.error.value" @retry="check.retry" />
+              <UiNotice v-else-if="check.result.value?.error" tone="error" role="alert">
+                检查未完成。{{ check.result.value.error.message }}
+                <span v-if="canRunChecks && canSave">可重新检查当前作品。</span>
+              </UiNotice>
+              <template v-else-if="check.result.value?.result">
+                <p>{{ selfStudy ? '这是练习自测结果。' : '正式成绩以教师评价为准。' }}</p>
+                <div v-if="passedPracticeOffering" class="ws-practice-next">
+                  <ApiState :status="practiceQuery.status.value" :error="practiceQuery.error.value" @retry="practiceQuery.load" />
+                  <RouterLink v-if="nextPractice" class="button primary" :to="{ name: 'student-workspace', params: { id: nextPractice.task.id } }">
+                    下一题 · {{ nextPractice.task.title }}
+                  </RouterLink>
+                  <RouterLink v-else-if="allPracticesPassed" class="button primary" :to="{ name: 'course', params: { offeringId: passedPracticeOffering } }">回课程继续学</RouterLink>
+                  <RouterLink :to="{ name: 'student-progress', params: { offeringId: passedPracticeOffering } }">查看自测记录</RouterLink>
+                </div>
+                <ol class="ws-check-items">
+                  <li v-for="(item, index) in check.result.value.result.items" :key="item.ruleId" :data-status="item.status">
+                    <span class="ws-check-no">第 {{ index + 1 }} 项</span>
+                    <span class="ws-check-state">{{ item.status === 'pass' ? '通过' : '未通过' }}</span>
+                    <span v-if="item.title" class="ws-check-detail">{{ item.title }}</span>
+                    <span v-else-if="itemDetail(item.message)" class="ws-check-detail">{{ itemDetail(item.message) }}</span>
+                  </li>
+                </ol>
+                <pre v-if="check.result.value.result.output">{{ check.result.value.result.output }}</pre>
+                <p v-if="check.result.value.result.truncated" class="meta">输出已截断。</p>
+              </template>
+              <p v-else-if="check.configured.value === false">此作业尚未配置自动检查。</p>
+            </div>
+          </details>
         </section>
       </div>
     </template>
@@ -794,6 +824,75 @@ onBeforeUnmount(() => {
 .ws-problem-toggle {
   gap: 6px;
   white-space: nowrap;
+}
+.ws-work { flex: 1; min-width: 0; container: workspace / inline-size; }
+.ws-work-inner {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  gap: var(--space-3);
+  height: max(440px, calc(100dvh - 320px));
+}
+.ws-code-shell { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.ws-view-switch {
+  display: flex;
+  gap: var(--space-1);
+  margin-bottom: var(--space-2);
+}
+.ws-view-switch button, .ws-output-actions button {
+  min-height: var(--min-touch);
+  padding-inline: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+.ws-view-switch button { flex: 1; font-size: var(--fs-control); }
+.ws-view-switch button:hover, .ws-output-actions button:hover { background: var(--accent-subtle); color: var(--accent); }
+.ws-view-switch button[aria-pressed="true"], .ws-output-actions button[aria-pressed="true"] {
+  background: var(--accent-subtle);
+  color: var(--accent);
+  font-weight: 600;
+}
+.ws-work-inner[data-view="preview"] .ws-code-shell,
+.ws-work-inner[data-view="code"] .ws-output { display: none; }
+.ws-output {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+}
+.ws-output-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-2);
+  padding: 0 var(--space-2) 0 var(--space-3);
+  border-bottom: 1px solid var(--line);
+  background: var(--sunken);
+  font-size: var(--fs-meta);
+}
+.ws-output-title { font-weight: 600; }
+.ws-output-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+.ws-output-actions button { min-height: 36px; white-space: nowrap; }
+.ws-output-actions button:focus-visible { outline-offset: -2px; }
+@media (pointer: coarse) {
+  .ws-output-actions button { min-height: var(--min-touch); }
+}
+@container workspace (min-width: 820px) {
+  .ws-view-switch { display: none; }
+  .ws-work-inner.has-output { grid-template-columns: minmax(0, 1.15fr) minmax(405px, 1fr); }
+  .ws-work-inner[data-view="preview"] .ws-code-shell,
+  .ws-work-inner[data-view="code"] .ws-output { display: flex; }
+}
+@media (max-width: 760px) {
+  .ws-work-inner { height: clamp(360px, 62dvh, 560px); }
 }
 .file-tab-list {
   display: flex;
@@ -871,7 +970,7 @@ onBeforeUnmount(() => {
   display: block;
   width: 100%;
   height: 100%;
-  min-height: 300px;
+  min-height: 0;
   margin: 0;
   padding: 14px 16px;
   border: 0;
@@ -898,20 +997,21 @@ onBeforeUnmount(() => {
   .has-syntax .workspace-editor::selection { color: HighlightText; background: Highlight; }
 }
 .ws-check {
-  flex: 0 0 auto;
-  max-height: 15rem;
-  overflow: auto;
-  margin-top: 12px;
-  padding: 12px 14px;
+  margin-top: var(--space-3);
   border: 1px solid var(--line);
   border-radius: var(--radius-panel);
   background: var(--surface);
   overflow-wrap: anywhere;
 }
-.ws-check h2 {
-  margin: 0 0 4px;
-  font-size: 14px;
+.ws-check > summary {
+  min-height: var(--min-touch);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--fs-control);
+  font-weight: 600;
+  cursor: pointer;
 }
+.ws-check-summary { margin-inline-start: var(--space-2); color: var(--muted); font-size: var(--fs-meta); font-weight: 400; }
+.ws-check-body { padding: var(--space-2) var(--space-3) var(--space-3); border-top: 1px solid var(--line); }
 .ws-check p {
   margin: 4px 0;
 }

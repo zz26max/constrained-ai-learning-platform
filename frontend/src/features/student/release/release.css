@@ -537,8 +537,8 @@
 .student-release .sr-workspace .teacher-dialog-actions {display:flex;justify-content:flex-end;gap:12px;margin-top:18px}
 .student-release .sr-workspace .teacher-dialog .notice {margin:10px 0;font-size:13px}
 
-/* ===== IDE 分栏：左题目 + 右编辑器（含底部输出 + 右侧 AI）===== */
-.student-release .sr-workspace .ws-ide-grid {display:flex;gap:24px;align-items:stretch;height:calc(100dvh - 260px);min-height:520px}
+/* ===== IDE 分栏：左题目 + 右侧作答区 ===== */
+.student-release .sr-workspace .ws-ide-grid {display:flex;gap:24px;align-items:stretch}
 .student-release .sr-workspace .ws-problem {flex:0 0 340px;min-width:0;display:flex;flex-direction:column;border:1px solid var(--sr-line);border-radius:var(--sr-r-m);background:var(--sr-surface);font-size:14px;line-height:1.7;overflow:hidden}
 .student-release .sr-workspace .ws-problem-head {flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:0 10px 0 16px;border-bottom:1px solid var(--sr-line);font-size:13px;font-weight:650;color:var(--sr-ink)}
 .student-release .sr-workspace .ws-problem-body {flex:1;min-height:0;padding:16px;overflow-y:auto}
@@ -561,30 +561,9 @@
 .student-release .sr-workspace .ws-prob-link {display:block;margin-top:14px;padding-top:12px;border-top:1px solid var(--sr-line);font-size:12px;color:var(--sr-brand)}
 .student-release .sr-workspace .ws-prob-link:hover {text-decoration:underline;text-underline-offset:3px}
 
-/* 作答区：编辑器列 + AI 侧边栏 */
-.student-release .sr-workspace .ws-work {flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
-.student-release .sr-workspace .ws-work-inner {display:flex;flex:1;min-height:0;gap:0}
-.student-release .sr-workspace .ws-editor-col {flex:1;min-width:0;display:flex;flex-direction:column;min-height:0;overflow-y:auto}
-.student-release .sr-workspace .ws-code-shell {flex:1;min-height:0;display:flex;flex-direction:column}
-.student-release .sr-workspace .ws-code-shell .workspace-editor {min-height:0}
-.student-release .sr-workspace .ws-editor-col.has-output .editor {border-bottom-left-radius:0;border-bottom-right-radius:0}
 .student-release .sr-workspace .file-tabs {display:flex;gap:2px;padding:0 6px;border:1px solid var(--sr-line);border-bottom:0;border-radius:var(--sr-r-m) var(--sr-r-m) 0 0;background:var(--sr-sunken)}
 .student-release .sr-workspace .editor {flex:1;min-height:0;border:1px solid var(--sr-line);border-radius:0 0 var(--sr-r-m) var(--sr-r-m);background:var(--sr-surface);overflow:hidden}
 
-/* 底部输出面板与编辑器共享固定工作区高度 */
-.student-release .sr-workspace .ws-output {flex:0 0 clamp(260px,38%,360px);min-height:0;display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--sr-line);border-radius:var(--sr-r-m);background:var(--sr-surface);margin-top:12px}
-.student-release .sr-workspace .ws-output-enter-active,.student-release .sr-workspace .ws-output-leave-active {transition:opacity .18s ease,transform .24s var(--ease-out,ease)}
-.student-release .sr-workspace .ws-output-enter-from,.student-release .sr-workspace .ws-output-leave-to {opacity:0;transform:translateY(12px)}
-.student-release .sr-workspace .ws-output-head {flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:36px;padding:0 12px;border-bottom:1px solid var(--sr-line);background:var(--sr-sunken);font-size:12px}
-.student-release .sr-workspace .ws-output-title {display:inline-flex;align-items:baseline;gap:8px;color:var(--sr-ink);font-weight:600}
-.student-release .sr-workspace .ws-output-title small {color:var(--sr-muted);font-size:11px;font-weight:400}
-.student-release .sr-workspace .ws-output-actions {display:flex;align-items:center;gap:4px}
-.student-release .sr-workspace .ws-output-rerun,.student-release .sr-workspace .ws-output-close {min-height:28px;padding:0 8px;border:0;border-radius:var(--sr-r-s);background:none;color:var(--sr-brand);font-size:12px;cursor:pointer}
-.student-release .sr-workspace .ws-output-rerun:hover,.student-release .sr-workspace .ws-output-close:hover {background:var(--sr-brand-soft)}
-.student-release .sr-workspace .ws-output .preview-bar {display:none}
-.student-release .sr-workspace .ws-output .preview {flex:1;min-height:0;display:flex;flex-direction:column;margin-top:0;border:0;border-radius:0}
-.student-release .sr-workspace .ws-output .preview-bar,.student-release .sr-workspace .ws-output .preview-status {flex:none}
-.student-release .sr-workspace .ws-output .preview iframe {flex:1;height:100%;min-height:0}
 
 /* 右侧 AI 侧边栏 */
 .student-release .sr-workspace .ws-tutor-inline {flex:0 0 380px;min-width:0;display:flex;flex-direction:column;border-left:1px solid var(--sr-line);background:var(--sr-surface);overflow:hidden}
@@ -708,7 +687,6 @@
   .student-release .sr-workspace .ws-head-actions {width:100%;flex-wrap:wrap;justify-content:space-between;gap:10px}
   .student-release .sr-workspace .ws-head-actions .ws-submit {margin-left:auto}
   .student-release .sr-workspace .save-st {margin-right:auto}
-  .student-release .sr-workspace .workspace-editor {min-height:360px}
   .student-release .sr-workspace .ws-prob-state {margin-left:0}
   .student-release .sr-workspace .ws-run-bar {flex-direction:column;align-items:flex-start}
   .student-release .sr-workspace .ws-tutor {top:var(--shell-topbar-height);right:0;bottom:0;left:0;width:auto;border:0;border-radius:0}
@@ -734,15 +712,9 @@
   .student-release .student-tasks .task-table-row>.button {grid-area:action}
   .student-release .sr-assignment .detail-grid {grid-template-columns:minmax(0,1fr);gap:32px}
   .student-release .sr-assignment .status-box {position:static}
-  .student-release .sr-workspace .ws-ide-grid {flex-direction:column;height:auto;min-height:0}
+  .student-release .sr-workspace .ws-ide-grid {flex-direction:column}
   .student-release .sr-workspace .ws-problem {flex:0 0 auto;width:100%}
   .student-release .sr-workspace .ws-problem-body {overflow:visible}
-  .student-release .sr-workspace .ws-work-inner {flex-direction:column}
-  .student-release .sr-workspace .ws-editor-col {overflow:visible}
-  .student-release .sr-workspace .ws-code-shell {flex:none;min-height:420px}
-  .student-release .sr-workspace .ws-code-shell .workspace-editor {min-height:360px}
-  .student-release .sr-workspace .ws-editor-col.has-output .ws-code-shell {display:none}
-  .student-release .sr-workspace .ws-output {flex:none;height:min(65vh,560px);margin-top:0}
   .student-release .sr-workspace .ws-tutor-inline {flex:0 0 auto;max-height:400px;border-left:0;border-top:1px solid var(--sr-line)}
   .student-release .sr-calendar .vx-time-grid {grid-template-columns:minmax(0,1fr);gap:28px}
 }

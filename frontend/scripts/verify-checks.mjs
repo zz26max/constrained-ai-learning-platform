@@ -171,9 +171,14 @@ async function verifyCheck(item, id, variant, expected, revision) {
   assert.equal(created.request().postDataJSON().workspaceRevision, revision)
   const { checkId } = (await created.json()).data
   const result = student.locator('.ws-check')
-  const passText = '通过 ' + expected + ' / 1 项。正式成绩以教师评价为准。'
-  await result.getByText(passText, { exact: true }).or(result.getByText(/检查未完成。/)).waitFor({ timeout: 120000 })
-  assert.ok(await result.getByText(passText, { exact: true }).isVisible(), await result.innerText())
+  const summary = result.locator('summary')
+  const passed = summary.getByText('通过 ' + expected + ' / 1 项', { exact: true })
+  await passed.or(summary.getByText('检查未完成', { exact: true })).waitFor({ timeout: 120000 })
+  assert.ok(await passed.isVisible(), await result.innerText())
+  assert.equal(await result.getAttribute('open'), null)
+  await summary.click()
+  await result.getByText('正式成绩以教师评价为准。', { exact: true }).waitFor()
+  await summary.click()
   checks.push({ case: item.name, variant, revision, checkId, passed: expected, total: 1 })
   saveResult('RUNNING')
 }
