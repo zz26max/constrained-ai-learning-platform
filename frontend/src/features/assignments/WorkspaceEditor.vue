@@ -611,9 +611,18 @@ onBeforeUnmount(() => {
                       {{ file.path }}
                     </button>
                   </div>
-                  <UiButton v-if="canFormatEditorFile(activeTab)" class="file-format" variant="quiet"
-                    :disabled="readOnly || frozen || formatting" @click="formatCurrentFile">
-                    {{ formatting ? '格式化中…' : '格式化代码' }}
+                  <UiButton
+                    v-if="canFormatEditorFile(activeTab)"
+                    class="file-format"
+                    variant="secondary"
+                    aria-label="格式化代码"
+                    title="格式化当前文件"
+                    :aria-busy="formatting"
+                    :disabled="readOnly || frozen || formatting"
+                    @click="formatCurrentFile"
+                  >
+                    <AppIcon name="alignLeft" :size="15" aria-hidden="true" />
+                    <span>{{ formatting ? '格式化中…' : '格式化' }}</span>
                   </UiButton>
                 </div>
                 <p v-if="formatMessage" class="file-format-message" role="status">{{ formatMessage }}</p>
@@ -781,7 +790,21 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 .file-tab-list { display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-.file-format { flex: none; margin-inline-start: auto; white-space: nowrap; font-size: var(--fs-meta); }
+.file-tabs .file-format.button {
+  flex: none;
+  align-self: center;
+  min-height: 30px;
+  margin: 3px 0 3px auto;
+  padding: 0 var(--space-2);
+  gap: var(--space-1);
+  border-radius: var(--radius-control);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+}
+.file-tabs .file-format.button:focus-visible { outline-offset: -2px; }
+@media (pointer: coarse) {
+  .file-tabs .file-format.button { min-height: var(--min-touch); }
+}
 .file-format-message { margin: 0; padding: var(--space-1) var(--space-3); color: var(--muted); font-size: var(--fs-meta); }
 .editor {
   display: grid;

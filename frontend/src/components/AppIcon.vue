@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import AlignLeft from 'kubai-icons-vue/line/icons/align-left'
 import ArrowRight from 'kubai-icons-vue/line/icons/arrow-right'
 import Bell from 'kubai-icons-vue/line/icons/bell'
 import BookOpen from 'kubai-icons-vue/line/icons/book-open'
@@ -22,6 +23,7 @@ const props = withDefaults(defineProps<{
 }>(), { size: 20, trigger: 'none' })
 
 const icons = {
+  alignLeft: AlignLeft,
   home: Home,
   book: BookOpen,
   clipboard: Clipboard,
