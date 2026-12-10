@@ -423,7 +423,7 @@ async function openAssistant(id: string): Promise<void> {
   background: var(--surface);
 }
 .lesson-side-rail { display: grid; align-content: start; gap: var(--space-4); }
-.lesson-outline { position: sticky; top: calc(var(--shell-topbar-height) + var(--space-3)); padding: var(--space-3); }
+.lesson-outline { padding: var(--space-3); }
 .lesson-outline h2 { margin: 0 0 var(--space-2); font-size: var(--fs-control); font-weight: 650; }
 .lesson-heading, .reader { padding: var(--space-5); }
 .lesson-heading { border-bottom: 1px solid var(--line); }
@@ -626,7 +626,14 @@ async function openAssistant(id: string): Promise<void> {
 }
 @container (min-width: 1060px) {
   .lesson-layout { grid-template-columns: minmax(190px, 20%) minmax(0, 1fr) minmax(240px, 23%); }
-  .lesson-side-rail { grid-column: 3; grid-row: 1; }
+  .lesson-side-rail {
+    grid-column: 3;
+    grid-row: 1;
+    position: sticky;
+    top: calc(var(--shell-topbar-height) + var(--space-3));
+    max-height: calc(100dvh - var(--shell-topbar-height) - var(--space-5));
+    overflow-y: auto;
+  }
   .lesson-outline { display: block; }
   .lesson-support .lesson-toggle, .lesson-tools-shortcut { display: none; }
   .lesson-support .lesson-panel-content { display: block; }
