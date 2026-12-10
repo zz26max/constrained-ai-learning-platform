@@ -5,16 +5,19 @@ type Schemas = components['schemas']
 
 export type DashboardDTO = Schemas['DashboardDTO']
 export type LearningRecordsDTO = Schemas['LearningRecordsDTO']
+export type MyActivityDTO = Schemas['MyActivityDTO']
 export type MarkedReadDTO = Schemas['MarkedReadDTO']
 
 export type DashboardQuery = NonNullable<operations['getDashboard']['parameters']['query']>
 export type LearningRecordsQuery = NonNullable<operations['getMyLearningRecords']['parameters']['query']>
+export type MyActivityQuery = NonNullable<operations['getMyActivity']['parameters']['query']>
 export type MarkMessagesQuery = NonNullable<operations['markMessagesAsRead']['parameters']['query']>
 export type DashboardRequestOptions = Pick<RequestOptions, 'signal' | 'csrfToken'>
 
 export type DashboardOperationId = keyof Pick<operations,
   | 'getDashboard'
   | 'getMyLearningRecords'
+  | 'getMyActivity'
   | 'markMessagesAsRead'
 >
 
@@ -24,6 +27,7 @@ type DashboardSpecs = { [K in DashboardOperationId]: OperationSpec & { id: K; pa
 export const DASHBOARD_SPECS = {
   getDashboard: { id: 'getDashboard', method: 'GET', path: '/api/v1/me/dashboard', csrf: false },
   getMyLearningRecords: { id: 'getMyLearningRecords', method: 'GET', path: '/api/v1/me/offerings/{offeringId}/learning-records', csrf: false },
+  getMyActivity: { id: 'getMyActivity', method: 'GET', path: '/api/v1/me/offerings/{offeringId}/activity', csrf: false },
   markMessagesAsRead: { id: 'markMessagesAsRead', method: 'PUT', path: '/api/v1/me/offerings/{offeringId}/messages/mark-read', csrf: true },
 } satisfies DashboardSpecs
 
@@ -60,6 +64,10 @@ export class DashboardApi {
 
   getMyLearningRecords(offeringId: string, query: LearningRecordsQuery = {}, options: DashboardRequestOptions = {}): Promise<ApiResult<DashboardPayloads['getMyLearningRecords']>> {
     return this.request('getMyLearningRecords', options, offeringId, undefined, query)
+  }
+
+  getMyActivity(offeringId: string, query: MyActivityQuery = {}, options: DashboardRequestOptions = {}): Promise<ApiResult<DashboardPayloads['getMyActivity']>> {
+    return this.request('getMyActivity', options, offeringId, undefined, query)
   }
 
   markMessagesAsRead(offeringId: string, query: MarkMessagesQuery = {}, options: DashboardRequestOptions = {}): Promise<ApiResult<DashboardPayloads['markMessagesAsRead']>> {

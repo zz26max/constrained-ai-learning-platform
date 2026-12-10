@@ -18,6 +18,7 @@ import { targetRoute } from '../../../features/notifications/target-route'
 import { useAiScope } from '../../ai/use-ai-scope'
 import { recordsViewOf } from '../records-navigation'
 import { useRecordsTabQuery } from '../use-records-tab-query'
+import StudentActivityPanel from '../behavior/StudentActivityPanel.vue'
 
 type KnowledgeAssessment = LearningRecordsDTO['knowledgeEvidence'][number]
 type EvidenceResult = KnowledgeAssessment['evidence'][number]['result']
@@ -81,6 +82,8 @@ watch([active, selecting, offeringsQuery.status, offeringsQuery.refreshing, () =
 }, { immediate: true, flush: 'post' })
 
 const records = computed(() => recordsQuery.data.value)
+// 本人行为区块只在课程标识有效时渲染；无效链接由页面级空状态处理。
+const activityOfferingId = computed(() => (isUuid(rawId.value) ? rawId.value : ''))
 const restricted = computed(() => {
   const kind = recordsQuery.error.value?.kind
   return recordsQuery.status.value === 'error' && (kind === 'forbidden' || kind === 'not-found')
@@ -173,6 +176,7 @@ function chooseCourse(offeringId: string): void {
             <div><dt>已发布评价</dt><dd><b>{{ records.summary.publishedFeedbackCount ?? 0 }}</b><small>份</small></dd></div>
           </template>
         </dl>
+        <StudentActivityPanel v-if="activityOfferingId !== ''" :offering-id="activityOfferingId" />
         <section v-if="selfStudy" class="col knowledge" aria-labelledby="practice-title">
           <div class="col-head"><h2 id="practice-title">自测练习</h2><span v-if="practices.length" class="meta">{{ passedCount }} / {{ practices.length }} 项已通过</span></div>
           <p class="mastery-note">自测结果对应每道题当前保存的版本。</p>

@@ -1,4 +1,4 @@
-import type { DashboardDTO, LearningRecordsDTO } from '../api/dashboard'
+import type { DashboardDTO, LearningRecordsDTO, MyActivityDTO } from '../api/dashboard'
 import type { NoticeDTO, NoticeWrite } from '../api/notices'
 import type { OfferingActivityDTO, OfferingKnowledgeMasteryDTO, TeacherLearningRecordsDTO } from '../api/stats'
 import { MOCK_TERM, mockSession } from './auth'
@@ -280,9 +280,74 @@ function handleStudentLearningRecords(context: MockRequestContext): MockResult {
   return ok(context, data)
 }
 
+function handleMyActivity(context: MockRequestContext): MockResult {
+  const denied = guard(context, ['student'])
+  if (denied !== null) return denied
+  const offeringId = segment(context, 4)
+  if (!isUuid(offeringId) || !knownOffering(offeringId)) return missing(context)
+  const raw = searchParams(context).get('limit')
+  const limit = raw === null ? 20 : Number(raw)
+  if (!Number.isInteger(limit) || limit < 1 || limit > 50) return invalid(context, 'limit 不合法。', 'limit')
+  // mock 固定夹具：沿用教师看板的 14 天形状，去掉班级视角的活跃学生数。
+  const days = mockActivityDays().map(day => ({
+    date: day.date,
+    chapterOpenedCount: day.chapterOpenedCount,
+    resourceOpenedCount: day.resourceOpenedCount,
+    editorOpenedCount: day.editorOpenedCount,
+    previewOpenedCount: day.previewOpenedCount,
+    workspaceSavedCount: day.workspaceSavedCount,
+    assignmentSubmittedCount: day.assignmentSubmittedCount,
+    helpRequestCreatedCount: day.helpRequestCreatedCount,
+    tutoringCompletedCount: day.tutoringCompletedCount,
+    checkCompletedCount: 0,
+  }))
+  const total = (field: keyof MyActivityDTO['totals']) => days.reduce((sum, day) => sum + day[field], 0)
+  const chapter = P1A_FIXTURES.chapter
+  const resource = P1A_FIXTURES.resource
+  const assignment = [...mockAssignmentStore.assignments.values()]
+    .find(item => item.dto.offeringId === offeringId && item.dto.publicationState === 'published')?.dto
+  const recentEvents: MyActivityDTO['recentEvents'] = [
+    {
+      id: randomUUID(), type: 'workspace_saved', source: 'server', receivedAt: now(),
+      chapterId: chapter.id, chapterTitle: chapter.title,
+      assignmentId: assignment?.id ?? null, assignmentTitle: assignment?.title ?? null,
+      resourceId: null, resourceTitle: null,
+    },
+    {
+      id: randomUUID(), type: 'resource_opened', source: 'client', receivedAt: fixtureTime,
+      chapterId: chapter.id, chapterTitle: chapter.title,
+      assignmentId: null, assignmentTitle: null,
+      resourceId: resource.id, resourceTitle: resource.title,
+    },
+    {
+      id: randomUUID(), type: 'chapter_opened', source: 'client', receivedAt: fixtureTime,
+      chapterId: chapter.id, chapterTitle: chapter.title,
+      assignmentId: null, assignmentTitle: null,
+      resourceId: null, resourceTitle: null,
+    },
+  ]
+  const data: MyActivityDTO = {
+    offeringId, from: days[0]!.date, to: days[days.length - 1]!.date, days,
+    totals: {
+      chapterOpenedCount: total('chapterOpenedCount'),
+      resourceOpenedCount: total('resourceOpenedCount'),
+      editorOpenedCount: total('editorOpenedCount'),
+      previewOpenedCount: total('previewOpenedCount'),
+      workspaceSavedCount: total('workspaceSavedCount'),
+      assignmentSubmittedCount: total('assignmentSubmittedCount'),
+      helpRequestCreatedCount: total('helpRequestCreatedCount'),
+      tutoringCompletedCount: total('tutoringCompletedCount'),
+      checkCompletedCount: total('checkCompletedCount'),
+    },
+    recentEvents: recentEvents.slice(0, limit),
+  }
+  return ok(context, data)
+}
+
 export const dashboardHandlers: Record<string, MockHandler> = {
   getDashboard: handleDashboard,
   getMyLearningRecords: handleMyLearningRecords,
+  getMyActivity: handleMyActivity,
   markMessagesAsRead: handleMarkMessagesAsRead,
   listNotices: handleListNotices,
   getNotice: handleGetNotice,

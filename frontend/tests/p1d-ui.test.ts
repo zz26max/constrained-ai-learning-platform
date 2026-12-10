@@ -93,6 +93,11 @@ function normalResponse(request: Parameters<ScriptHandler>[0]): ScriptedResponse
       return okEnvelope({ ...records, feedbackPage: { ...records.feedbackPage, page, pageSize,
         items: records.feedbackPage.items.slice((page - 1) * pageSize, page * pageSize) } })
     }
+    case 'getMyActivity': {
+      const zero = { chapterOpenedCount: 0, resourceOpenedCount: 0, editorOpenedCount: 0, previewOpenedCount: 0, workspaceSavedCount: 0, assignmentSubmittedCount: 0, helpRequestCreatedCount: 0, tutoringCompletedCount: 0, checkCompletedCount: 0 }
+      const days = Array.from({ length: 14 }, (_, index) => ({ date: `2026-10-${String(2 + index).padStart(2, '0')}`, ...zero }))
+      return okEnvelope({ offeringId: OFFERING, from: days[0]!.date, to: days[13]!.date, days, totals: { ...zero }, recentEvents: [] })
+    }
     case 'listMyCourses': {const items=(dashboardOverride.courses as unknown[]|undefined)??[course(),course({offeringId:OFFERING_2,title:'数据库'})];return okEnvelope({items,page:1,pageSize:100,total:items.length})}
     case 'listNotices': return okEnvelope({ items: noticeItems, page: 1, pageSize: 20, total: noticeItems.length })
     case 'getNotice': return okEnvelope({ id: NOTICE, offeringId: OFFERING, title: '公告', content: '', target: null, createdAt: '2026-10-14T02:00:00Z', recipientCount: 1, ...noticeDetail })

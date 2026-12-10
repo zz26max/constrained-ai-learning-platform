@@ -17,6 +17,7 @@ import { CoursesApi } from '../src/api/courses'
 import { DashboardApi } from '../src/api/dashboard'
 import { StatsApi } from '../src/api/stats'
 import type { OfferingActivityDTO, OfferingKnowledgeMasteryDTO } from '../src/api/stats'
+import type { MyActivityDTO } from '../src/api/dashboard'
 import { useAuthStore } from '../src/stores/auth'
 import { useAiStore } from '../src/features/ai/use-ai-store'
 const evidenceHolder = vi.hoisted(() => ({ client: null as unknown }))
@@ -34,7 +35,7 @@ import {
   type ScriptHandler, type ScriptedTransport,
 } from './helpers'
 
-vi.mock('../src/features/teacher/analytics/echarts', () => ({
+vi.mock('../src/features/analytics/echarts', () => ({
   echarts: {
     init: () => ({ setOption: () => undefined, resize: () => undefined, dispose: () => undefined }),
   },
@@ -73,6 +74,22 @@ function activityFixture(overrides: Partial<OfferingActivityDTO['totals']> = {},
   return { offeringId: OFFERING, from: dates[0]!, to: dates[13]!, days, totals }
 }
 
+function myActivityFixture(overrides: Partial<MyActivityDTO> = {}): MyActivityDTO {
+  const dates = Array.from({ length: 14 }, (_, index) => `2026-10-${String(18 + index).padStart(2, '0')}`)
+  const zero = {
+    chapterOpenedCount: 0, resourceOpenedCount: 0, editorOpenedCount: 0, previewOpenedCount: 0,
+    workspaceSavedCount: 0, assignmentSubmittedCount: 0, helpRequestCreatedCount: 0,
+    tutoringCompletedCount: 0, checkCompletedCount: 0,
+  }
+  return {
+    offeringId: OFFERING, from: dates[0]!, to: dates[13]!,
+    days: dates.map(date => ({ date, ...zero })),
+    totals: { ...zero },
+    recentEvents: [],
+    ...overrides,
+  }
+}
+
 function masteryFixture(overrides: Partial<OfferingKnowledgeMasteryDTO> = {}): OfferingKnowledgeMasteryDTO {
   const distribution = { basicallyMastered: 1, needsPractice: 1, learning: 1, insufficientEvidence: 1 }
   return {
@@ -109,6 +126,7 @@ function analyticsRouter(): Router {
       { name: 'student-assignment', path: '/student/assignments/:id', component: stub },
       { name: 'student-assignments', path: '/student/assignments', component: stub },
       { name: 'student-workspace', path: '/student/workspaces/:id', component: stub },
+      { name: 'resource', path: '/resource/:resourceId', component: stub },
       { name: 'chapter', path: '/course/:offeringId/chapter/:chapterId', component: stub },
       { name: 'courses', path: '/course', component: stub },
     ],
@@ -354,6 +372,7 @@ describe('学生知识点掌握概览', () => {
         case 'listMyAssignments': return okEnvelope({ items: tasks, page: 1, pageSize: 100, total: 3 })
         case 'getWorkspace': return okEnvelope({ revision: request.path.includes(first) ? 2 : 0 })
         case 'getAssignmentCheck': return okEnvelope({ configured: true, check: request.path.includes(first) ? { status: 'completed', result: { total: 2, passed: 2 } } : request.path.includes(transfer) && checkingTransfer ? { status: 'running', result: null } : null })
+        case 'getMyActivity': return okEnvelope(myActivityFixture())
         default: return okEnvelope({ offeringId: OFFERING, summary: { completedLabCount: 0, publishedFeedbackCount: 0, needsPracticeCount: null }, recentFeedback: null, feedbackPage: { items: [], total: 0 }, knowledgeEvidence: [], nextRecommendation: null })
       }
     })
@@ -385,6 +404,7 @@ describe('学生知识点掌握概览', () => {
     })
     scripted.setHandler(request => {
       if (request.operationId === 'listMyCourses') return okEnvelope({ items: [course], page: 1, pageSize: 100, total: 1 })
+      if (request.operationId === 'getMyActivity') return okEnvelope(myActivityFixture())
       return okEnvelope({
         offeringId: OFFERING,
         summary: { completedLabCount: 0, publishedFeedbackCount: 0, needsPracticeCount: null },
@@ -499,6 +519,7 @@ describe('学习记录 → 判题证据导航', () => {
         return okEnvelope({ items: [course], page: 1, pageSize: 100, total: 2 })
       }
       if (request.operationId === 'listMyKnowledgeEvidence') return okEnvelope(evidencePage())
+      if (request.operationId === 'getMyActivity') return okEnvelope(myActivityFixture())
       return okEnvelope(recordsWithNeeds())
     })
     wrapper = await open(`/student/progress/${OFFERING}`, 'student')
@@ -535,6 +556,7 @@ describe('学习记录 → 判题证据导航', () => {
         if (recordsGate) await recordsGate
         return refuse ? failEnvelope(403, 'FORBIDDEN', {}, 'req-denied-records') : okEnvelope(recordsWithNeeds())
       }
+      if (request.operationId === 'getMyActivity') return okEnvelope(myActivityFixture())
       return okEnvelope(recordsWithNeeds())
     })
     wrapper = await open(`/student/progress/${OFFERING}`, 'student')
@@ -618,6 +640,7 @@ describe('学习记录 → 判题证据导航', () => {
     scripted.setHandler(request => {
       if (request.operationId === 'listMyCourses') return okEnvelope({ items: [course], page: 1, pageSize: 100, total: 1 })
       if (request.operationId === 'listMyKnowledgeEvidence') return okEnvelope(evidencePage())
+      if (request.operationId === 'getMyActivity') return okEnvelope(myActivityFixture())
       return okEnvelope(recordsWithNeeds())
     })
 
@@ -678,6 +701,91 @@ describe('学习记录 → 判题证据导航', () => {
     expect(hostRouter.currentRoute.value.query.knowledgePointId).toBeUndefined()
     expect(hostRouter.currentRoute.value.query.page).toBeUndefined()
     expect(hostRouter.currentRoute.value.query.returnOfferingId).toBeUndefined()
+  })
+})
+
+describe('学生本人学习行为', () => {
+  const course = {
+    offeringId: OFFERING, courseId: '00000000-0000-4000-8000-000000000101', title: 'Web 前端开发技术',
+    mark: 'WEB', groupName: '计算机 2301 班', termId: null, termLabel: '2026 秋季学期', status: 'active',
+    teachers: [{ id: DEMO_USER.id, displayName: '李老师' }], currentChapter: null,
+    progress: { unit: 'assignment', completed: 1, total: 2, percent: 50, notConfigured: false, asOf: '2026-10-14T02:00:00Z' },
+    lastStudiedAt: null, pendingAssignmentCount: 0, unreadFeedbackCount: 0,
+  }
+  const records = {
+    offeringId: OFFERING,
+    summary: { completedLabCount: 0, publishedFeedbackCount: 0, needsPracticeCount: null },
+    recentFeedback: null,
+    feedbackPage: { items: [], page: 1, pageSize: 10, total: 0 },
+    knowledgeEvidence: [],
+    nextRecommendation: null,
+  }
+
+  async function openWith(activity: MyActivityDTO | null): Promise<VueWrapper> {
+    scripted.setHandler(request => {
+      if (request.operationId === 'listMyCourses') return okEnvelope({ items: [course], page: 1, pageSize: 100, total: 1 })
+      if (request.operationId === 'getMyActivity') {
+        return activity === null ? failEnvelope(403, 'FORBIDDEN') : okEnvelope(activity)
+      }
+      return okEnvelope(records)
+    })
+    const mounted = await open(`/student/progress/${OFFERING}`, 'student')
+    await flushPromises()
+    return mounted
+  }
+
+  it('展示 14 天趋势、分类计数与可跳转的最近行为明细', async () => {
+    const base = myActivityFixture()
+    const days = base.days.map((day, index) => (index === 13
+      ? { ...day, chapterOpenedCount: 2, workspaceSavedCount: 3, checkCompletedCount: 1 }
+      : day))
+    wrapper = await openWith(myActivityFixture({
+      days,
+      totals: {
+        chapterOpenedCount: 2, resourceOpenedCount: 0, editorOpenedCount: 0, previewOpenedCount: 0,
+        workspaceSavedCount: 3, assignmentSubmittedCount: 0, helpRequestCreatedCount: 0,
+        tutoringCompletedCount: 0, checkCompletedCount: 1,
+      },
+      recentEvents: [
+        { id: 'e-1', type: 'workspace_saved', source: 'server', receivedAt: '2026-10-31T02:00:00Z', chapterId: CHAPTER, chapterTitle: '弹性布局', assignmentId: ASSIGNMENT, assignmentTitle: '卡片布局练习', resourceId: null, resourceTitle: null },
+        { id: 'e-2', type: 'resource_opened', source: 'client', receivedAt: '2026-10-31T01:00:00Z', chapterId: CHAPTER, chapterTitle: '弹性布局', assignmentId: null, assignmentTitle: null, resourceId: RESOURCE, resourceTitle: '弹性布局讲义' },
+        { id: 'e-3', type: 'check_completed', source: 'checker', receivedAt: '2026-10-30T02:00:00Z', chapterId: null, chapterTitle: null, assignmentId: null, assignmentTitle: null, resourceId: null, resourceTitle: null },
+      ],
+    }))
+    const section = wrapper.get('.sa-activity')
+    expect(section.text()).toContain('我的学习行为')
+    expect(section.text()).toContain('14 天共 6 次学习行为；保存工作区最多（3 次）。')
+    expect(section.get('.sa-stats').text()).toContain('打开章节2')
+    expect(section.findAll('.ui-chart')).toHaveLength(1)
+    const rows = section.findAll('.sa-recent li')
+    expect(rows).toHaveLength(3)
+    expect(rows[0]!.text()).toContain('保存工作区')
+    expect(rows[0]!.text()).toContain('平台记录')
+    expect(rows[0]!.get('a').attributes('href')).toContain(`/student/workspaces/${ASSIGNMENT}`)
+    expect(rows[1]!.text()).toContain('本机上报')
+    expect(rows[1]!.get('a').attributes('href')).toContain(`/resource/${RESOURCE}`)
+    // 标题为空的对象只展示文案，不给出会失败的链接。
+    expect(rows[2]!.text()).toContain('对象已不可用')
+    expect(rows[2]!.find('a').exists()).toBe(false)
+    expect(section.text()).toContain('行为记录不代表掌握程度')
+    expect(scripted.requests.find(request => request.operationId === 'getMyActivity')?.path)
+      .toBe(`/api/v1/me/offerings/${OFFERING}/activity?limit=20`)
+  })
+
+  it('没有行为记录时只显示空状态，不渲染图表与明细', async () => {
+    wrapper = await openWith(myActivityFixture())
+    const section = wrapper.get('.sa-activity')
+    expect(section.text()).toContain('最近 14 天还没有学习行为')
+    expect(section.findAll('.ui-chart')).toHaveLength(0)
+    expect(section.find('.sa-recent').exists()).toBe(false)
+  })
+
+  it('本人行为读取失败只提示该区块，学习记录主体不受影响', async () => {
+    wrapper = await openWith(null)
+    const section = wrapper.get('.sa-activity')
+    expect(section.text()).toContain('暂时无法完成请求')
+    expect(section.find('.sa-stats').exists()).toBe(false)
+    expect(wrapper.find('.stats').exists()).toBe(true)
   })
 })
 

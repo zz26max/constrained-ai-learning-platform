@@ -344,6 +344,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/offerings/{offeringId}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * getMyActivity
+         * @description 权限：本班学生本人。请求约定：可选 `limit`（1..50，默认 20）只控制最近行为明细条数。结果约定：200 本人近 14 个 Asia/Shanghai 自然日逐日行为计数、区间汇总与最近行为明细；`date/from/to` 均为 Asia/Shanghai 自然日，按 `received_at` 分日，无事件的日期补零；明细按 `received_at` 倒序、只含本人事件且不受 14 天窗口限制，对象标题可空（已归档或删除）。统计 9 类：客户端四类、`workspace_saved`、`assignment_submitted`、`help_request_created`、`tutoring_completed` 与 `check_completed`；不计 `feedback_published`（教师动作）。客户端事件在同一标签页内同一对象只上报一次，计数是打开过的对象数而非次数，也不代表学习时长；超过保留期的客户端事件可能被清理。行为数据不作为成绩、排名或能力结论。业务规则以 DEVELOPMENT.md 为准。
+         */
+        get: operations["getMyActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/offerings/{offeringId}/messages/mark-read": {
         parameters: {
             query?: never;
@@ -2916,6 +2936,119 @@ export interface components {
             days: components["schemas"]["ActivityDayDTO"][];
             totals: components["schemas"]["ActivityTotalsDTO"];
         };
+        MyActivityDayDTO: {
+            /**
+             * Format: date
+             * @description Asia/Shanghai 自然日。
+             */
+            date: string;
+            chapterOpenedCount: number;
+            resourceOpenedCount: number;
+            editorOpenedCount: number;
+            previewOpenedCount: number;
+            workspaceSavedCount: number;
+            assignmentSubmittedCount: number;
+            helpRequestCreatedCount: number;
+            tutoringCompletedCount: number;
+            /** @description 本人判题完成次数；教师活动看板不统计该类。 */
+            checkCompletedCount: number;
+        };
+        MyActivityTotalsDTO: {
+            chapterOpenedCount: number;
+            resourceOpenedCount: number;
+            editorOpenedCount: number;
+            previewOpenedCount: number;
+            workspaceSavedCount: number;
+            assignmentSubmittedCount: number;
+            helpRequestCreatedCount: number;
+            tutoringCompletedCount: number;
+            checkCompletedCount: number;
+        };
+        MyActivityEventDTO: {
+            id: components["schemas"]["UUID"];
+            /** @enum {string} */
+            type: "chapter_opened" | "resource_opened" | "editor_opened" | "preview_opened" | "workspace_saved" | "assignment_submitted" | "help_request_created" | "tutoring_completed" | "check_completed";
+            /**
+             * @description client 为本机上报，server 与 checker 为平台记录。
+             * @enum {string}
+             */
+            source: "client" | "server" | "checker";
+            receivedAt: components["schemas"]["Timestamp"];
+            chapterId: components["schemas"]["UUID"] | null;
+            chapterTitle: string | null;
+            assignmentId: components["schemas"]["UUID"] | null;
+            assignmentTitle: string | null;
+            resourceId: components["schemas"]["UUID"] | null;
+            resourceTitle: string | null;
+        };
+        /**
+         * @example {
+         *       "offeringId": "00000000-0000-4000-8000-000000000001",
+         *       "from": "2026-10-18",
+         *       "to": "2026-10-31",
+         *       "days": [
+         *         {
+         *           "date": "2026-10-31",
+         *           "chapterOpenedCount": 2,
+         *           "resourceOpenedCount": 1,
+         *           "editorOpenedCount": 1,
+         *           "previewOpenedCount": 1,
+         *           "workspaceSavedCount": 3,
+         *           "assignmentSubmittedCount": 1,
+         *           "helpRequestCreatedCount": 0,
+         *           "tutoringCompletedCount": 1,
+         *           "checkCompletedCount": 2
+         *         }
+         *       ],
+         *       "totals": {
+         *         "chapterOpenedCount": 2,
+         *         "resourceOpenedCount": 1,
+         *         "editorOpenedCount": 1,
+         *         "previewOpenedCount": 1,
+         *         "workspaceSavedCount": 3,
+         *         "assignmentSubmittedCount": 1,
+         *         "helpRequestCreatedCount": 0,
+         *         "tutoringCompletedCount": 1,
+         *         "checkCompletedCount": 2
+         *       },
+         *       "recentEvents": [
+         *         {
+         *           "id": "00000000-0000-4000-8000-0000000000d1",
+         *           "type": "assignment_submitted",
+         *           "source": "server",
+         *           "receivedAt": "2026-10-31T09:12:00Z",
+         *           "chapterId": "00000000-0000-4000-8000-0000000000b1",
+         *           "chapterTitle": "弹性布局",
+         *           "assignmentId": "00000000-0000-4000-8000-0000000000a1",
+         *           "assignmentTitle": "卡片布局练习",
+         *           "resourceId": null,
+         *           "resourceTitle": null
+         *         },
+         *         {
+         *           "id": "00000000-0000-4000-8000-0000000000d2",
+         *           "type": "resource_opened",
+         *           "source": "client",
+         *           "receivedAt": "2026-10-31T08:30:00Z",
+         *           "chapterId": "00000000-0000-4000-8000-0000000000b1",
+         *           "chapterTitle": "弹性布局",
+         *           "assignmentId": null,
+         *           "assignmentTitle": null,
+         *           "resourceId": "00000000-0000-4000-8000-0000000000e1",
+         *           "resourceTitle": "弹性布局讲义"
+         *         }
+         *       ]
+         *     }
+         */
+        MyActivityDTO: {
+            offeringId: components["schemas"]["UUID"];
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            days: components["schemas"]["MyActivityDayDTO"][];
+            totals: components["schemas"]["MyActivityTotalsDTO"];
+            recentEvents: components["schemas"]["MyActivityEventDTO"][];
+        };
         KnowledgeStateDistributionDTO: {
             basicallyMastered: number;
             needsPractice: number;
@@ -5138,6 +5271,10 @@ export interface components {
             data: components["schemas"]["OfferingActivityDTO"];
             requestId: string;
         };
+        Response_getMyActivity: {
+            data: components["schemas"]["MyActivityDTO"];
+            requestId: string;
+        };
         Response_getOfferingKnowledgeMastery: {
             data: components["schemas"]["OfferingKnowledgeMasteryDTO"];
             requestId: string;
@@ -6433,6 +6570,17 @@ export interface components {
                 "application/json": components["schemas"]["Response_getOfferingActivity"];
             };
         };
+        /** @description 200 本人近 14 天逐日行为计数、区间汇总与最近行为明细；无事件日期补零，明细只含本人事件 */
+        getMyActivity_200: {
+            headers: {
+                "X-Request-ID": components["headers"]["XRequestID"];
+                "Cache-Control": components["headers"]["CacheControl"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Response_getMyActivity"];
+            };
+        };
         /** @description 200 班级知识点掌握分布；按 knowledge-v2 聚合，masteryRate 不是成绩 */
         getOfferingKnowledgeMastery_200: {
             headers: {
@@ -7308,6 +7456,32 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["getMyLearningRecords_200"];
+            400: components["responses"]["getCsrfToken_400"];
+            401: components["responses"]["logout_401"];
+            403: components["responses"]["getMe_403"];
+            404: components["responses"]["logout_404"];
+            406: components["responses"]["getCsrfToken_406"];
+            422: components["responses"]["getCsrfToken_422"];
+            500: components["responses"]["getCsrfToken_500"];
+            503: components["responses"]["getCsrfToken_503"];
+        };
+    };
+    getMyActivity: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: {
+                "X-Request-ID"?: string;
+            };
+            path: {
+                offeringId: components["schemas"]["UUID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["getMyActivity_200"];
             400: components["responses"]["getCsrfToken_400"];
             401: components["responses"]["logout_401"];
             403: components["responses"]["getMe_403"];

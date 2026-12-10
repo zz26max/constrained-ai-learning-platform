@@ -7,7 +7,7 @@ import ApiState from '../../../components/ApiState.vue'
 import { usePageQuery } from '../../courses/use-page-query'
 import { useAuthStore } from '../../../stores/auth'
 import { formatTime } from '../../courses/format'
-import UiChart from './UiChart.vue'
+import UiChart from '../../analytics/UiChart.vue'
 import KnowledgePracticeStudents from './KnowledgePracticeStudents.vue'
 import {
   ACTIVITY_FIELDS, DISTRIBUTION_FIELDS, MASTERY_LABELS, MASTERY_ORDER,

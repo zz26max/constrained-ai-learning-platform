@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { EChartsCoreOption, EChartsType } from 'echarts/core'
-import { prefersReducedMotion } from './presentation'
+import { prefersReducedMotion } from '../teacher/analytics/presentation'
 
 const props = withDefaults(defineProps<{
   option: EChartsCoreOption
