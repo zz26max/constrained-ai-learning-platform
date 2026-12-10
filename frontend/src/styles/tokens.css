@@ -38,6 +38,9 @@
   --subject-explore-soft: #f6f2ec;
   --subject-neutral: #475569;
   --subject-neutral-soft: #f1f5f9;
+  /* AI 内容专用色：刻意不用品牌蓝，避免与可点击元素混在一起 */
+  --ai: #4c527d;
+  --ai-soft: #f4f3f9;
   /* 知识点掌握度 */
   --mastery-1: #dbe3ef;
   --mastery-2: #93a8cc;

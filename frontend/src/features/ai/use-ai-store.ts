@@ -367,6 +367,21 @@ export const useAiStore = defineStore('ai', () => {
     }
   }
 
+  /** Silent re-read after a delivered reply or a server-side gate: keeps level and budget state current without the loading state. */
+  async function refreshCapabilities(): Promise<void> {
+    const current = context.value
+    const currentGeneration = generation
+    const currentScope = scopeKey.value
+    if (current === null || capabilities.value === null) return
+    try {
+      const result = await api.getCapabilities(current.scopeRef)
+      if (generation !== currentGeneration || scopeKey.value !== currentScope) return
+      capabilities.value = result.data
+    } catch {
+      // Keep the last known capabilities; the server still decides when sending.
+    }
+  }
+
   async function loadConversations(refreshActive = false): Promise<boolean> {
     const current = context.value
     const currentGeneration = generation
@@ -620,6 +635,7 @@ export const useAiStore = defineStore('ai', () => {
           : '回答已更新。')
       }
       if (conversationRef !== null && conversationRef === activeConversationRef.value) await refreshMessages()
+      await refreshCapabilities()
     } catch (cause) {
       if (controller.signal.aborted || generation !== currentGeneration || scopeKey.value !== currentScope || pollGeneration !== currentPoll) return
       stopPolling()
@@ -779,6 +795,7 @@ export const useAiStore = defineStore('ai', () => {
       }
       if (cause instanceof ApiError && ['ATTEMPT_REQUIRED', 'HINT_LIMIT_REACHED', 'VALIDATION_ERROR', 'RATE_LIMITED'].includes(cause.code ?? '')) {
         attemptRequired.value = cause.code === 'ATTEMPT_REQUIRED'
+        void refreshCapabilities()
         setError(cause)
         return false
       }
@@ -863,7 +880,7 @@ export const useAiStore = defineStore('ai', () => {
     unknownSend, unknownInFlight, recoveringUnknown, attemptRequired, citations, scopeKey, scopeLabel, enabled, historyAvailable, readOnly, unavailable,
     ready, activeConversation, requestPending, allowedActions, effectiveAction, activeDraft, hasDraft,
     configureStudentChat, registerPage, removePage, canChoosePage, useGeneralChat, usePageChat,
-    setContext, clearContext, openPanel, closePanel, toggleExpanded, loadCapabilities,
+    setContext, clearContext, openPanel, closePanel, toggleExpanded, loadCapabilities, refreshCapabilities,
     loadConversations, selectConversation, loadEarlierMessages, refreshMessages,
     createConversation, ensureDraft, setDraft, clearDraft, send, recoverUnknownSend,
     showCitation, closeCitations, resetSession, resumePending,

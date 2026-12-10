@@ -29,16 +29,37 @@ const animatedReplyWords = computed(() => new Map(store.messages
   })))
 const panel = ref<HTMLElement | null>(null)
 const historyMenu = ref<HTMLDetailsElement | null>(null)
-const contextMenu = ref<HTMLDetailsElement | null>(null)
 const citationTrigger = ref<HTMLElement | null>(null)
 const citationResourceId = computed(() => store.citations[0]?.resourceId ?? null)
-const attemptDetails = ref<HTMLDetailsElement | null>(null)
 const attemptInput = ref<HTMLTextAreaElement | null>(null)
+const attemptRevealed = ref(false)
 const draft = computed(() => store.ensureDraft())
 const action = computed(() => store.effectiveAction)
 const actionLabels: Record<AiAction, string> = {
   ask: '追问', concept: '解释概念', next_hint: '下一层提示', explain: '解释', plan: '规划', review: '复盘', interpret: '分析', suggest: '建议',
 }
+// Levels, the attempt gate and the daily budget are decided by the server; the panel only mirrors them.
+const maxHintLevel = computed(() => store.capabilities?.maxHintLevel ?? null)
+const hintLevels = computed(() => maxHintLevel.value === null ? [] : Array.from({ length: maxHintLevel.value }, (_, index) => index + 1))
+const highestHintLevel = computed(() => store.capabilities?.highestDeliveredHintLevel ?? null)
+const attemptGateLevel = computed(() => store.capabilities?.requireAttemptFromLevel ?? null)
+const quotaSpent = computed(() => store.capabilities?.hintQuotaExhausted === true)
+function targetLevel(item: AiAction): number | null {
+  if (highestHintLevel.value === null) return null
+  if (item === 'concept') return 1
+  if (item === 'next_hint') return highestHintLevel.value + 1
+  return item === 'ask' ? Math.max(1, highestHintLevel.value) : null
+}
+function levelSpent(item: AiAction): boolean {
+  const level = targetLevel(item)
+  return maxHintLevel.value !== null && level !== null && level > maxHintLevel.value
+}
+const attemptNeeded = computed(() => {
+  const level = action.value === null ? null : targetLevel(action.value)
+  return attemptGateLevel.value !== null && level !== null && level >= attemptGateLevel.value
+})
+const showAttempt = computed(() => store.context?.scopeRef.scopeType === 'assignmentWork'
+  && (attemptNeeded.value || attemptRevealed.value || draft.value.attempt.trim() !== '' || draft.value.includeWorkspace))
 const conversationLabel = (item: { conversationRef: string; createdAt: string; status: string }): string =>
   `${formatTime(item.createdAt)} · ${item.status === 'closed' ? '已关闭' : '进行中'} · ${item.conversationRef.slice(-6)}`
 const pendingInAnotherConversation = computed(() => store.followedRequest?.conversationRef !== null
@@ -46,7 +67,8 @@ const pendingInAnotherConversation = computed(() => store.followedRequest?.conve
   && store.followedRequest.conversationRef !== store.activeConversationRef)
 const canSend = computed(() => store.enabled && action.value !== null && !store.sending && !store.requestPending && !store.unknownSend
   && !store.creatingConversation && !store.loadingCapabilities && !store.loadingConversations && !store.loadingMessages
-  && !store.threadError && store.activeConversation?.status !== 'closed'
+  && !store.threadError && store.activeConversation?.status !== 'closed' && !quotaSpent.value
+  && (action.value === null || !levelSpent(action.value))
   && (action.value !== 'ask' || draft.value.message.trim() !== ''))
 const editingBlocked = computed(() => store.creatingConversation || store.loadingConversations || store.loadingMessages || store.threadError)
 const sendLabel = computed(() => store.sending ? '发送中…' : store.requestPending ? '等待回复…' : '发送')
@@ -54,14 +76,12 @@ const canCreate = computed(() => store.enabled && !store.creatingConversation &&
 
 function closeMenus(): void {
   if (historyMenu.value) historyMenu.value.open = false
-  if (contextMenu.value) contextMenu.value.open = false
 }
 
 function onPanelClick(event: MouseEvent): void {
   if (!(event.target instanceof Node)) return
-  for (const menu of [historyMenu.value, contextMenu.value]) {
-    if (menu?.open && !menu.contains(event.target)) menu.open = false
-  }
+  const menu = historyMenu.value
+  if (menu?.open && !menu.contains(event.target)) menu.open = false
 }
 
 async function selectHistory(conversationRef: string): Promise<void> {
@@ -85,7 +105,7 @@ function leaveForPage(): void {
 function chooseAction(next: AiAction): void {
   if (editingBlocked.value || !store.allowedActions.includes(next)) return
   const teacherAnalytics = store.context?.scopeRef.scopeType === 'teacherOfferingAnalytics'
-  const preset = next === 'concept' ? '请解释当前作业涉及的核心概念。' : next === 'next_hint' ? '请给我下一层提示，不要直接给出完整答案。' : next === 'explain' ? '请解释当前学习内容中的核心概念。' : next === 'plan' ? '请根据当前课程与待办建议今天的学习顺序。' : next === 'review' ? '请根据这份评价的文字反馈，建议一个复习和自查步骤。' : next === 'interpret' ? (teacherAnalytics ? '请解释班级可用聚合摘要并建议课堂检查方向。' : '请解释平台当前的知识点状态和证据时效。') : next === 'suggest' ? (teacherAnalytics ? '请根据班级聚合摘要建议一个课堂复习活动。' : '请根据平台已有复习建议，给我一个可执行的自查步骤。') : ''
+  const preset = next === 'concept' ? '请解释当前作业涉及的核心概念。' : next === 'next_hint' ? '请给我下一层提示。' : next === 'explain' ? '请解释当前学习内容中的核心概念。' : next === 'plan' ? '请根据当前课程与待办建议今天的学习顺序。' : next === 'review' ? '请根据这份评价的文字反馈，建议一个复习和自查步骤。' : next === 'interpret' ? (teacherAnalytics ? '请解释班级可用聚合摘要并建议课堂检查方向。' : '请解释平台当前的知识点状态和证据时效。') : next === 'suggest' ? (teacherAnalytics ? '请根据班级聚合摘要建议一个课堂复习活动。' : '请根据平台已有复习建议，给我一个可执行的自查步骤。') : ''
   store.setDraft({ action: next, message: draft.value.message.trim() === '' ? preset : draft.value.message })
   messageInput.value?.focus()
 }
@@ -104,10 +124,25 @@ async function resumeEditing(): Promise<void> {
   store.context?.workspace?.resumeEditing()
 }
 
+function revealAttempt(): void {
+  attemptRevealed.value = true
+  void nextTick(() => attemptInput.value?.focus())
+}
+
+function onSend(): void {
+  if (!canSend.value) return
+  // The gate is felt, not announced: reveal the attempt field and give it focus instead of sending.
+  if (attemptNeeded.value && draft.value.attempt.trim() === '') {
+    revealAttempt()
+    return
+  }
+  void store.send()
+}
+
 function onKeydown(event: KeyboardEvent): void {
   if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
     event.preventDefault()
-    if (canSend.value) void store.send()
+    onSend()
   }
 }
 
@@ -205,8 +240,8 @@ watch([() => store.activeConversationRef, () => store.messages, () => store.requ
   })
 watch(() => store.attemptRequired, async required => {
   if (!required) return
+  attemptRevealed.value = true
   await nextTick()
-  if (attemptDetails.value) attemptDetails.value.open = true
   attemptInput.value?.focus()
 })
 watch(() => store.open, async value => {
@@ -242,25 +277,15 @@ onBeforeUnmount(() => {
             </div>
           </details>
           <button v-if="store.ready && store.enabled" class="ai-header-button ai-new-chat" type="button" aria-label="新对话" title="新对话" :disabled="!canCreate" @click="startConversation"><AppIcon name="plus" :size="20" /><span>新对话</span></button>
-          <details ref="contextMenu" class="ai-header-menu" data-ai-menu>
-            <summary class="ai-header-button ai-info-button" title="对话说明" aria-label="对话说明"><AppIcon name="help" :size="20" /></summary>
-            <div class="ai-header-popover ai-context-popover">
-              <h3>当前对话范围</h3>
-              <p>{{ store.context?.description ?? '基于当前页面和你提供的尝试给出引导，不代替你完成作业。' }}</p>
-              <p v-if="store.capabilities">{{ store.capabilities.boundaryText }}</p>
-            </div>
-          </details>
           <button v-if="expandable" class="ai-header-button ai-expand" type="button" :aria-label="fullscreen ? '退出全屏' : '全屏聊天'" :title="fullscreen ? '退出全屏' : '全屏聊天'" :aria-pressed="fullscreen" @click="closeMenus(); store.toggleExpanded()"><AppIcon :name="fullscreen ? 'shrink' : 'expand'" :size="20" /><span>{{ fullscreen ? '收起' : '全屏' }}</span></button>
         </div>
       </template>
       <UiButton v-else variant="quiet" aria-label="关闭学习助手" @click="store.closePanel(); emit('close')"><AppIcon name="close" :size="18" /></UiButton>
     </header>
 
-    <div v-if="!modern" class="ai-scope-note">
-      <p>{{ store.context?.description ?? '基于当前页面和你提供的尝试给出引导，不代替你完成作业。' }}</p>
-      <button v-if="store.canChoosePage && store.context?.scopeRef.scopeType === 'studentChat'" type="button" class="button secondary" @click="store.usePageChat">结合当前页面</button>
-      <button v-else-if="store.canChoosePage" type="button" class="button secondary" @click="store.useGeneralChat">回到通用对话</button>
-      <span v-if="store.capabilities" class="ai-boundary">{{ store.capabilities.boundaryText }}</span>
+    <div v-if="!modern && store.canChoosePage" class="ai-scope-note">
+      <button v-if="store.context?.scopeRef.scopeType === 'studentChat'" type="button" class="button secondary" @click="store.usePageChat">结合当前页面</button>
+      <button v-else type="button" class="button secondary" @click="store.useGeneralChat">回到通用对话</button>
     </div>
 
     <div v-if="store.loadingCapabilities || store.loadingConversations" class="ai-state" role="status"><span class="ai-loading-dot" aria-hidden="true"></span>正在读取当前场景…</div>
@@ -306,7 +331,6 @@ onBeforeUnmount(() => {
               <span class="ai-bubble-fill" aria-hidden="true"></span>
               <p v-if="message.content !== null" class="ai-message-content"><template v-if="animatedReplyWords.has(message.id)"><span v-for="(word, index) in animatedReplyWords.get(message.id)" :key="index" class="ai-reply-word" :style="{ '--ai-word-delay': `${index * 14}ms` }">{{ word }}</span></template><template v-else>{{ message.content }}</template></p>
               <p v-else class="ai-message-unavailable">这条消息的内容已超过保留期限，无法恢复。</p>
-              <span v-if="message.mode" class="ai-message-tag">{{ message.mode === 'fallback' ? '引导' : message.mode === 'debug_hint' ? `提示 ${message.hintLevel ?? ''}`.trim() : '概念引导' }}</span>
               <ul v-if="message.citations.length" class="ai-citations" aria-label="引用讲义"><li v-for="citation in message.citations" :key="citation.resourceId"><button type="button" @click="openCitation(citation, $event)">{{ citation.title }}<AppIcon name="arrowRight" :size="13" /></button></li></ul>
             </div>
           </li>
@@ -314,12 +338,21 @@ onBeforeUnmount(() => {
         <div v-if="store.requestPending" class="ai-pending" role="status"><span class="ai-loading-dot" aria-hidden="true"></span><div><b>{{ store.pendingRequest?.status === 'running' ? '正在整理引导' : '请求已接收，等待处理' }}</b><p>{{ pendingInAnotherConversation ? '该请求属于另一会话，回复不会写入当前对话。' : store.polling ? '可以留在此页，回复会自动更新。' : '等待重新读取回复状态。' }}</p></div></div>
       </div>
 
-      <div v-if="!store.readOnly && store.enabled" class="ai-composer">
-        <div v-if="store.allowedActions.length > 1" class="ai-quick-actions" aria-label="推荐动作"><UiButton v-for="item in store.allowedActions" :key="item" :variant="action === item ? 'primary' : 'quiet'" :disabled="editingBlocked || store.sending || store.requestPending" :aria-pressed="action === item" @click="chooseAction(item)">{{ actionLabels[item] }}</UiButton></div>
+      <div v-if="!store.readOnly && store.enabled" class="ai-composer" :class="{ 'is-spent': quotaSpent }">
         <label class="ai-input-label" for="ai-message-input">{{ action === 'next_hint' ? '想提示哪一步？' : action === 'concept' ? '想弄懂什么？' : '你的问题' }}</label>
-        <textarea id="ai-message-input" ref="messageInput" :value="draft.message" maxlength="4000" :rows="modern ? 2 : 3" :disabled="editingBlocked || store.sending || store.requestPending || store.unknownSend" :placeholder="modern ? '有什么想问的？' : '例如：为什么我的循环在这里多执行了一次？'" @input="store.setDraft({ message: ($event.target as HTMLTextAreaElement).value })" @keydown="onKeydown"></textarea>
-        <details v-if="store.context?.scopeRef.scopeType === 'assignmentWork'" ref="attemptDetails" class="ai-attempt"><summary>补充实际尝试（按辅导要求填写）</summary><div class="ai-attempt-body"><label for="ai-attempt-input">你尝试过什么，卡在哪里</label><textarea id="ai-attempt-input" ref="attemptInput" :value="draft.attempt" maxlength="8000" rows="3" placeholder="写下你的思路、报错或已尝试的修改。" :disabled="editingBlocked || store.sending || store.unknownSend" @input="store.setDraft({ attempt: ($event.target as HTMLTextAreaElement).value })"></textarea><template v-if="store.context.workspace"><button class="ai-text-button" type="button" :disabled="editingBlocked || store.sending || store.unknownSend" @click="insertSelection">插入编辑器中的选中内容</button><label class="ai-checkbox"><input :checked="draft.includeWorkspace" type="checkbox" :disabled="editingBlocked || store.sending || store.unknownSend" @change="store.setDraft({ includeWorkspace: ($event.target as HTMLInputElement).checked })">附上已保存的工作区版本</label></template></div></details>
-        <div class="ai-composer-footer"><span>{{ draft.message.length }}/4000</span><UiButton variant="primary" :disabled="!canSend || store.creatingConversation" :aria-label="sendLabel" @click="store.send"><AppIcon v-if="modern" name="arrowRight" :size="21" /><span :class="{ 'sr-only': modern }">{{ sendLabel }}</span></UiButton></div>
+        <textarea id="ai-message-input" ref="messageInput" :value="draft.message" maxlength="4000" :rows="modern ? 2 : 3" :disabled="editingBlocked || store.sending || store.requestPending || store.unknownSend || quotaSpent" :placeholder="modern ? '有什么想问的？' : '例如：为什么我的循环在这里多执行了一次？'" @input="store.setDraft({ message: ($event.target as HTMLTextAreaElement).value })" @keydown="onKeydown"></textarea>
+        <div v-if="store.allowedActions.length > 1" class="ai-action-seg" role="group" aria-label="提问方式">
+          <button v-for="item in store.allowedActions" :key="item" type="button" :aria-pressed="action === item" :aria-label="item === 'next_hint' && hintLevels.length > 0 ? `${actionLabels[item]}，已用 ${highestHintLevel ?? 0} 层，共 ${hintLevels.length} 层${levelSpent(item) ? '，这一项已用完' : ''}` : undefined" :disabled="editingBlocked || store.sending || store.requestPending || quotaSpent || levelSpent(item)" @click="chooseAction(item)">{{ actionLabels[item] }}<span v-if="item === 'next_hint' && hintLevels.length > 0" class="ai-level-dots" aria-hidden="true"><i v-for="level in hintLevels" :key="level" :class="{ 'is-on': level <= (highestHintLevel ?? 0) }"></i></span></button>
+        </div>
+        <div v-if="store.context?.workspace" class="ai-workspace-tools">
+          <button class="ai-text-button" type="button" :disabled="editingBlocked || store.sending || store.unknownSend || quotaSpent" @click="insertSelection">插入编辑器中的选中内容</button>
+          <label class="ai-checkbox"><input :checked="draft.includeWorkspace" type="checkbox" :disabled="editingBlocked || store.sending || store.unknownSend || quotaSpent" @change="store.setDraft({ includeWorkspace: ($event.target as HTMLInputElement).checked })">附上已保存的工作区版本</label>
+        </div>
+        <button v-if="!showAttempt && store.context?.scopeRef.scopeType === 'assignmentWork'" class="ai-text-button ai-attempt-toggle" type="button" :disabled="editingBlocked || store.sending || store.unknownSend || quotaSpent" @click="revealAttempt">补充你的尝试</button>
+        <div v-if="showAttempt" class="ai-attempt-inline">
+          <textarea id="ai-attempt-input" ref="attemptInput" aria-label="你尝试过什么，卡在哪里" :value="draft.attempt" maxlength="8000" rows="2" placeholder="你试过什么？卡在哪一步？" :disabled="editingBlocked || store.sending || store.unknownSend || quotaSpent" @input="store.setDraft({ attempt: ($event.target as HTMLTextAreaElement).value })"></textarea>
+        </div>
+        <div class="ai-composer-footer"><span>{{ draft.message.length }}/4000</span><UiButton variant="primary" :disabled="!canSend || store.creatingConversation" :aria-label="sendLabel" @click="onSend"><AppIcon v-if="modern" name="arrowRight" :size="21" /><span :class="{ 'sr-only': modern }">{{ sendLabel }}</span></UiButton></div>
         <button v-if="store.context?.workspace" class="ai-resume-link" type="button" @click="resumeEditing">返回工作区继续编辑<AppIcon name="arrowRight" :size="14" /></button>
       </div>
       <p v-else-if="store.readOnly" class="ai-composer-closed">新消息已暂停发送。</p>

@@ -26,6 +26,7 @@ const context = (objectId = ASSIGNMENT): AiPageContext => ({
 const capabilities = (enabled = true, historyAvailable = true) => ({
   scopeRef: scope(), enabled, historyAvailable, allowedActions: ['ask', 'concept', 'next_hint'] as const,
   maxHintLevel: 3, boundaryText: '引导模式',
+  highestDeliveredHintLevel: 0, requireAttemptFromLevel: 2, hintQuotaExhausted: false,
 })
 const conversation = (objectId = ASSIGNMENT, pendingRequestRef: string | null = null) => ({
   conversationRef: objectId === ASSIGNMENT ? CONVERSATION : `legacy:${OTHER_ASSIGNMENT}`,
@@ -175,17 +176,70 @@ describe('能力驱动的助手行为', () => {
       ? failEnvelope(422, 'ATTEMPT_REQUIRED', {}, 'req-attempt') : normalResponse(request))
     await activate()
     wrapper = mount(AiAssistantPanel, { global: { stubs: { RouterLink: true } } })
-    expect(wrapper.find('.ai-attempt textarea').exists()).toBe(true)
-    expect(wrapper.find('.ai-attempt input[type="checkbox"]').exists()).toBe(false)
+    expect(wrapper.find('.ai-attempt-inline textarea').exists()).toBe(false)
+    expect(wrapper.find('.ai-workspace-tools').exists()).toBe(false)
     store.setDraft({ action: 'next_hint', message: '下一层提示' })
     expect(await store.send()).toBe(false)
     await flushPromises()
     expect(store.attemptRequired).toBe(true)
-    expect(wrapper.get<HTMLDetailsElement>('.ai-attempt').element.open).toBe(true)
-    await wrapper.get('.ai-attempt textarea').setValue('已检查前一层建议')
+    expect(wrapper.find('.ai-attempt-inline textarea').exists()).toBe(true)
+    await wrapper.get('.ai-attempt-inline textarea').setValue('已检查前一层建议')
     expect(await store.send()).toBe(true)
     const sent = scripted.requests.filter(item => item.operationId === 'sendAiMessage')
     expect(JSON.parse(sent[1]!.body!)).toMatchObject({ action: 'next_hint', studentAttempt: '已检查前一层建议', workspaceRevision: null })
+  })
+
+  it('层级达到门槛时尝试输入随点阵出现，发送被拦下并把焦点交给它', async () => {
+    scripted.setHandler(request => request.operationId === 'getAiCapabilities'
+      ? okEnvelope({ ...capabilities(), highestDeliveredHintLevel: 1, requireAttemptFromLevel: 2 }) : normalResponse(request))
+    await activate()
+    wrapper = mount(AiAssistantPanel, { attachTo: document.body, global: { stubs: { RouterLink: true } } })
+    const hint = () => wrapper!.findAll('.ai-action-seg button').find(button => button.text() === '下一层提示')!
+    expect(wrapper.findAll('.ai-level-dots i.is-on')).toHaveLength(1)
+    expect(hint().attributes('aria-label')).toContain('已用 1 层，共 3 层')
+    expect(wrapper.find('.ai-attempt-inline textarea').exists()).toBe(false)
+    await hint().trigger('click')
+    expect(wrapper.find('.ai-attempt-inline textarea').exists()).toBe(true)
+    await wrapper.findAll('.ai-composer button').find(button => button.text() === '发送')!.trigger('click')
+    await flushPromises()
+    expect(scripted.requests.filter(item => item.operationId === 'sendAiMessage')).toHaveLength(0)
+    expect(document.activeElement).toBe(wrapper.get('#ai-attempt-input').element)
+  })
+
+  it('层级用尽时该动作置灰且不可发送', async () => {
+    scripted.setHandler(request => request.operationId === 'getAiCapabilities'
+      ? okEnvelope({ ...capabilities(), highestDeliveredHintLevel: 3 }) : normalResponse(request))
+    await activate()
+    wrapper = mount(AiAssistantPanel, { global: { stubs: { RouterLink: true } } })
+    const hint = wrapper.findAll('.ai-action-seg button').find(button => button.text() === '下一层提示')!
+    expect(wrapper.findAll('.ai-level-dots i.is-on')).toHaveLength(3)
+    expect(hint.attributes('disabled')).toBeDefined()
+    expect(hint.attributes('aria-label')).toContain('这一项已用完')
+    store.setDraft({ action: 'next_hint', message: '下一层提示' })
+    await wrapper.findAll('.ai-composer button').find(button => button.text() === '发送')!.trigger('click')
+    await flushPromises()
+    expect(scripted.requests.filter(item => item.operationId === 'sendAiMessage')).toHaveLength(0)
+  })
+
+  it('未达门槛时仍可自愿展开尝试输入', async () => {
+    await activate()
+    wrapper = mount(AiAssistantPanel, { global: { stubs: { RouterLink: true } } })
+    expect(wrapper.find('.ai-attempt-inline textarea').exists()).toBe(false)
+    await wrapper.get('.ai-attempt-toggle').trigger('click')
+    expect(wrapper.find('.ai-attempt-inline textarea').exists()).toBe(true)
+  })
+
+  it('当日额度用尽时输入区整体置灰且不可发送', async () => {
+    scripted.setHandler(request => request.operationId === 'getAiCapabilities'
+      ? okEnvelope({ ...capabilities(), hintQuotaExhausted: true }) : normalResponse(request))
+    await activate()
+    wrapper = mount(AiAssistantPanel, { global: { stubs: { RouterLink: true } } })
+    expect(wrapper.find('.ai-composer.is-spent').exists()).toBe(true)
+    expect(wrapper.find('#ai-message-input').attributes('disabled')).toBeDefined()
+    store.setDraft({ action: 'ask', message: '还能问吗？' })
+    await wrapper.findAll('.ai-composer button').find(button => button.text() === '发送')!.trigger('click')
+    await flushPromises()
+    expect(scripted.requests.filter(item => item.operationId === 'sendAiMessage')).toHaveLength(0)
   })
 
   it('策略单一动作及策略刷新后发送实际有效动作，不发送隐藏的 ask', async () => {
@@ -224,8 +278,8 @@ describe('能力驱动的助手行为', () => {
     })
     await activate({ scopeRef: courseScope, title: '课程章节', citationOfferingId: OFFERING })
     wrapper = mount(AiAssistantPanel, { global: { stubs: { RouterLink: true } } })
-    expect(wrapper.find('.ai-attempt').exists()).toBe(false)
-    const explain = wrapper.findAll('.ai-quick-actions button').find(button => button.text() === '解释')
+    expect(wrapper.find('.ai-attempt-inline').exists()).toBe(false)
+    const explain = wrapper.findAll('.ai-action-seg button').find(button => button.text() === '解释')
     expect(explain).toBeDefined()
     await explain!.trigger('click')
     expect(store.activeDraft?.message).toContain('核心概念')
@@ -248,8 +302,8 @@ describe('能力驱动的助手行为', () => {
     })
     await activate({ scopeRef: homeScope, title: '学习首页' })
     wrapper = mount(AiAssistantPanel, { global: { stubs: { RouterLink: true } } })
-    expect(wrapper.find('.ai-attempt').exists()).toBe(false)
-    const plan = wrapper.findAll('.ai-quick-actions button').find(button => button.text() === '规划')
+    expect(wrapper.find('.ai-attempt-inline').exists()).toBe(false)
+    const plan = wrapper.findAll('.ai-action-seg button').find(button => button.text() === '规划')
     expect(plan).toBeDefined()
     await plan!.trigger('click')
     expect(store.activeDraft?.message).toContain('学习顺序')
@@ -276,8 +330,8 @@ describe('能力驱动的助手行为', () => {
     })
     await activate({ scopeRef: reviewScope, title: '教师评价复盘' })
     wrapper = mount(AiAssistantPanel, { global: { stubs: { RouterLink: true } } })
-    expect(wrapper.find('.ai-attempt').exists()).toBe(false)
-    const action = wrapper.findAll('.ai-quick-actions button').find(button => button.text() === '复盘')
+    expect(wrapper.find('.ai-attempt-inline').exists()).toBe(false)
+    const action = wrapper.findAll('.ai-action-seg button').find(button => button.text() === '复盘')
     expect(action).toBeDefined()
     await action!.trigger('click')
     expect(store.activeDraft?.message).toContain('文字反馈')
@@ -304,9 +358,9 @@ describe('能力驱动的助手行为', () => {
     })
     await activate({ scopeRef: recordsScope, title: '学习记录总览' })
     wrapper = mount(AiAssistantPanel, { global: { stubs: { RouterLink: true } } })
-    expect(wrapper.find('.ai-attempt').exists()).toBe(false)
-    const interpret = wrapper.findAll('.ai-quick-actions button').find(button => button.text() === '分析')
-    const suggest = wrapper.findAll('.ai-quick-actions button').find(button => button.text() === '建议')
+    expect(wrapper.find('.ai-attempt-inline').exists()).toBe(false)
+    const interpret = wrapper.findAll('.ai-action-seg button').find(button => button.text() === '分析')
+    const suggest = wrapper.findAll('.ai-action-seg button').find(button => button.text() === '建议')
     expect(interpret).toBeDefined(); expect(suggest).toBeDefined()
     await interpret!.trigger('click')
     expect(store.activeDraft?.message).toContain('证据时效')
@@ -336,11 +390,11 @@ describe('能力驱动的助手行为', () => {
     })
     await activate({ scopeRef: teacherScope, title: '教师分析' })
     wrapper = mount(AiAssistantPanel, { global: { stubs: { RouterLink: true } } })
-    expect(wrapper.find('.ai-attempt').exists()).toBe(false)
-    await wrapper.findAll('.ai-quick-actions button').find(button => button.text() === '分析')!.trigger('click')
+    expect(wrapper.find('.ai-attempt-inline').exists()).toBe(false)
+    await wrapper.findAll('.ai-action-seg button').find(button => button.text() === '分析')!.trigger('click')
     expect(store.activeDraft?.message).toContain('班级可用聚合摘要')
     store.setDraft({ message: '' })
-    await wrapper.findAll('.ai-quick-actions button').find(button => button.text() === '建议')!.trigger('click')
+    await wrapper.findAll('.ai-action-seg button').find(button => button.text() === '建议')!.trigger('click')
     expect(store.activeDraft?.message).toContain('课堂复习活动')
     expect(await store.send()).toBe(true)
     const sent = scripted.requests.find(item => item.operationId === 'sendAiMessage')!
@@ -369,7 +423,7 @@ describe('能力驱动的助手行为', () => {
     await activate({ scopeRef: recordsScope, title: '学习记录总览' })
     wrapper = mount(AiAssistantPanel, { global: { stubs: { RouterLink: true } } })
     expect(store.threadError).toBe(true)
-    const suggestion = () => wrapper!.findAll('.ai-quick-actions button').find(button => button.text() === '建议')!
+    const suggestion = () => wrapper!.findAll('.ai-action-seg button').find(button => button.text() === '建议')!
     expect(wrapper.find('#ai-message-input').attributes('disabled')).toBeDefined()
     const creating = store.createConversation()
     await flushPromises()

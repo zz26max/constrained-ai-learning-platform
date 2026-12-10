@@ -96,6 +96,10 @@ export const aiHandlers: Record<string, MockHandler> = {
       historyAvailable: general || open || historical,
       allowedActions: open ? ['ask', 'concept', 'next_hint'] : general ? ['ask'] : [],
       maxHintLevel: open ? 3 : null,
+      // The seeded conversation already delivered one hint; mock replies never go deeper than level 1.
+      highestDeliveredHintLevel: open ? 1 : null,
+      requireAttemptFromLevel: open ? 2 : null,
+      hintQuotaExhausted: open ? false : null,
       boundaryText: open
         ? '引导模式：只解释概念、指出排查方向并提出引导问题，不提供完整可提交实现。'
         : general ? '只使用你输入的问题和本次对话记录。' : historical ? '当前场景仅提供历史记录，不生成新的回答。' : '当前场景尚未开放 AI 辅导。',

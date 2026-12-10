@@ -100,7 +100,7 @@
 .student-release .student-tasks .task-toolbar>.ui-select:nth-child(2) {width:172px}
 .student-release .student-tasks .task-hint {margin:8px 0 0}
 .student-release .student-tasks section.task-table {padding:0;background:none;border:0;border-radius:0;box-shadow:none}
-.student-release .student-tasks .task-table-row {display:grid;grid-template-columns:118px minmax(0,1fr) 200px auto;gap:24px;align-items:center;margin:0 -12px;padding:18px 12px;border-bottom:1px solid var(--sr-line);color:var(--sr-ink)}
+.student-release .student-tasks .task-table-row {display:grid;grid-template-columns:118px minmax(0,560px) 200px auto;gap:24px;align-items:center;margin:0 -12px;padding:18px 12px;border-bottom:1px solid var(--sr-line);color:var(--sr-ink)}
 .student-release .student-tasks .task-table-row:hover {background:var(--sr-sunken)}
 .student-release .student-tasks .t-due {display:grid;gap:1px;min-width:0;font-variant-numeric:tabular-nums}
 .student-release .student-tasks .t-due b {font-size:14px;font-weight:600;color:var(--sr-ink)}
