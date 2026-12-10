@@ -295,8 +295,6 @@ onBeforeUnmount(() => {
       <div class="ai-state ai-empty">
         <span class="ai-empty-mark"><AppIcon name="spark" :size="22" /></span>
         <h3>当前场景尚未开放</h3>
-        <p>{{ store.context?.description ?? '这里暂不支持 AI 对话。' }}</p>
-        <p class="ai-muted">不会生成示例回答，也不会发送你的内容。</p>
       </div>
     </template>
 

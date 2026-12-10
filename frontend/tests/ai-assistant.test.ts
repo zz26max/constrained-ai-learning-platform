@@ -149,6 +149,16 @@ describe('能力驱动的助手行为', () => {
     expect(scripted.requests.map(item => item.operationId)).toEqual(['getAiCapabilities'])
   })
 
+  it('未开放场景只说明状态，不展示场景说明与限制文字', async () => {
+    scripted.setHandler(request => request.operationId === 'getAiCapabilities'
+      ? okEnvelope(capabilities(false, false)) : normalResponse(request))
+    await activate({ ...context(), description: '基于作业要求和你的实际尝试给出引导，不直接生成可提交答案。' })
+    wrapper = mount(AiAssistantPanel, { global: { stubs: { RouterLink: true } } })
+    expect(wrapper.get('.ai-empty h3').text()).toBe('当前场景尚未开放')
+    expect(wrapper.find('.ai-empty p').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('不直接生成可提交答案')
+  })
+
   it('关闭新消息时保留只读历史且不渲染输入区', async () => {
     scripted.setHandler(request => request.operationId === 'getAiCapabilities'
       ? okEnvelope(capabilities(false, true)) : normalResponse(request))

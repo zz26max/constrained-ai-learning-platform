@@ -62,8 +62,6 @@ html:has(.ai-fullscreen-open) { overflow: hidden; scrollbar-gutter: auto; }
 .ai-empty { flex: 1; flex-direction: column; align-self: stretch; text-align: center; }
 .ai-empty-mark { display: grid; place-items: center; width: 48px; height: 48px; border: 1px solid var(--line); border-radius: 50%; color: var(--accent); }
 .ai-empty h3 { margin: 14px 0 6px; font-size: 16px; }
-.ai-empty p { max-width: 300px; margin: 4px 0; line-height: 1.7; }
-.ai-empty .ai-muted { color: var(--muted); font-size: 12px; }
 .ai-inline-error { padding: var(--space-4); color: var(--red); font-size: var(--fs-meta); }
 .ai-inline-error p { margin: 0 0 12px; line-height: 1.6; }
 .ai-conversation-bar { display: flex; flex: 0 0 auto; align-items: center; gap: var(--space-2); padding: 10px var(--space-4); border-bottom: 1px solid var(--line); }
