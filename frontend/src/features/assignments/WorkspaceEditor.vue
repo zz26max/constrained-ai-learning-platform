@@ -469,6 +469,18 @@ onBeforeUnmount(() => {
         <span v-else-if="saveState.lastSavedRevision > 0">r{{ saveState.lastSavedRevision }}</span>
       </span>
       <div class="ws-head-actions">
+        <UiButton
+          v-if="query.status.value === 'success' && query.data.value"
+          class="ws-problem-toggle"
+          variant="secondary"
+          :aria-expanded="problemVisible"
+          aria-controls="workspace-problem"
+          :aria-label="problemVisible ? '收起题目' : '展开题目'"
+          @click="problemVisible = !problemVisible"
+        >
+          <AppIcon :name="problemVisible ? 'panelLeftClose' : 'panelLeftOpen'" :size="17" />
+          <span>题目</span>
+        </UiButton>
         <UiButton v-if="isWebLab" class="ws-run" variant="secondary" title="预览网页效果" @click="runPreview">
           <AppIcon name="play" :size="15" />
           <span>运行</span>
@@ -524,49 +536,34 @@ onBeforeUnmount(() => {
 
     <template v-if="query.status.value === 'success' && query.data.value">
       <div class="ws-ide-grid">
-        <aside class="ws-problem" :class="{ 'is-collapsed': !problemVisible }" aria-label="题目与要求">
-          <div class="ws-problem-head">
-            <span>题目</span>
-            <button
-              type="button"
-              class="ws-problem-toggle"
-              :aria-expanded="problemVisible"
-              aria-controls="workspace-problem-body"
-              :aria-label="problemVisible ? '收起题目' : '显示题目'"
-              :title="problemVisible ? '收起题目' : '显示题目'"
-              @click="problemVisible = !problemVisible"
-            >
-              <AppIcon :name="problemVisible ? 'panelLeftClose' : 'panelLeftOpen'" :size="17" />
-            </button>
-          </div>
-          <Transition name="ws-problem">
-            <div v-if="problemVisible" id="workspace-problem-body" class="ws-problem-body">
-              <div class="ws-prob-compact">
-                <span v-if="due.hasDue" class="ws-prob-due" :data-tone="due.overdue ? 'late' : ''">{{ due.relative }}</span>
-                <span v-if="attemptsText" class="ws-prob-attempts">{{ attemptsText }}</span>
-              </div>
-
-              <section class="ws-prob-block">
-                <SafeMarkdown v-if="detail?.description" :content="detail.description" />
-                <p v-else class="meta">按下面的要求完成作答。</p>
-              </section>
-
-              <section v-if="requirements.length" class="ws-prob-block">
-                <h3 class="ws-prob-section-title">要求</h3>
-                <ol class="ws-req"><li v-for="(req, index) in requirements" :key="index"><SafeMarkdown :content="req" /></li></ol>
-              </section>
-
-              <section v-if="rubric.length" class="ws-prob-block">
-                <h3 class="ws-prob-section-title">评分标准</h3>
-                <table class="ws-rubric">
-                  <thead><tr><th>评分项</th><th class="r">分值</th></tr></thead>
-                  <tbody><tr v-for="criterion in rubric" :key="criterion.criterionId"><td>{{ criterion.title }}<span v-if="criterion.description" class="crit-desc">{{ criterion.description }}</span></td><td class="r num">{{ criterion.maxScore }}</td></tr></tbody>
-                </table>
-              </section>
-
-              <RouterLink class="ws-prob-link" :to="{ name: 'student-assignment', params: { id: assignmentId } }">提交记录与评价 →</RouterLink>
+        <aside v-show="problemVisible" id="workspace-problem" class="ws-problem" aria-label="题目与要求">
+          <div class="ws-problem-head">题目</div>
+          <div class="ws-problem-body">
+            <div class="ws-prob-compact">
+              <span v-if="due.hasDue" class="ws-prob-due" :data-tone="due.overdue ? 'late' : ''">{{ due.relative }}</span>
+              <span v-if="attemptsText" class="ws-prob-attempts">{{ attemptsText }}</span>
             </div>
-          </Transition>
+
+            <section class="ws-prob-block">
+              <SafeMarkdown v-if="detail?.description" :content="detail.description" />
+              <p v-else class="meta">按下面的要求完成作答。</p>
+            </section>
+
+            <section v-if="requirements.length" class="ws-prob-block">
+              <h3 class="ws-prob-section-title">要求</h3>
+              <ol class="ws-req"><li v-for="(req, index) in requirements" :key="index"><SafeMarkdown :content="req" /></li></ol>
+            </section>
+
+            <section v-if="rubric.length" class="ws-prob-block">
+              <h3 class="ws-prob-section-title">评分标准</h3>
+              <table class="ws-rubric">
+                <thead><tr><th>评分项</th><th class="r">分值</th></tr></thead>
+                <tbody><tr v-for="criterion in rubric" :key="criterion.criterionId"><td>{{ criterion.title }}<span v-if="criterion.description" class="crit-desc">{{ criterion.description }}</span></td><td class="r num">{{ criterion.maxScore }}</td></tr></tbody>
+              </table>
+            </section>
+
+            <RouterLink class="ws-prob-link" :to="{ name: 'student-assignment', params: { id: assignmentId } }">提交记录与评价 →</RouterLink>
+          </div>
         </aside>
 
         <section class="ws-work" aria-label="作答区">
@@ -747,6 +744,10 @@ onBeforeUnmount(() => {
 .ws-head-actions {
   flex-wrap: wrap;
   justify-content: flex-end;
+}
+.ws-problem-toggle {
+  gap: 6px;
+  white-space: nowrap;
 }
 .editor {
   display: grid;

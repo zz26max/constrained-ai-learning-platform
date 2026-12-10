@@ -320,22 +320,21 @@ describe('工作区题面与实时求助', () => {
     expect(page.find('.ws-head-actions').text()).not.toContain('AI')
     expect(page.find('.ws-head-actions .ws-view-tools').exists()).toBe(false)
     expect(page.find('.ws-head-actions .ws-submit').exists()).toBe(true)
-    expect(page.find('.ws-problem .ws-problem-toggle').exists()).toBe(true)
+    expect(page.find('.ws-head-actions .ws-problem-toggle').exists()).toBe(true)
   })
 
-  it('题目开关留在题目面板内，收起后仍可重新展开', async () => {
+  it('收起题目面板后从工具栏重新展开', async () => {
     const page = await openWorkspace()
     const problem = page.get('.ws-problem')
-    const toggle = problem.get('.ws-problem-toggle')
+    const toggle = page.get('.ws-head-actions .ws-problem-toggle')
 
     await toggle.trigger('click')
-    expect(problem.classes()).toContain('is-collapsed')
-    expect(problem.find('#workspace-problem-body').exists()).toBe(false)
+    expect(problem.isVisible()).toBe(false)
     expect(toggle.attributes('aria-expanded')).toBe('false')
 
     await toggle.trigger('click')
-    expect(problem.classes()).not.toContain('is-collapsed')
-    expect(problem.get('#workspace-problem-body').text()).toContain('把卡片改成两列')
+    expect(problem.isVisible()).toBe(true)
+    expect(problem.text()).toContain('把卡片改成两列')
     expect(toggle.attributes('aria-expanded')).toBe('true')
   })
 
@@ -345,7 +344,7 @@ describe('工作区题面与实时求助', () => {
     await page.get<HTMLTextAreaElement>('textarea.workspace-editor').setValue('<p>保留的代码</p>')
 
     await page.findAll('button').find(button => button.text() === '运行')!.trigger('click')
-    expect(page.get('.ws-problem').classes()).toContain('is-collapsed')
+    expect(page.get('.ws-problem').isVisible()).toBe(false)
     expect(page.find('.ws-output').exists()).toBe(true)
 
     await page.get('button[aria-label="关闭运行结果"]').trigger('click')
