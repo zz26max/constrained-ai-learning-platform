@@ -1,6 +1,23 @@
 type SyntaxKind = 'plain' | 'comment' | 'string' | 'keyword' | 'tag' | 'number'
 export interface SyntaxToken { text: string; kind: SyntaxKind }
 
+// One row per source line, even when a highlighted token spans several lines.
+export function splitEditorLines(tokens: SyntaxToken[], source: string): SyntaxToken[][] {
+  let currentLine: SyntaxToken[] = []
+  const lines = [currentLine]
+  for (const { kind, text } of tokens.length ? tokens : [{ kind: 'plain' as const, text: source }]) {
+    const parts = text.split('\n')
+    for (const [index, part] of parts.entries()) {
+      if (index > 0) {
+        currentLine = []
+        lines.push(currentLine)
+      }
+      if (part) currentLine.push({ kind, text: part })
+    }
+  }
+  return lines
+}
+
 const grammars: Record<string, RegExp> = {
   'index.html': /(?<comment><!--[^]*?(?:-->|$))|(?<tag><\/?[a-zA-Z](?:[^<>"']|"[^"\n]*"|'[^'\n]*')*>|<!doctype\s+[^<>]*>)/gi,
   'style.css': /(?<comment>\/\*[^]*?(?:\*\/|$))|(?<string>"(?:\\[^]|[^"\\\n])*"|'(?:\\[^]|[^'\\\n])*')|(?<keyword>@[\w-]+|(?<![\w-])[\w-]+(?=\s*:))|(?<number>#[\da-f]{3,8}\b|\b\d+(?:\.\d+)?(?:[a-z]+\b|%)?)/gi,

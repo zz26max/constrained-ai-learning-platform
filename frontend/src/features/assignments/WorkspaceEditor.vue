@@ -25,7 +25,7 @@ import AppIcon from '../../components/AppIcon.vue'
 import { useAiScope } from '../ai/use-ai-scope'
 import { useAiStore } from '../ai/use-ai-store'
 import { indent, newline, outdent, type TextEdit } from './editor-text'
-import { highlightEditorSource } from './editor-syntax'
+import { highlightEditorSource, splitEditorLines } from './editor-syntax'
 import { isSelfStudyCourse, nextSelfStudyPractice, passedSelfCheck, useSelfStudyPractices } from './self-study-practices'
 
 const route = useRoute()
@@ -75,10 +75,9 @@ const outputOpen = ref(false)
 const problemVisible = ref(true)
 const previewRef = ref<{ run: () => void } | null>(null)
 const editorRef = ref<HTMLTextAreaElement | null>(null)
-const editorScroll = ref({ top: 0, left: 0 })
+const editorScrollTop = ref(0)
 function syncEditorScroll(event: Event): void {
-  const { scrollTop: top, scrollLeft: left } = event.target as HTMLTextAreaElement
-  editorScroll.value = { top, left }
+  editorScrollTop.value = (event.target as HTMLTextAreaElement).scrollTop
 }
 
 // 保存目标固定为已加载工作区的作业，不随路由参数变化，避免旧编辑写入新作业。
@@ -134,8 +133,7 @@ const editorContent = computed(() => fileContents.value[activeTab.value] ?? curr
 // Textareas normalize CR and CRLF when displaying a value. Match that display without changing the saved source.
 const editorDisplay = computed(() => editorContent.value.replace(/\r\n?/g, '\n'))
 const syntax = computed(() => highlightEditorSource(activeTab.value, editorDisplay.value))
-const lineCount = computed(() => editorDisplay.value.split('\n').length)
-const lineNumbers = computed(() => Array.from({ length: lineCount.value }, (_, index) => index + 1).join('\n'))
+const editorLines = computed(() => splitEditorLines(syntax.value, editorDisplay.value))
 
 const canSave = computed(() => {
   return query.data.value?.canSave ?? false
@@ -588,14 +586,17 @@ onBeforeUnmount(() => {
               </div>
 
               <section class="editor" role="tabpanel" :aria-labelledby="activeTabIndex >= 0 ? `workspace-file-tab-${activeTabIndex}` : undefined"
-                :style="{ '--gutter-columns': String(lineCount).length }">
-                <div class="editor-gutter" aria-hidden="true">
-                  <div class="editor-lines" :style="{ transform: `translateY(${-editorScroll.top}px)` }">{{ lineNumbers }}</div>
-                </div>
-                <div class="editor-input" :class="{ 'has-syntax': syntax.length, 'is-readonly': readOnly, 'is-frozen': frozen }">
-                  <div v-if="syntax.length" class="editor-highlight" aria-hidden="true">
-                    <div class="editor-code" :style="{ transform: `translate(${-editorScroll.left}px, ${-editorScroll.top}px)` }"><span v-for="(token, index) in syntax" :key="index" :data-kind="token.kind">{{ token.text }}</span></div>
+                :class="{ 'has-syntax': syntax.length }" :style="{ '--gutter-columns': String(editorLines.length).length }">
+                <div class="editor-gutter" aria-hidden="true"></div>
+                <div class="editor-highlight" aria-hidden="true">
+                  <div class="editor-code" :style="{ transform: `translateY(${-editorScrollTop}px)` }">
+                    <div v-for="(line, index) in editorLines" :key="index" class="editor-line">
+                      <span class="editor-line-number">{{ index + 1 }}</span>
+                      <span class="editor-text"><span v-for="(token, tokenIndex) in line" :key="tokenIndex" :data-kind="token.kind">{{ token.text }}</span></span>
+                    </div>
                   </div>
+                </div>
+                <div class="editor-input" :class="{ 'is-readonly': readOnly, 'is-frozen': frozen }">
                   <textarea
                     ref="editorRef"
                     :value="editorContent"
@@ -605,7 +606,7 @@ onBeforeUnmount(() => {
                     :aria-label="activeTab"
                     title="Tab 缩进，Shift+Tab 反缩进，Esc 后 Tab 可移出编辑器"
                     rows="20"
-                    wrap="off"
+                    wrap="soft"
                     spellcheck="false"
                     @scroll="syncEditorScroll"
                     @keydown="onEditorKeydown"
@@ -750,25 +751,43 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 .editor {
+  --editor-gutter-width: calc(var(--gutter-columns) * 1ch + 1.25rem);
+  position: relative;
   display: grid;
-  grid-template-columns: calc(var(--gutter-columns) * 1ch + 1.25rem) minmax(0, 1fr);
+  grid-template-columns: var(--editor-gutter-width) minmax(0, 1fr);
   font: 14px / 1.65 Consolas, 'Cascadia Code', monospace;
   color: var(--ink);
 }
 .editor-gutter, .editor-input { position: relative; min-width: 0; overflow: hidden; }
 .editor-gutter { border-inline-end: 1px solid var(--line); background: var(--sunken); }
-.editor-lines, .editor-code, .workspace-editor {
+.editor-code, .workspace-editor {
   box-sizing: border-box;
   font: inherit;
   font-variant-ligatures: none;
   letter-spacing: normal;
-  white-space: pre;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
   tab-size: 2;
 }
-.editor-lines { position: absolute; inset-inline: 0; padding: 14px 7px; text-align: end; color: var(--muted); user-select: none; }
 .editor-input.is-readonly, .editor-input.is-frozen { background: var(--sunken); }
-.editor-highlight { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.editor-code { width: max-content; padding: 14px 16px; }
+.editor-highlight {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  overflow: hidden;
+  scrollbar-gutter: stable;
+  pointer-events: none;
+  user-select: none;
+}
+.editor-code { padding: 14px 16px 14px calc(var(--editor-gutter-width) + 16px); }
+.editor-line { position: relative; min-height: 1lh; }
+.editor-line-number {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: calc(100% + 23px);
+  color: var(--muted);
+}
+.editor:not(.has-syntax) .editor-text { visibility: hidden; }
 .workspace-editor {
   position: relative;
   display: block;
@@ -782,7 +801,8 @@ onBeforeUnmount(() => {
   background: transparent;
   color: inherit;
   caret-color: var(--ink);
-  overflow: auto;
+  overflow: hidden auto;
+  scrollbar-gutter: stable;
   resize: none;
 }
 .workspace-editor:focus-visible { outline: 2px solid var(--sr-brand, var(--blue)); outline-offset: -2px; }
@@ -796,7 +816,7 @@ onBeforeUnmount(() => {
 .editor-code [data-kind='string'] { color: #17614d; }
 .editor-code [data-kind='number'] { color: #934716; }
 @media (forced-colors: active) {
-  .editor-highlight { display: none; }
+  .editor-text { visibility: hidden; }
   .has-syntax .workspace-editor { color: CanvasText; caret-color: CanvasText; }
   .has-syntax .workspace-editor::selection { color: HighlightText; background: Highlight; }
 }
