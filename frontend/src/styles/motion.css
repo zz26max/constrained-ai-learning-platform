@@ -1,5 +1,5 @@
 /* 全站微交互层：FRONTEND §9「动效白名单（M6）」的唯一实现。
-   内容只动 transform/opacity；侧栏外壳是唯一的结构过渡，因为它必须连续让出主区宽度。
+   侧栏外壳与工作区并排预览使用结构过渡，让出主区宽度。
    正常动效包在 no-preference 内，减少动态时保留短淡入淡出。 */
 @media (prefers-reduced-motion: no-preference) {
   @media (min-width: 768px) {
@@ -21,6 +21,26 @@
     .sidebar-toggle-open { opacity: 0; transform: rotate(-12deg) scale(.9); }
     .sidebar-collapsed .sidebar-toggle-close { opacity: 0; transform: rotate(12deg) scale(.9); }
     .sidebar-collapsed .sidebar-toggle-open { opacity: 1; transform: none; }
+  }
+
+  /* 工作区：宽屏分栏回收空间，窄屏保留原编辑器并切换可见视图。 */
+  .sr-workspace .ws-preview-enter-active,
+  .sr-workspace .ws-preview-leave-active { transition: opacity var(--dur-move) var(--ease-out); }
+  .sr-workspace .ws-preview-enter-from,
+  .sr-workspace .ws-preview-leave-to { opacity: 0; }
+  .sr-workspace .ws-preview-leave-active { pointer-events: none; }
+
+  @container workspace (min-width: 820px) {
+    .sr-workspace .ws-work-inner {
+      transition: grid-template-columns var(--dur-move) var(--ease-out), column-gap var(--dur-move) var(--ease-out);
+    }
+  }
+
+  @container workspace (width < 820px) {
+    .sr-workspace .ws-work-inner > :is(.ws-code-shell, .ws-output) { transition: opacity var(--dur-fast) ease-out; }
+    .sr-workspace .ws-work-inner[data-view="preview"] > .ws-code-shell,
+    .sr-workspace .ws-work-inner[data-view="code"] > .ws-output { opacity: 0; }
+    .sr-workspace .ws-work-inner[data-view="code"] > .ws-output.ws-preview-leave-active { visibility: visible; }
   }
 
   /* 页面进入：路由挂载时整体轻微上浮淡入；登录页品牌与表单卡依次进入 */

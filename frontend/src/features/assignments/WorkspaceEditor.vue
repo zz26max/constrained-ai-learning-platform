@@ -416,7 +416,11 @@ async function closePreview(): Promise<void> {
   outputOpen.value = false
   workspaceView.value = 'code'
   await nextTick()
-  editorRef.value?.focus()
+  if (!outputOpen.value) editorRef.value?.focus({ preventScroll: true })
+}
+
+function disableLeavingPreview(element: Element): void {
+  (element as HTMLElement).inert = true
 }
 
 async function resumeEditing(): Promise<void> {
@@ -623,9 +627,9 @@ onBeforeUnmount(() => {
         </aside>
 
         <section class="ws-work" aria-label="作答区">
-          <div v-if="outputOpen" class="ws-view-switch" role="group" aria-label="作答视图">
+          <div v-if="isWebLab" class="ws-view-switch" role="group" aria-label="作答视图">
             <button type="button" aria-controls="workspace-code-pane" :aria-pressed="workspaceView === 'code'" @click="workspaceView = 'code'">代码</button>
-            <button type="button" aria-controls="workspace-preview-pane" :aria-pressed="workspaceView === 'preview'" @click="workspaceView = 'preview'">预览</button>
+            <button type="button" :aria-controls="outputOpen ? 'workspace-preview-pane' : undefined" :aria-pressed="workspaceView === 'preview'" @click="outputOpen ? workspaceView = 'preview' : runPreview()">预览</button>
           </div>
           <div class="ws-work-inner" :class="{ 'has-output': outputOpen }" :data-view="workspaceView">
             <div id="workspace-code-pane" class="ws-code-shell">
@@ -691,24 +695,26 @@ onBeforeUnmount(() => {
               </section>
             </div>
 
-            <section v-if="isWebLab && outputOpen" id="workspace-preview-pane" class="ws-output" aria-label="运行结果">
-              <div class="ws-output-head">
-                <span class="ws-output-title">运行结果</span>
-                <div class="ws-output-actions">
-                  <button type="button" :aria-pressed="mobilePreview" aria-label="390px 预览宽度" @click="mobilePreview = !mobilePreview">390px</button>
-                  <button type="button" @click="previewRef?.run()">重新运行</button>
-                  <button type="button" @click="closePreview" aria-label="关闭运行结果">关闭</button>
+            <Transition name="ws-preview" @before-leave="disableLeavingPreview">
+              <section v-if="isWebLab && outputOpen" id="workspace-preview-pane" class="ws-output" aria-label="运行结果">
+                <div class="ws-output-head">
+                  <span class="ws-output-title">运行结果</span>
+                  <div class="ws-output-actions">
+                    <button type="button" :aria-pressed="mobilePreview" aria-label="390px 预览宽度" @click="mobilePreview = !mobilePreview">390px</button>
+                    <button type="button" @click="previewRef?.run()">重新运行</button>
+                    <button type="button" @click="closePreview" aria-label="关闭运行结果">关闭</button>
+                  </div>
                 </div>
-              </div>
-              <WebPreview
-                ref="previewRef"
-                :key="editingAssignmentId"
-                :files="fileContents"
-                :offering-id="detail?.offeringId"
-                :assignment-id="editingAssignmentId"
-                :mobile="mobilePreview"
-              />
-            </section>
+                <WebPreview
+                  ref="previewRef"
+                  :key="editingAssignmentId"
+                  :files="fileContents"
+                  :offering-id="detail?.offeringId"
+                  :assignment-id="editingAssignmentId"
+                  :mobile="mobilePreview"
+                />
+              </section>
+            </Transition>
           </div>
 
           <details v-if="check.configured.value !== null || check.error.value" :key="assignmentId" class="ws-check" aria-label="自动检查结果">
@@ -829,7 +835,6 @@ onBeforeUnmount(() => {
 .ws-work-inner {
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-  gap: var(--space-3);
   height: max(440px, calc(100dvh - 320px));
 }
 .ws-code-shell { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
@@ -855,8 +860,6 @@ onBeforeUnmount(() => {
   color: var(--accent);
   font-weight: 600;
 }
-.ws-work-inner[data-view="preview"] .ws-code-shell,
-.ws-work-inner[data-view="code"] .ws-output { display: none; }
 .ws-output {
   display: flex;
   flex-direction: column;
@@ -885,11 +888,18 @@ onBeforeUnmount(() => {
 @media (pointer: coarse) {
   .ws-output-actions button { min-height: var(--min-touch); }
 }
+@container workspace (width < 820px) {
+  .ws-work-inner > :is(.ws-code-shell, .ws-output) { grid-area: 1 / 1; }
+  .ws-work-inner[data-view="preview"] > .ws-code-shell,
+  .ws-work-inner[data-view="code"] > .ws-output { visibility: hidden; }
+}
 @container workspace (min-width: 820px) {
   .ws-view-switch { display: none; }
-  .ws-work-inner.has-output { grid-template-columns: minmax(0, 1.15fr) minmax(405px, 1fr); }
-  .ws-work-inner[data-view="preview"] .ws-code-shell,
-  .ws-work-inner[data-view="code"] .ws-output { display: flex; }
+  .ws-work-inner { grid-template-columns: minmax(0, 1fr) 0%; column-gap: 0; }
+  .ws-work-inner.has-output {
+    grid-template-columns: minmax(0, 1fr) calc(50% - var(--space-3) / 2);
+    column-gap: var(--space-3);
+  }
 }
 @media (max-width: 760px) {
   .ws-work-inner { height: clamp(360px, 62dvh, 560px); }
