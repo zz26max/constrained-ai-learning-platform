@@ -204,15 +204,21 @@ describe('能力驱动的助手行为', () => {
       ? okEnvelope({ ...capabilities(), highestDeliveredHintLevel: 1, requireAttemptFromLevel: 2 }) : normalResponse(request))
     await activate()
     wrapper = mount(AiAssistantPanel, { attachTo: document.body, global: { stubs: { RouterLink: true } } })
+    const options = wrapper.get<HTMLDetailsElement>('.ai-composer-options')
     const hint = () => wrapper!.findAll('.ai-action-seg button').find(button => button.text() === '下一层提示')!
+    expect(options.element.open).toBe(false)
+    options.element.open = true
     expect(wrapper.findAll('.ai-level-dots i.is-on')).toHaveLength(1)
     expect(hint().attributes('aria-label')).toContain('已用 1 层，共 3 层')
     expect(wrapper.find('.ai-attempt-inline textarea').exists()).toBe(false)
     await hint().trigger('click')
+    expect(options.element.open).toBe(false)
+    expect(wrapper.get('.ai-composer-context').text()).toBe('下一层提示')
     expect(wrapper.find('.ai-attempt-inline textarea').exists()).toBe(true)
     await wrapper.findAll('.ai-composer button').find(button => button.text() === '发送')!.trigger('click')
     await flushPromises()
     expect(scripted.requests.filter(item => item.operationId === 'sendAiMessage')).toHaveLength(0)
+    expect(options.element.open).toBe(true)
     expect(document.activeElement).toBe(wrapper.get('#ai-attempt-input').element)
   })
 
