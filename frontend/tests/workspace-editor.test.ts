@@ -477,7 +477,7 @@ describe('工作区题面与实时求助', () => {
     expect(page.get('.ai-messages-status').text()).toContain('工作区超过 16 KiB')
     expect(requestsOf('sendAiMessage')).toHaveLength(0)
 
-    await page.findAll('.ai-workspace-tools button').find(button => button.text() === '插入编辑器中的选中内容')!.trigger('click')
+    await page.findAll('.ai-workspace-tools button').find(button => button.text() === '插入选中代码')!.trigger('click')
     await page.get('.ai-workspace-tools input[type="checkbox"]').setValue(false)
     await page.findAll('.ai-composer button').find(button => button.text() === '发送')!.trigger('click')
     await flushPromises()

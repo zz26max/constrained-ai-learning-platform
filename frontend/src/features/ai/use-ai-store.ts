@@ -37,6 +37,7 @@ export interface AiPageContext {
 
 export interface AiDraft {
   message: string
+  messageIsPreset: boolean
   attempt: string
   includeWorkspace: boolean
   action: AiAction
@@ -57,7 +58,7 @@ interface UncertainSend {
 }
 
 function blankDraft(): AiDraft {
-  return { message: '', attempt: '', includeWorkspace: false, action: 'ask' }
+  return { message: '', messageIsPreset: false, attempt: '', includeWorkspace: false, action: 'ask' }
 }
 
 export function aiScopeKey(scope: AiScopeRef | null): string {
@@ -655,16 +656,20 @@ export const useAiStore = defineStore('ai', () => {
     const key = `${scopeKey.value}:${activeConversationRef.value ?? 'new'}`
     let draft = drafts.get(key)
     if (draft === undefined) {
-      draft = blankDraft()
+      draft = reactive(blankDraft())
       drafts.set(key, draft)
     }
     return draft
   }
 
   const activeDraft = computed(() => drafts.get(`${scopeKey.value}:${activeConversationRef.value ?? 'new'}`) ?? null)
+  const workspaceUnavailable = computed(() => activeDraft.value?.includeWorkspace === true && !context.value?.workspace)
 
   function setDraft(patch: Partial<AiDraft>): void {
-    Object.assign(ensureDraft(), patch)
+    const draft = ensureDraft()
+    // An edit transfers ownership of the text to the student, even if it matches a preset.
+    if (patch.message !== undefined) draft.messageIsPreset = false
+    Object.assign(draft, patch)
   }
 
   function clearDraft(key = `${scopeKey.value}:${activeConversationRef.value ?? 'new'}`): void {
@@ -695,8 +700,9 @@ export const useAiStore = defineStore('ai', () => {
       error.value = '请先输入你的问题。'
       return false
     }
-    if (current.workspace && submitted.includeWorkspace && submitted.attempt.trim() === '') {
-      error.value = '附上工作区前，请补充这次尝试或卡住的位置。'
+    if (workspaceUnavailable.value) return false
+    if (submitted.includeWorkspace && submitted.attempt.trim() === '') {
+      attemptRequired.value = true
       return false
     }
     sending.value = true
@@ -716,12 +722,20 @@ export const useAiStore = defineStore('ai', () => {
         drafts.delete(draftKey)
         draftKey = newKey
       }
-      if (current.workspace && submitted.includeWorkspace) {
+      // A draft follows its assignment across pages, but the editable workspace does not.
+      // The page can change during conversation creation, saving or CSRF renewal.
+      if (submitted.includeWorkspace) {
+        if (!current.workspace || context.value?.workspace?.prepare !== current.workspace.prepare) return false
         workspaceRevision = await current.workspace.prepare()
         if (generation !== currentGeneration || scopeKey.value !== currentScope || activeConversationRef.value !== conversationRef) return false
+        if (!Number.isInteger(workspaceRevision) || workspaceRevision < 1) {
+          error.value = '工作区尚未保存，请返回编辑器确认。'
+          return false
+        }
       }
       const token = await auth.ensureCsrfToken()
-      if (generation !== currentGeneration || scopeKey.value !== currentScope) return false
+      if (generation !== currentGeneration || scopeKey.value !== currentScope || activeConversationRef.value !== conversationRef) return false
+      if (submitted.includeWorkspace && context.value?.workspace?.prepare !== current.workspace?.prepare) return false
       // The action shown in the composer and the action submitted share the same decision.
       if (!enabled.value || !allowedActions.value.includes(action)) {
         error.value = '当前允许的辅导方式已变化，请确认后重新发送。'
@@ -878,7 +892,7 @@ export const useAiStore = defineStore('ai', () => {
     creatingConversation, sending, capabilities, conversations, activeConversationRef, messages,
     messagePage, hasEarlierMessages, pendingRequest, followedRequest, polling, error, notice,
     unknownSend, unknownInFlight, recoveringUnknown, attemptRequired, citations, scopeKey, scopeLabel, enabled, historyAvailable, readOnly, unavailable,
-    ready, activeConversation, requestPending, allowedActions, effectiveAction, activeDraft, hasDraft,
+    ready, activeConversation, requestPending, allowedActions, effectiveAction, activeDraft, hasDraft, workspaceUnavailable,
     configureStudentChat, registerPage, removePage, canChoosePage, useGeneralChat, usePageChat,
     setContext, clearContext, openPanel, closePanel, toggleExpanded, loadCapabilities, refreshCapabilities,
     loadConversations, selectConversation, loadEarlierMessages, refreshMessages,

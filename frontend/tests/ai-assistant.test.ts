@@ -23,6 +23,9 @@ const context = (objectId = ASSIGNMENT): AiPageContext => ({
   scopeRef: scope(objectId), title: objectId === ASSIGNMENT ? '作业甲' : '作业乙',
   citationOfferingId: OFFERING, helpAssignmentId: objectId, hasTeacher: true,
 })
+const workspaceContext = (prepare = async () => 7, selectedCode = () => ''): AiPageContext => ({
+  ...context(), workspace: { label: '作业甲', prepare, selectedCode, resumeEditing: () => {} },
+})
 const capabilities = (enabled = true, historyAvailable = true) => ({
   scopeRef: scope(), enabled, historyAvailable, allowedActions: ['ask', 'concept', 'next_hint'] as const,
   maxHintLevel: 3, boundaryText: '引导模式',
@@ -245,6 +248,113 @@ describe('能力驱动的助手行为', () => {
     expect(wrapper.find('.ai-attempt-inline textarea').exists()).toBe(true)
   })
 
+  it('空对话的示例只填入可编辑草稿，隐藏耗尽的提示并保护手写内容', async () => {
+    scripted.setHandler(request => request.operationId === 'getAiCapabilities'
+      ? okEnvelope({ ...capabilities(), highestDeliveredHintLevel: 3 }) : normalResponse(request))
+    await activate()
+    wrapper = mount(AiAssistantPanel, { attachTo: document.body, props: { expandable: true }, global: { stubs: { RouterLink: true } } })
+    expect(wrapper.findAll('.ai-starters button')).toHaveLength(1)
+    await wrapper.get('.ai-starters button').trigger('click')
+    const question = wrapper.get<HTMLTextAreaElement>('#ai-message-input')
+    expect(question.element.value).toContain('核心概念')
+    expect(document.activeElement).toBe(question.element)
+    await question.setValue('我的想法')
+    expect(wrapper.find('.ai-starters').exists()).toBe(false)
+    expect(scripted.requests.some(item => item.operationId === 'sendAiMessage')).toBe(false)
+  })
+
+  it('切换动作只替换未编辑的预设，保留用户自己写的提问', async () => {
+    await activate()
+    wrapper = mount(AiAssistantPanel, { global: { stubs: { RouterLink: true } } })
+    const select = (label: string) => wrapper!.findAll('.ai-action-seg button').find(item => item.text() === label)!.trigger('click')
+    const question = wrapper.get<HTMLTextAreaElement>('#ai-message-input')
+    await select('解释概念')
+    expect(question.element.value).toContain('核心概念')
+    await select('下一层提示')
+    expect(question.element.value).toBe('请给我下一层提示。')
+    await select('追问')
+    expect(question.element.value).toBe('')
+    await select('解释概念')
+    await question.setValue('想弄懂为什么布局会被挤到第二行')
+    await select('下一层提示')
+    expect(question.element.value).toBe('想弄懂为什么布局会被挤到第二行')
+  })
+
+  it('仅附工作区也需要实际尝试，点击发送或按回车会展开选项并聚焦', async () => {
+    const prepare = vi.fn(async () => 7)
+    await activate(workspaceContext(prepare))
+    wrapper = mount(AiAssistantPanel, { attachTo: document.body, global: { stubs: { RouterLink: true } } })
+    const options = wrapper.get<HTMLDetailsElement>('.ai-composer-options')
+    const question = wrapper.get('#ai-message-input')
+    await question.setValue('这段代码哪里有问题？')
+    await wrapper.get('.ai-workspace-tools input').setValue(true)
+    await wrapper.get('button[aria-label="发送"]').trigger('click')
+    await flushPromises()
+    expect(options.element.open).toBe(true)
+    expect(document.activeElement).toBe(wrapper.get('#ai-attempt-input').element)
+    await wrapper.get('#ai-attempt-input').trigger('keydown', { key: 'Escape' })
+    expect(options.element.open).toBe(false)
+    expect(document.activeElement).toBe(options.get('summary').element)
+    await question.trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    expect(options.element.open).toBe(true)
+    expect(document.activeElement).toBe(wrapper.get('#ai-attempt-input').element)
+    expect(prepare).not.toHaveBeenCalled()
+    expect(scripted.requests.some(request => request.operationId === 'sendAiMessage')).toBe(false)
+  })
+
+  it('同作业的详情页不能静默移除附件，取消附加后保留原问题和尝试', async () => {
+    await activate(workspaceContext())
+    store.setDraft({ message: '代码哪里有问题？', includeWorkspace: true, attempt: '已检查宽度' })
+    wrapper = mount(AiAssistantPanel, { attachTo: document.body, global: { stubs: { RouterLink: true } } })
+    await activate(context())
+    expect(wrapper.get('.ai-composer-context').text()).not.toContain('工作区')
+    expect(wrapper.get('button[aria-label="发送"]').attributes('disabled')).toBeDefined()
+    expect(await store.send()).toBe(false)
+    expect(scripted.requests.some(request => request.operationId === 'sendAiMessage')).toBe(false)
+    await wrapper.get('.ai-attachment-warning button').trigger('click')
+    expect(document.activeElement).toBe(wrapper.get('#ai-message-input').element)
+    expect(wrapper.find('.ai-attachment-warning').exists()).toBe(false)
+    expect(await store.send()).toBe(true)
+    const sent = scripted.requests.find(request => request.operationId === 'sendAiMessage')!
+    expect(JSON.parse(sent.body!)).toMatchObject({ message: '代码哪里有问题？', studentAttempt: '已检查宽度', workspaceRevision: null })
+  })
+
+  it('保存期间离开编辑器，旧版本不会随同一作业的消息发出，返回后可再次确认发送', async () => {
+    const saving = deferred<number>()
+    await activate(workspaceContext(() => saving.promise))
+    store.setDraft({ message: '请看这一版', includeWorkspace: true, attempt: '已检查' })
+    const previous = store.send()
+    await activate({ ...context(), inline: true })
+    saving.resolve(5)
+    expect(await previous).toBe(false)
+    expect(store.workspaceUnavailable).toBe(true)
+    expect(scripted.requests.some(request => request.operationId === 'sendAiMessage')).toBe(false)
+    await activate(workspaceContext())
+    expect(store.workspaceUnavailable).toBe(false)
+    expect(await store.send()).toBe(true)
+    const sent = scripted.requests.find(request => request.operationId === 'sendAiMessage')!
+    expect(JSON.parse(sent.body!)).toMatchObject({ message: '请看这一版', studentAttempt: '已检查', workspaceRevision: 7 })
+  })
+
+  it('无选中片段和超长时给出提示，保留原尝试且不截断代码', async () => {
+    let selected = ''
+    await activate(workspaceContext(async () => 7, () => selected))
+    wrapper = mount(AiAssistantPanel, { global: { stubs: { RouterLink: true } } })
+    store.setDraft({ attempt: '已有内容' })
+    const insert = wrapper.get('.ai-workspace-tools button')
+    await insert.trigger('click')
+    expect(wrapper.get('.ai-selection-note').text()).toContain('请先在编辑器中选中')
+    selected = 'a'.repeat(8000)
+    await insert.trigger('click')
+    expect(wrapper.get('.ai-selection-note').text()).toContain('太长')
+    expect(store.activeDraft?.attempt).toBe('已有内容')
+    selected = '.card { display: grid; }'
+    await insert.trigger('click')
+    expect(wrapper.find('.ai-selection-note').exists()).toBe(false)
+    expect(store.activeDraft?.attempt).toBe(`已有内容\n${selected}`)
+  })
+
   it('当日额度用尽时输入区整体置灰且不可发送', async () => {
     scripted.setHandler(request => request.operationId === 'getAiCapabilities'
       ? okEnvelope({ ...capabilities(), hintQuotaExhausted: true }) : normalResponse(request))
@@ -408,7 +518,7 @@ describe('能力驱动的助手行为', () => {
     wrapper = mount(AiAssistantPanel, { global: { stubs: { RouterLink: true } } })
     expect(wrapper.find('.ai-attempt-inline').exists()).toBe(false)
     await wrapper.findAll('.ai-action-seg button').find(button => button.text() === '分析')!.trigger('click')
-    expect(store.activeDraft?.message).toContain('班级可用聚合摘要')
+    expect(store.activeDraft?.message).toContain('班级的学习情况')
     store.setDraft({ message: '' })
     await wrapper.findAll('.ai-action-seg button').find(button => button.text() === '建议')!.trigger('click')
     expect(store.activeDraft?.message).toContain('课堂复习活动')
@@ -853,15 +963,7 @@ describe('作用域与账号隔离', () => {
 
   it('附上工作区时先保存真实 revision，再携带该版本发送', async () => {
     const events: string[] = []
-    const bridgeContext: AiPageContext = {
-      ...context(),
-      workspace: {
-        label: '作业甲',
-        prepare: async () => { events.push('save'); return 7 },
-        selectedCode: () => '',
-        resumeEditing: () => {},
-      },
-    }
+    const bridgeContext = workspaceContext(async () => { events.push('save'); return 7 })
     scripted.setHandler(request => {
       if (request.operationId === 'sendAiMessage') events.push('send')
       return normalResponse(request)
