@@ -56,9 +56,10 @@ function levelSpent(item: AiAction): boolean {
   const level = targetLevel(item)
   return maxHintLevel.value !== null && level !== null && level > maxHintLevel.value
 }
+const closed = computed(() => store.activeConversation?.status === 'closed')
 const attemptNeeded = computed(() => {
   const level = action.value === null ? null : targetLevel(action.value)
-  return draft.value.includeWorkspace || (attemptGateLevel.value !== null && level !== null && level >= attemptGateLevel.value)
+  return store.attemptRequired || draft.value.includeWorkspace || (attemptGateLevel.value !== null && level !== null && level >= attemptGateLevel.value)
 })
 const showAttempt = computed(() => store.context?.scopeRef.scopeType === 'assignmentWork'
   && (attemptNeeded.value || attemptRevealed.value || draft.value.attempt.trim() !== ''))
@@ -72,7 +73,7 @@ const pendingInAnotherConversation = computed(() => store.followedRequest?.conve
 const editingBlocked = computed(() => store.creatingConversation || store.loadingCapabilities || store.loadingConversations
   || store.loadingMessages || store.threadError || store.sending || store.requestPending || store.unknownSend || quotaSpent.value)
 const canSend = computed(() => store.enabled && action.value !== null && !editingBlocked.value && !store.workspaceUnavailable
-  && store.activeConversation?.status !== 'closed' && !levelSpent(action.value)
+  && !closed.value && !levelSpent(action.value)
   && (action.value !== 'ask' || draft.value.message.trim() !== ''))
 const sendLabel = computed(() => store.sending ? '发送中…' : store.requestPending ? '等待回复…' : '发送')
 const canCreate = computed(() => store.enabled && !store.creatingConversation && !store.sending && !store.requestPending && !store.unknownSend)
@@ -132,7 +133,7 @@ function actionPreset(item: AiAction): string {
 const assignment = computed(() => store.context?.scopeRef.scopeType === 'assignmentWork')
 const starters = computed(() => {
   if (!modern.value || !store.enabled || editingBlocked.value || draft.value.message.trim()
-    || store.activeConversation?.status === 'closed') return []
+    || closed.value) return []
   if (store.context?.scopeRef.scopeType === 'studentChat' && store.allowedActions.includes('ask')) {
     return [
       { action: 'ask' as const, label: '用例子解释一个概念', text: '请用一个生活中的例子解释这个概念：' },
@@ -335,7 +336,7 @@ onBeforeUnmount(() => {
             <div class="ai-header-popover ai-history-popover">
               <h3>会话历史</h3>
               <button v-for="item in store.conversations" :key="item.conversationRef" class="ai-history-item" type="button" :class="{ 'is-current': item.conversationRef === store.activeConversationRef }" :aria-current="item.conversationRef === store.activeConversationRef ? 'true' : undefined" :disabled="store.sending || store.unknownSend" @click="selectHistory(item.conversationRef)">
-                <span>{{ formatTime(item.createdAt) }}</span><small>{{ item.conversationRef === store.activeConversationRef ? '当前对话' : item.status === 'closed' ? '已关闭' : '继续对话' }}</small>
+                <span>{{ formatTime(item.createdAt) }}</span><small>{{ item.status === 'closed' ? '已关闭' : item.conversationRef === store.activeConversationRef ? '当前对话' : '继续对话' }}</small>
               </button>
             </div>
           </details>
@@ -382,8 +383,8 @@ onBeforeUnmount(() => {
         <div v-else-if="store.threadError" class="ai-thread-status" role="alert">当前会话未能读取。<span v-if="store.context?.scopeRef.scopeType === 'studentRecordsSummary'">如果可读课程发生变化，可新建对话获取当前记录。</span><span v-else-if="store.context?.scopeRef.scopeType === 'teacherOfferingAnalytics'">如果班级成员发生变化，可新建对话获取当前摘要。</span><UiButton variant="secondary" @click="store.refreshMessages">重新读取消息</UiButton></div>
         <div v-else-if="!store.messages.length && !store.requestPending" class="ai-thread-empty">
           <span v-if="modern" class="ai-welcome-mark" aria-hidden="true"><AppIcon name="spark" :size="36" /></span>
-          <h3>{{ store.readOnly ? '暂无历史消息' : modern && !assignment ? '今天想弄懂什么？' : '从你卡住的地方开始' }}</h3>
-          <p v-if="!store.readOnly">{{ assignment ? '说说你试过什么，哪一步和预期不同？' : '写下你的疑问，我们一起梳理思路。' }}</p>
+          <h3>{{ store.readOnly || closed ? '暂无历史消息' : modern && !assignment ? '今天想弄懂什么？' : '从你卡住的地方开始' }}</h3>
+          <p v-if="!store.readOnly && !closed">{{ assignment ? '说说你试过什么，哪一步和预期不同？' : '写下你的疑问，我们一起梳理思路。' }}</p>
           <div v-if="starters.length" class="ai-starters" role="group" aria-label="填入提问示例">
             <button v-for="(starter, index) in starters" :key="starter.label" type="button" @click="chooseAction(starter.action, starter.text)">
               <AppIcon :name="index ? 'list' : 'book'" :size="18" />{{ starter.label }}<AppIcon name="arrowRight" :size="16" />
@@ -404,7 +405,7 @@ onBeforeUnmount(() => {
         <div v-if="store.requestPending" class="ai-pending" role="status"><span class="ai-loading-dot" aria-hidden="true"></span><div><b>{{ store.pendingRequest?.status === 'running' ? '正在整理引导' : '请求已接收，等待处理' }}</b><p>{{ pendingInAnotherConversation ? '该请求属于另一会话，回复不会写入当前对话。' : store.polling ? '可以留在此页，回复会自动更新。' : '等待重新读取回复状态。' }}</p></div></div>
       </div>
 
-      <div v-if="!store.readOnly && store.enabled" class="ai-composer" :class="{ 'is-spent': quotaSpent }">
+      <div v-if="!store.readOnly && !closed && store.enabled" class="ai-composer" :class="{ 'is-spent': quotaSpent }">
         <div v-if="store.workspaceUnavailable" class="ai-attachment-warning" role="status">
           <span>当前页面无法附上工作区，请返回编辑器。</span>
           <button type="button" class="ai-text-button" :disabled="editingBlocked" @click="detachWorkspace">取消附加</button>
@@ -444,6 +445,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
       <p v-else-if="store.readOnly" class="ai-composer-closed">新消息已暂停发送。</p>
+      <p v-else-if="closed" class="ai-composer-closed" role="status">此对话已关闭。请新建对话继续提问。</p>
       <div v-if="store.context?.helpAssignmentId || store.context?.citationOfferingId" class="ai-follow-up">
         <RouterLink v-if="store.context.helpAssignmentId && store.context.hasTeacher === true" :to="{ name: 'student-help-new', params: { id: store.context.helpAssignmentId } }" @click="leaveForPage">问老师</RouterLink>
         <RouterLink v-else-if="store.context.citationOfferingId" :to="{ name: 'course', params: { offeringId: store.context.citationOfferingId } }" @click="leaveForPage">查看课程讲义</RouterLink>

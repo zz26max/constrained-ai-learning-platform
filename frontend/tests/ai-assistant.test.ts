@@ -174,6 +174,19 @@ describe('能力驱动的助手行为', () => {
     expect(scripted.requests.some(item => item.operationId === 'sendAiMessage')).toBe(false)
   })
 
+  it('已关闭会话只能阅读历史，可新建对话继续提问', async () => {
+    scripted.setHandler(request => request.operationId === 'listAiConversations'
+      ? okEnvelope({ items: [{ ...conversation(), status: 'closed' }], page: 1, pageSize: 20, total: 1 })
+      : normalResponse(request))
+    await activate(workspaceContext())
+    wrapper = mount(AiAssistantPanel, { props: { expandable: true }, global: { stubs: { RouterLink: true } } })
+    expect(wrapper.get('.ai-composer-closed').text()).toContain('新建对话')
+    expect(wrapper.get('.ai-history-item').text()).toContain('已关闭')
+    expect(wrapper.find('.ai-starters').exists()).toBe(false)
+    expect(wrapper.find('.ai-composer').exists()).toBe(false)
+    expect(wrapper.get('.ai-new-chat').attributes('disabled')).toBeUndefined()
+  })
+
   it('消息始终按纯文本渲染，不执行不透明引用或 HTML', async () => {
     scripted.setHandler(request => request.operationId === 'listAiMessages'
       ? okEnvelope(messagePage([message(1, '<img src=x onerror=alert(1)> legacy:secret')])) : normalResponse(request))
@@ -195,11 +208,29 @@ describe('能力驱动的助手行为', () => {
     expect(await store.send()).toBe(false)
     await flushPromises()
     expect(store.attemptRequired).toBe(true)
-    expect(wrapper.find('.ai-attempt-inline textarea').exists()).toBe(true)
+    expect(wrapper.get('.ai-attempt-inline textarea').attributes('aria-required')).toBe('true')
+    expect(wrapper.get('.ai-attempt-inline label').text()).toContain('必填')
     await wrapper.get('.ai-attempt-inline textarea').setValue('已检查前一层建议')
     expect(await store.send()).toBe(true)
     const sent = scripted.requests.filter(item => item.operationId === 'sendAiMessage')
     expect(JSON.parse(sent[1]!.body!)).toMatchObject({ action: 'next_hint', studentAttempt: '已检查前一层建议', workspaceRevision: null })
+  })
+
+  it('旧会话收到必填要求后，新会话按当前提问方式判断是否需要尝试', async () => {
+    scripted.setHandler(request => {
+      if (request.operationId === 'sendAiMessage') return failEnvelope(422, 'ATTEMPT_REQUIRED', {}, 'req-attempt')
+      if (request.operationId === 'createAiConversation') return okEnvelope({ ...conversation(), conversationRef: 'legacy:new' })
+      return normalResponse(request)
+    })
+    await activate()
+    store.setDraft({ action: 'next_hint', message: '请提示下一步' })
+    expect(await store.send()).toBe(false)
+    await flushPromises()
+    expect(store.attemptRequired).toBe(true)
+    expect(await store.createConversation()).toBe('legacy:new')
+    expect(store.attemptRequired).toBe(false)
+    wrapper = mount(AiAssistantPanel, { global: { stubs: { RouterLink: true } } })
+    expect(wrapper.find('#ai-attempt-input').exists()).toBe(false)
   })
 
   it('层级达到门槛时尝试输入随点阵出现，发送被拦下并把焦点交给它', async () => {

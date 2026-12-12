@@ -31,6 +31,6 @@ export function activityTooltip(rows: ActivityRow[], params: unknown): string {
   if (!row) return ''
   const lines = [`${row.date} · 共 ${row.total} 次`]
   if (row.students !== undefined) lines.push(`活跃学生 ${row.students} 人`)
-  lines.push(...(row.entries.length ? row.entries : ['无学习行为']))
+  lines.push(...(row.entries.length ? row.entries : ['无计入统计的学习事件']))
   return lines.map(escapeHtml).join('<br/>')
 }

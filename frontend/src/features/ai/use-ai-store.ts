@@ -174,6 +174,7 @@ export const useAiStore = defineStore('ai', () => {
 
   function clearMessages(): void {
     threadGeneration += 1
+    attemptRequired.value = false
     threadRead?.abort()
     earlierRead?.abort()
     threadRead = earlierRead = null
@@ -447,7 +448,6 @@ export const useAiStore = defineStore('ai', () => {
     selectedConversations.set(scopeKey.value, conversationRef)
     error.value = null
     notice.value = null
-    attemptRequired.value = false
     const currentGeneration = generation
     const loaded = await refreshMessages()
     if (generation !== currentGeneration || activeConversationRef.value !== conversationRef) return false
@@ -667,6 +667,11 @@ export const useAiStore = defineStore('ai', () => {
 
   function setDraft(patch: Partial<AiDraft>): void {
     const draft = ensureDraft()
+    // A server-side attempt request applies to the rejected action and its attachment.
+    if ((patch.action !== undefined && patch.action !== draft.action)
+      || (patch.includeWorkspace !== undefined && patch.includeWorkspace !== draft.includeWorkspace)) {
+      attemptRequired.value = false
+    }
     // An edit transfers ownership of the text to the student, even if it matches a preset.
     if (patch.message !== undefined) draft.messageIsPreset = false
     Object.assign(draft, patch)

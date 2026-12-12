@@ -3,6 +3,8 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter, RouterView, type Router } from 'vue-router'
 import { defineComponent, h } from 'vue'
+import { activityDays, activityTooltip } from '../src/features/analytics/activity-days'
+import { ACTIVITY_FIELDS } from '../src/features/teacher/analytics/presentation'
 import TeacherAnalyticsPage from '../src/features/teacher/TeacherAnalyticsPage.vue'
 import TeacherAnalyticsEntryPage from '../src/features/teacher/analytics/TeacherAnalyticsEntryPage.vue'
 import TeacherStudentProgressPage from '../src/features/teacher/TeacherStudentProgressPage.vue'
@@ -225,6 +227,9 @@ describe('教师学习分析', () => {
   it('活跃人数非零但八类事件为零时，保留逐日人数并说明两种计数', async () => {
     const activity = activityFixture({ activeStudentCount: 1 }, true)
     activity.days[13]!.activeStudentCount = 1
+    const tooltip = activityTooltip(activityDays(activity.days, ACTIVITY_FIELDS), [{ dataIndex: 13 }])
+    expect(tooltip).toContain('活跃学生 1 人')
+    expect(tooltip).toContain('无计入统计的学习事件')
     scripted.setHandler(request => request.operationId === 'getOfferingActivity'
       ? okEnvelope(activity) : okEnvelope(masteryFixture()))
     wrapper = await open(`/teacher/offerings/${OFFERING}/analytics`, 'teacher')
