@@ -380,12 +380,12 @@ describe('学生知识点掌握概览', () => {
     await flushPromises()
     const section = wrapper.get('[aria-labelledby="practice-title"]')
     expect(section.text()).toContain('1 / 3 项已通过')
-    expect(section.get('.reco h3').text()).toBe('SQL 练习')
+    expect(wrapper.get('.records-next strong').text()).toBe('SQL 练习')
     checkingTransfer = false
     await section.get('button').trigger('click')
     await flushPromises()
-    expect(section.get('.reco h3').text()).toBe('迁移练习')
-    expect(section.get('.reco a').attributes('href')).toContain(transfer)
+    expect(wrapper.get('.records-next strong').text()).toBe('迁移练习')
+    expect(wrapper.get('.records-next a').attributes('href')).toContain(transfer)
     expect(scripted.requests.find(request => request.operationId === 'getAssignmentCheck' && request.path.includes(first))?.path).toContain('workspaceRevision=2')
   })
 
@@ -754,7 +754,14 @@ describe('学生本人学习行为', () => {
     }))
     const section = wrapper.get('.sa-activity')
     expect(section.text()).toContain('我的学习行为')
-    expect(section.text()).toContain('14 天共 6 次学习行为；保存工作区最多（3 次）。')
+    expect(section.get('.ui-chart').attributes('aria-label')).toContain('14 天共 6 次学习行为，保存工作区最多（3 次）。')
+    expect(section.get('.sa-totals').text()).toContain('1 天有记录')
+    expect(section.get('.sa-stats dt').text()).toBe('保存工作区')
+    const dates = section.findAll('.activity-days li')
+    expect(dates).toHaveLength(14)
+    expect(dates[0]!.text()).toContain('完成判题 1')
+    expect(dates[0]!.get('b').text()).toBe('6 次')
+    expect(dates[1]!.get('b').text()).toBe('0 次')
     expect(section.get('.sa-stats').text()).toContain('打开章节2')
     expect(section.findAll('.ui-chart')).toHaveLength(1)
     const rows = section.findAll('.sa-recent li')
@@ -762,7 +769,7 @@ describe('学生本人学习行为', () => {
     expect(rows[0]!.text()).toContain('保存工作区')
     expect(rows[0]!.text()).toContain('平台记录')
     expect(rows[0]!.get('a').attributes('href')).toContain(`/student/workspaces/${ASSIGNMENT}`)
-    expect(rows[1]!.text()).toContain('本机上报')
+    expect(rows[1]!.text()).toContain('页面记录')
     expect(rows[1]!.get('a').attributes('href')).toContain(`/resource/${RESOURCE}`)
     // 标题为空的对象只展示文案，不给出会失败的链接。
     expect(rows[2]!.text()).toContain('对象已不可用')
@@ -770,6 +777,23 @@ describe('学生本人学习行为', () => {
     expect(section.text()).toContain('行为记录不代表掌握程度')
     expect(scripted.requests.find(request => request.operationId === 'getMyActivity')?.path)
       .toBe(`/api/v1/me/offerings/${OFFERING}/activity?limit=20`)
+  })
+
+  it('较长的近期记录可展开与收起，区间外的记录仍可返回学习对象', async () => {
+    wrapper = await openWith(myActivityFixture({
+      recentEvents: Array.from({ length: 8 }, (_, i) => ({
+        id: 'event-' + i, type: 'chapter_opened', source: 'client', receivedAt: '2026-09-01T02:00:00Z',
+        chapterId: CHAPTER, chapterTitle: '章节' + i, assignmentId: null, assignmentTitle: null, resourceId: null, resourceTitle: null,
+      })),
+    }))
+    const more = wrapper.get('.sa-more')
+    expect(wrapper.findAll('.sa-recent li')).toHaveLength(5)
+    await more.trigger('click')
+    expect(more.attributes('aria-expanded')).toBe('true')
+    expect(wrapper.findAll('.sa-recent li')).toHaveLength(8)
+    expect(wrapper.get('.sa-recent a').text()).toContain('查看章节')
+    await more.trigger('click')
+    expect(wrapper.findAll('.sa-recent li')).toHaveLength(5)
   })
 
   it('没有行为记录时只显示空状态，不渲染图表与明细', async () => {

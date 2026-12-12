@@ -22,6 +22,8 @@ const role = computed(() => route.path.startsWith('/teacher') ? 'teacher' : auth
 const adminAccount = computed(() => role.value === 'account' && auth.identity?.roles.includes('admin'))
 const roleLabel = computed(() => role.value === 'teacher' ? '教师' : role.value === 'student' ? '学生' : adminAccount.value ? '管理员' : '账号')
 const aiAvailable = computed(() => auth.phase === 'authenticated' && (role.value === 'student' || role.value === 'teacher') && ai.context !== null && !ai.context.inline)
+const analyticsPage = computed(() => ['student-progress-select', 'student-progress', 'student-evidence',
+  'teacher-analytics-entry', 'teacher-analytics'].includes(String(route.name)))
 const aiFullscreenOpen = computed(() => aiAvailable.value && ai.open && ai.expanded)
 const aiDockedOpen = computed(() => aiAvailable.value && ai.open && !ai.expanded)
 let previousAiRole: string | null = null
@@ -129,6 +131,7 @@ function skipToMain() { document.getElementById('main-content')?.focus() }
           <span v-if="!studentShell">{{roleLabel}}工作空间 <span class="crumb-divider">/</span> {{ location }}</span>
           <div class="topbar-account">
             <span class="muted">{{ termLabel }}</span>
+            <div v-if="aiAvailable" id="ai-header-slot" :hidden="!analyticsPage || ai.open"></div>
             <RouterLink v-if="studentShell" class="topbar-messages" data-kubai-trigger to="/student/messages" :aria-label="messageEntryLabel">
               <AppIcon name="bell" trigger="parent" />
               <span v-if="unreadMessages" class="topbar-unread" aria-hidden="true">{{ unreadMessages > 99 ? '99+' : unreadMessages }}</span>
@@ -143,6 +146,6 @@ function skipToMain() { document.getElementById('main-content')?.focus() }
       <RouterLink v-for="item in [studentNav[0]!,studentNav[2]!,studentNav[1]!,studentNav[5]!]" :key="item.to" :to="item.to" :aria-current="item.active()?'page':undefined"><AppIcon :name="item.icon" />{{ item.label.replace('学习首页','首页').replace('我的','').replace('消息通知','消息') }}</RouterLink>
       <button data-kubai-trigger aria-controls="workspace-navigation" :aria-expanded="menuOpen" aria-label="更多导航" @click="toggleMenu"><AppIcon name="menu" trigger="parent" />更多</button>
     </nav>
-    <AiAssistantHost v-if="aiAvailable" />
+    <AiAssistantHost v-if="aiAvailable" :in-header="analyticsPage" />
   </div>
 </template>

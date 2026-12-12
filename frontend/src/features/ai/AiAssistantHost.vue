@@ -4,6 +4,7 @@ import AppIcon from '../../components/AppIcon.vue'
 import AiAssistantPanel from './AiAssistantPanel.vue'
 import { useAiStore } from './use-ai-store'
 
+defineProps<{ inHeader?: boolean }>()
 const store = useAiStore()
 const launcher = ref<HTMLButtonElement | null>(null)
 const drawer = ref<HTMLElement | null>(null)
@@ -81,10 +82,12 @@ onMounted(() => {
         <AiAssistantPanel expandable :fullscreen="!docked" @close="close" />
       </aside>
     </Transition>
-    <Transition name="ai-launcher">
-      <button ref="launcher" class="ai-launcher" v-show="!store.open" type="button" aria-expanded="false" aria-label="学习助手" title="学习助手" aria-controls="ai-assistant-panel" @click="store.openPanel()">
-        <AppIcon name="spark" :size="24" />
-      </button>
-    </Transition>
+    <Teleport to="#ai-header-slot" :disabled="!inHeader">
+      <Transition name="ai-launcher">
+        <button ref="launcher" class="ai-launcher" v-show="!store.open" type="button" aria-expanded="false" aria-label="学习助手" title="学习助手" aria-controls="ai-assistant-panel" @click="store.openPanel()">
+          <AppIcon name="spark" :size="inHeader ? 20 : 24" /><span v-if="inHeader">学习助手</span>
+        </button>
+      </Transition>
+    </Teleport>
   </div>
 </template>

@@ -176,7 +176,15 @@ function chooseCourse(offeringId: string): void {
             <div><dt>已发布评价</dt><dd><b>{{ records.summary.publishedFeedbackCount ?? 0 }}</b><small>份</small></dd></div>
           </template>
         </dl>
-        <StudentActivityPanel v-if="activityOfferingId !== ''" :offering-id="activityOfferingId" />
+        <section v-if="selfStudy && nextPractice" class="records-next" aria-label="下一步">
+          <div><span>下一步</span><strong>{{ nextPractice.task.title }}</strong><p>{{ nextPractice.task.description }}</p></div>
+          <RouterLink class="button primary" :to="{ name: 'student-workspace', params: { id: nextPractice.task.id } }">去练习</RouterLink>
+        </section>
+        <section v-else-if="!selfStudy && recommendation" class="records-next" aria-label="下一步">
+          <div><span>下一步</span><strong>{{ recommendation.title }}</strong><p>{{ recommendation.reason }}</p></div>
+          <RouterLink v-if="recommendationLink" class="button primary" :to="recommendationLink">{{ recommendationLabel }}</RouterLink>
+        </section>
+        <StudentActivityPanel v-if="activityOfferingId !== ''" :offering-id="activityOfferingId" :active="active" />
         <section v-if="selfStudy" class="col knowledge" aria-labelledby="practice-title">
           <div class="col-head"><h2 id="practice-title">自测练习</h2><span v-if="practices.length" class="meta">{{ passedCount }} / {{ practices.length }} 项已通过</span></div>
           <p class="mastery-note">自测结果对应每道题当前保存的版本。</p>
@@ -184,10 +192,6 @@ function chooseCourse(offeringId: string): void {
           <p v-if="practiceQuery.status.value === 'success' && !practices.length" class="col-empty">本课程暂未配置自动检查练习。</p>
           <p v-if="practices.length && !checksEnabled" class="col-empty">自动检查服务当前不可用。可以查看已有自测结果和课程讲义。</p>
           <p v-if="checking" class="col-empty">有自测正在运行。<button class="button secondary" type="button" @click="practiceQuery.load">刷新检查结果</button></p>
-          <div v-if="nextPractice" class="reco">
-            <div class="reco-main"><p class="eyebrow">下一步</p><h3>{{ nextPractice.task.title }}</h3><p>{{ nextPractice.task.description }}</p></div>
-            <RouterLink class="button primary" :to="{ name: 'student-workspace', params: { id: nextPractice.task.id } }">去练习</RouterLink>
-          </div>
           <ul v-if="practices.length" class="kp-list">
             <li v-for="item in practices" :key="item.task.id" class="kp">
               <RouterLink :to="{ name: 'student-workspace', params: { id: item.task.id } }">{{ item.task.title }}</RouterLink>
@@ -224,12 +228,6 @@ function chooseCourse(offeringId: string): void {
             </template>
           </div>
         </details>
-
-        <div v-if="!selfStudy && recommendation" class="recommendation-next">
-          <span>下一步</span>
-          <RouterLink v-if="recommendationLink" :to="recommendationLink" :title="recommendation.reason">{{ recommendationLabel }} →</RouterLink>
-          <span v-if="!recommendedPoint || !recommendationLink">{{ recommendation.title }} · {{ recommendation.reason }}</span>
-        </div>
 
         <section v-if="!selfStudy || (records.summary.publishedFeedbackCount > 0 && knowledge.length > 0)" class="knowledge-panel" aria-labelledby="knowledge-title">
           <header class="knowledge-head">
@@ -286,3 +284,20 @@ function chooseCourse(offeringId: string): void {
     </template>
   </div>
 </template>
+
+<style scoped>
+.records-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-4);
+  margin-bottom: var(--space-4);
+  background: var(--accent-subtle);
+  border-radius: var(--radius-panel);
+}
+.records-next div { flex: 1 1 18rem; min-width: 0; overflow-wrap: anywhere; }
+.records-next span { margin-right: var(--space-3); color: var(--blue-text); font-size: var(--fs-meta); }
+.records-next strong { font-size: var(--fs-body); }
+.records-next p { margin: var(--space-1) 0 0; font-size: var(--fs-meta); color: var(--muted); line-height: var(--lh-body); }
+</style>

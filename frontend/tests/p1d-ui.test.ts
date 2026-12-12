@@ -559,6 +559,8 @@ describe('P1-D 学习记录', () => {
     } as unknown as ReturnType<typeof recordsFor>
     const page = await open(`/student/progress/${OFFERING}`)
     expect(page.get('.vx-feedback').attributes('open')).toBeDefined()
+    expect(page.get('.records-next').text()).toContain('先复习盒子尺寸与间距')
+    expect(page.get('.records-next a').attributes('href')).toBe(`/student/assignments/${ASSIGNMENT}`)
     expect(page.findAll('.point-heading b').map(n => n.text())).toEqual(['盒模型'])
     expect(page.get('.point-action').attributes('href')).toBe(`/student/assignments/${ASSIGNMENT}`)
     await page.get('.mastery-bar button[data-state="basically_mastered"]').trigger('click')
