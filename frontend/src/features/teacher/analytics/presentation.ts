@@ -6,7 +6,7 @@ type KnowledgeStateDistributionDTO = components['schemas']['KnowledgeStateDistri
 export const ACTIVITY_FIELDS = [
   ['chapterOpenedCount', '章节打开'],
   ['resourceOpenedCount', '资料打开'],
-  ['editorOpenedCount', '编辑工作区'],
+  ['editorOpenedCount', '打开编辑器'],
   ['previewOpenedCount', '预览页面'],
   ['workspaceSavedCount', '保存工作区'],
   ['assignmentSubmittedCount', '提交作业'],

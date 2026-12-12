@@ -183,8 +183,15 @@ describe('教师学习分析', () => {
     expect(scripted.requests.find(request => request.operationId === 'getOfferingActivity')?.path)
       .toBe(`/api/v1/teacher/offerings/${OFFERING}/activity`)
 
-    expect(wrapper.text()).toContain('14 天共 2 名学生活跃，产生 9 次学习事件；章节打开最多（3 次）。')
-    expect(wrapper.text()).toContain('共 4 个学生与知识点组合：基本掌握 1，学习中 1，需要练习 1，证据不足 1；基本掌握率 25%。')
+    expect(wrapper.get('.ui-chart').attributes('aria-label')).toContain('14 天共 2 名学生活跃，产生 9 次学习事件。')
+    const days = wrapper.findAll('.activity-days li')
+    expect(days).toHaveLength(14)
+    expect(days[0]!.get('b').text()).toBe('9 次')
+    expect(days[0]!.text()).toContain('活跃 2 人')
+    expect(days[0]!.text()).toContain('章节打开 3')
+    expect(days[0]!.text()).toContain('打开编辑器 2')
+    expect(days[1]!.text()).toContain('活跃 0 人')
+    expect(wrapper.findAll('.ui-chart')[1]!.attributes('aria-label')).toContain('共 4 个学生与知识点组合，基本掌握 1，学习中 1，需要练习 1，证据不足 1。基本掌握率 25%。')
     expect(wrapper.text()).toContain('HTML 语义结构')
 
     const charts = wrapper.findAll('.ui-chart')
@@ -215,6 +222,19 @@ describe('教师学习分析', () => {
     expect(wrapper.findAll('.ui-chart')).toHaveLength(0)
   })
 
+  it('活跃人数非零但八类事件为零时，保留逐日人数并说明两种计数', async () => {
+    const activity = activityFixture({ activeStudentCount: 1 }, true)
+    activity.days[13]!.activeStudentCount = 1
+    scripted.setHandler(request => request.operationId === 'getOfferingActivity'
+      ? okEnvelope(activity) : okEnvelope(masteryFixture()))
+    wrapper = await open(`/teacher/offerings/${OFFERING}/analytics`, 'teacher')
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('最近 14 天还没有学习行为')
+    expect(wrapper.text()).toContain('没有计入图表的学习事件')
+    expect(wrapper.get('.activity-days li').text()).toContain('活跃 1 人')
+    expect(wrapper.get('.activity-days li b').text()).toBe('0 次')
+  })
+
   it('两个请求互不影响，错误可单独重试', async () => {
     let failActivity = true
     const handler: ScriptHandler = request => {
@@ -234,7 +254,7 @@ describe('教师学习分析', () => {
     expect(retry).toBeDefined()
     await retry!.trigger('click')
     await flushPromises()
-    expect(wrapper.text()).toContain('14 天共 2 名学生活跃')
+    expect(wrapper.get('.ui-chart').attributes('aria-label')).toContain('14 天共 2 名学生活跃')
     expect(scripted.requests.filter(request => request.operationId === 'getOfferingActivity')).toHaveLength(2)
   }, 15000)
 
@@ -259,7 +279,7 @@ describe('教师学习分析', () => {
     expect(scripted.requests.find(request => request.operationId === 'getOfferingActivity')?.path)
       .toBe(`/api/v1/teacher/offerings/${OFFERING}/activity`)
     expect(wrapper.text()).toContain('学习活跃度')
-    expect(wrapper.text()).toContain('14 天共 2 名学生活跃')
+    expect(wrapper.get('.ui-chart').attributes('aria-label')).toContain('14 天共 2 名学生活跃')
   }, 15000)
 
   it('入口页拒绝不在授课范围的教学班参数', async () => {
@@ -912,9 +932,45 @@ describe('教师教学决策支持', () => {
     expect(text.indexOf('高优先')).toBeLessThan(text.indexOf('低优先'))
     expect(text).toContain('2 / 2 名已评价学生')
     expect(text).toContain('证据不足 2 / 4 人（全班）')
-    expect(text).toContain('需练习人数是学生人数，不是错误发生次数')
-    expect(text).toContain('不同分母的统计值分别计算，不合并')
-    expect(text).toContain('班级级共性错误统计当前接口未提供')
+    const guide = wrapper.get('.analytics-guide')
+    expect(guide.attributes('open')).toBeUndefined()
+    expect(guide.text()).toContain('需练习人数按学生计数')
+    expect(guide.text()).toContain('不能推断错误次数或班级共性错误')
+    expect(guide.text()).toContain('以该知识点已评价学生为分母')
+    expect(guide.text()).toContain('以全班学生为分母')
+  })
+
+  it('教师主动展开后才加载学生，优先巩固与全部明细共用一个展开位置', async () => {
+    scripted.setHandler(request => {
+      switch (request.operationId) {
+        case 'getOfferingActivity': return okEnvelope(activityFixture())
+        case 'listMembers': return okEnvelope({
+          items: [{ role: 'student', userId: STUDENT, displayName: '同学甲' }], page: 1, pageSize: 20, total: 1,
+        })
+        case 'getStudentLearningRecords': return okEnvelope({
+          offeringId: OFFERING, student: { id: STUDENT },
+          knowledgeEvidence: [{ knowledgePointId: KNOWLEDGE, assessmentState: 'needs_practice' }],
+        })
+        default: return okEnvelope(masteryFixture())
+      }
+    })
+    wrapper = await open(`/teacher/offerings/${OFFERING}/analytics`, 'teacher')
+    await flushPromises()
+    expect(scripted.requests.some(r => r.operationId === 'listMembers')).toBe(false)
+    const priority = wrapper.get('.analytics-priority button')
+    await priority.trigger('click')
+    await flushPromises()
+    expect(priority.attributes('aria-expanded')).toBe('true')
+    expect(wrapper.get('.analytics-priority a').attributes('href')).toContain(`/students/${STUDENT}/progress`)
+    const details = wrapper.get<HTMLDetailsElement>('.mastery-details')
+    details.element.open = true
+    await details.get('button').trigger('click')
+    await flushPromises()
+    expect(priority.attributes('aria-expanded')).toBe('false')
+    expect(wrapper.findAll('.practice-students')).toHaveLength(1)
+    details.element.open = false
+    await details.trigger('toggle')
+    expect(wrapper.find('.practice-students').exists()).toBe(false)
   })
 
   it('无知识点评价证据：不称“已发布评价”，掌握率不显示 0%', async () => {

@@ -35,7 +35,7 @@ watch(page, () => { void load() }, { immediate: true, flush: 'sync' })
 
 <template>
   <section class="practice-students" :aria-label="`${title}：需要练习的学生`">
-    <p>仅显示当前成员页的匹配学生，可翻页查看更多。</p>
+    <p>按班级成员分页，当前页只列出需要练习的学生。</p>
     <ApiState :status="status" :error="error" @retry="load" />
     <template v-if="status === 'success' && data">
       <p v-if="data.students.length === 0">当前成员页没有学生需要练习此知识点。</p>
@@ -53,8 +53,17 @@ watch(page, () => { void load() }, { immediate: true, flush: 'sync' })
 </template>
 
 <style scoped>
-.practice-students { flex-basis: 100%; padding: 4px 0 8px; }
+.practice-students {
+  min-width: 0;
+  flex-basis: 100%;
+  padding: var(--space-2) var(--space-3);
+  background: var(--sunken);
+  color: var(--muted);
+  border-radius: var(--radius-control);
+  font-size: var(--fs-meta);
+  overflow-wrap: anywhere;
+}
 .practice-students p { margin: 6px 0; }
 .practice-students ul { list-style: none; margin: 0 0 8px; padding: 0; }
-.practice-students a { display: inline-block; padding: 5px 0; }
+.practice-students a { display: inline-flex; align-items: center; min-height: var(--min-touch); color: var(--blue-text); }
 </style>

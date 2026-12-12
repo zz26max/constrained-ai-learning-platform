@@ -2,19 +2,20 @@
 import { computed, ref, watch } from 'vue'
 import type { EChartsCoreOption } from 'echarts/core'
 import { statsApi } from '../../../api'
-import type { OfferingActivityDTO, OfferingKnowledgeMasteryDTO } from '../../../api/stats'
+import type { OfferingKnowledgeMasteryDTO } from '../../../api/stats'
 import ApiState from '../../../components/ApiState.vue'
 import { usePageQuery } from '../../courses/use-page-query'
 import { useAuthStore } from '../../../stores/auth'
 import { formatTime } from '../../courses/format'
 import UiChart from '../../analytics/UiChart.vue'
-import KnowledgePracticeStudents from './KnowledgePracticeStudents.vue'
+import ActivityDailyDetails from '../../analytics/ActivityDailyDetails.vue'
+import { activityDays, activityTooltip, paramIndex } from '../../analytics/activity-days'
+import PracticeStudentToggle from './PracticeStudentToggle.vue'
 import {
   ACTIVITY_FIELDS, DISTRIBUTION_FIELDS, MASTERY_LABELS, MASTERY_ORDER,
   activityEventTotal, analyticsColors, escapeHtml, formatPercent, prefersReducedMotion,
 } from './presentation'
 
-type ActivityDay = OfferingActivityDTO['days'][number]
 type MasteryItem = OfferingKnowledgeMasteryDTO['items'][number]
 
 // 学习分析主体，供两个入口复用：/teacher/analytics 入口页与本班详情路由。
@@ -27,12 +28,9 @@ const api = statsApi()
 const id = computed(() => props.offeringId)
 const selectedPoint = ref<string | null>(null)
 
-function togglePracticeStudents(pointId: string): void {
-  selectedPoint.value = selectedPoint.value === pointId ? null : pointId
-}
-
 function closePracticeStudents(event: Event): void {
-  if (event.currentTarget instanceof HTMLDetailsElement && !event.currentTarget.open) selectedPoint.value = null
+  if (event.currentTarget instanceof HTMLDetailsElement && !event.currentTarget.open
+    && selectedPoint.value?.startsWith('details:')) selectedPoint.value = null
 }
 
 const { data: activityData, status: activityStatus, error: activityError, load: loadActivity } = usePageQuery(async signal => {
@@ -54,39 +52,18 @@ watch(() => auth.identity?.id, () => {
 })
 
 const totalEvents = computed(() => activityData.value === null ? 0 : activityEventTotal(activityData.value.totals))
-const activityEmpty = computed(() => activityStatus.value === 'success' && totalEvents.value === 0)
+const activityEmpty = computed(() => totalEvents.value === 0 && activityData.value?.totals.activeStudentCount === 0)
 const activitySummary = computed(() => {
   const data = activityData.value
   if (data === null) return ''
-  const top = ACTIVITY_FIELDS
-    .map(([field, label]) => ({ label, count: data.totals[field] }))
-    .sort((left, right) => right.count - left.count)[0]
-  const suffix = top !== undefined && top.count > 0 ? `；${top.label}最多（${top.count} 次）` : ''
-  return `14 天共 ${data.totals.activeStudentCount} 名学生活跃，产生 ${totalEvents.value} 次学习事件${suffix}。`
+  return `14 天共 ${data.totals.activeStudentCount} 名学生活跃，产生 ${totalEvents.value} 次学习事件。`
 })
 const activityLabel = computed(() => `最近 14 天学习活跃度图表。${activitySummary.value}`)
-
-function paramIndex(params: unknown): number | null {
-  const first = Array.isArray(params) ? params[0] : params
-  const index = first !== null && typeof first === 'object' && 'dataIndex' in first
-    ? (first as { dataIndex?: unknown }).dataIndex
-    : undefined
-  return typeof index === 'number' && Number.isInteger(index) ? index : null
-}
-
-function activityTooltip(params: unknown): string {
-  const index = paramIndex(params)
-  const day: ActivityDay | undefined = index === null ? undefined : activityData.value?.days[index]
-  if (day === undefined) return ''
-  const rows = ACTIVITY_FIELDS
-    .filter(([field]) => day[field] > 0)
-    .map(([field, label]) => `${escapeHtml(label)} ${day[field]}`)
-  return `${day.date} · 活跃 ${day.activeStudentCount} 人<br/>${rows.length === 0 ? '无学习事件' : rows.join('<br/>')}`
-}
+const activityRows = computed(() => activityDays(activityData.value?.days ?? [], ACTIVITY_FIELDS))
 
 const activityOption = computed<EChartsCoreOption>(() => {
   const colors = analyticsColors()
-  const days = activityData.value?.days ?? []
+  const days = activityRows.value
   return {
     animation: !prefersReducedMotion(),
     color: [colors.blue, colors.ink],
@@ -94,20 +71,21 @@ const activityOption = computed<EChartsCoreOption>(() => {
     legend: {
       top: 0, left: 0, itemWidth: 10, itemHeight: 10,
       textStyle: { color: colors.muted, fontSize: 12 },
-      data: ['学习事件', '活跃学生'],
+      data: ['学习事件（次）', '活跃学生（人）'],
     },
     tooltip: {
       trigger: 'axis',
       borderColor: colors.line,
       textStyle: { color: colors.ink, fontSize: 12 },
-      formatter: activityTooltip,
+      confine: true,
+      formatter: (params: unknown) => activityTooltip(days, params),
     },
     xAxis: {
       type: 'category',
       data: days.map(day => day.date.slice(5)),
       axisTick: { show: false },
       axisLine: { lineStyle: { color: colors.line } },
-      axisLabel: { color: colors.muted, fontSize: 12 },
+      axisLabel: { color: colors.muted, fontSize: 12, showMaxLabel: true, hideOverlap: true },
     },
     yAxis: [
       {
@@ -123,13 +101,13 @@ const activityOption = computed<EChartsCoreOption>(() => {
     ],
     series: [
       {
-        name: '学习事件', type: 'bar', barMaxWidth: 18,
-        data: days.map(day => activityEventTotal(day)),
-        itemStyle: { color: colors.blue },
+        name: '学习事件（次）', type: 'bar', barMaxWidth: 18,
+        data: days.map(day => day.total),
+        itemStyle: { color: colors.blue, borderRadius: [3, 3, 0, 0] },
       },
       {
-        name: '活跃学生', type: 'line', yAxisIndex: 1, symbolSize: 6,
-        data: days.map(day => day.activeStudentCount),
+        name: '活跃学生（人）', type: 'line', yAxisIndex: 1, symbolSize: 6,
+        data: days.map(day => day.students),
         lineStyle: { color: colors.ink, width: 2 },
         itemStyle: { color: colors.ink },
       },
@@ -173,7 +151,7 @@ const noAssessment = computed(() => {
   const d = masteryData.value
   return d !== null && d.studentCount > 0 && d.assessedStudentCount === 0
 })
-const masteryHeight = computed(() => Math.min(440, Math.max(170, masteryItems.value.length * 48 + 24)))
+const masteryHeight = computed(() => Math.max(88, masteryItems.value.length * 40 + 32))
 const masteryEmpty = computed<{ title: string; description: string } | null>(() => {
   const data = masteryData.value
   if (data === null) return null
@@ -186,7 +164,7 @@ const masterySummary = computed(() => {
   const data = masteryData.value
   if (data === null) return ''
   const counts = masterySegments.value.map(segment => `${segment.label} ${segment.count}`).join('，')
-  return `共 ${data.summary.assessmentCount} 个学生与知识点组合：${counts}；基本掌握率 ${masteryRate.value}。`
+  return `共 ${data.summary.assessmentCount} 个学生与知识点组合，${counts}。基本掌握率 ${masteryRate.value}。`
 })
 const masteryLabel = computed(() => `知识点掌握分布图表。${masterySummary.value}`)
 
@@ -208,6 +186,7 @@ const masteryOption = computed<EChartsCoreOption>(() => {
       axisPointer: { type: 'shadow' },
       borderColor: colors.line,
       textStyle: { color: colors.ink, fontSize: 12 },
+      confine: true,
       formatter: masteryTooltip,
     },
     xAxis: {
@@ -216,11 +195,11 @@ const masteryOption = computed<EChartsCoreOption>(() => {
       splitLine: { lineStyle: { color: colors.line } },
     },
     yAxis: {
-      type: 'category',
+      type: 'category', inverse: true,
       data: masteryItems.value.map(item => item.title),
       axisTick: { show: false },
       axisLine: { lineStyle: { color: colors.line } },
-      axisLabel: { color: colors.ink, fontSize: 12, width: 150, overflow: 'truncate' },
+      axisLabel: { color: colors.ink, fontSize: 12, width: 100, overflow: 'truncate' },
     },
     series: MASTERY_ORDER.map(state => ({
       name: MASTERY_LABELS[state],
@@ -238,10 +217,8 @@ const masteryOption = computed<EChartsCoreOption>(() => {
 <template>
   <section class="surface analytics-section" aria-labelledby="analytics-activity-title">
     <header class="analytics-heading">
-      <div>
-        <h2 id="analytics-activity-title">学习活跃度</h2>
-        <p v-if="activityData">{{ activityData.from }} 至 {{ activityData.to }}</p>
-      </div>
+      <h2 id="analytics-activity-title">学习活跃度</h2>
+      <span v-if="activityData" class="analytics-meta">近 14 天 · {{ activityData.from }} 至 {{ activityData.to }}</span>
     </header>
     <ApiState :status="activityStatus" :error="activityError" @retry="loadActivity" />
     <template v-if="activityStatus === 'success' && activityData">
@@ -256,18 +233,17 @@ const masteryOption = computed<EChartsCoreOption>(() => {
         <p>学生打开章节、保存工作区或提交作业后，这里会显示每日趋势。</p>
       </div>
       <template v-else>
-        <p class="analytics-summary">{{ activitySummary }}</p>
-        <UiChart :option="activityOption" :label="activityLabel" :height="260" />
+        <p v-if="totalEvents === 0" class="analytics-note" role="status">平台记录了活跃学生，但这段时间内没有计入图表的学习事件。</p>
+        <UiChart :option="activityOption" :label="activityLabel" :height="218" />
+        <ActivityDailyDetails :rows="activityRows" />
+        <p class="analytics-note">同一学生在 14 天内只计 1 名活跃学生。学习事件按次数统计，不能据此判断掌握程度。</p>
       </template>
     </template>
   </section>
 
   <section class="surface analytics-section" aria-labelledby="analytics-mastery-title">
     <header class="analytics-heading">
-      <div>
-        <h2 id="analytics-mastery-title">知识点掌握</h2>
-        <p v-if="masteryData">{{ masteryData.studentCount }} 名学生 · {{ masteryData.knowledgePointCount }} 个知识点 · 规则 {{ masteryData.ruleVersion }}</p>
-      </div>
+      <h2 id="analytics-mastery-title">知识点掌握</h2>
       <span v-if="masteryData" class="analytics-meta">计算于 {{ formatTime(masteryData.asOf) }}</span>
     </header>
     <ApiState :status="masteryStatus" :error="masteryError" @retry="loadMastery" />
@@ -275,164 +251,141 @@ const masteryOption = computed<EChartsCoreOption>(() => {
       <dl class="analytics-stats" aria-label="知识点掌握汇总">
         <div><dt>学生</dt><dd>{{ masteryData.studentCount }}<small>人</small></dd></div>
         <div><dt>知识点</dt><dd>{{ masteryData.knowledgePointCount }}<small>个</small></dd></div>
-        <div><dt>已有教师证据</dt><dd>{{ masteryData.assessedStudentCount }}<small>人</small></dd></div>
-          <div><dt>评价覆盖</dt><dd>{{ coverage ?? '—' }}<small>人</small></dd></div>
-        <div><dt>基本掌握率</dt><dd>{{ masteryRate }}<small>展示用</small></dd></div>
+        <div><dt>评价覆盖</dt><dd>{{ coverage ?? '—' }}<small v-if="coverage">人</small></dd></div>
+        <div><dt>基本掌握率</dt><dd>{{ masteryRate }}</dd></div>
       </dl>
-      <p v-if="noAssessment" class="analytics-note" role="status">
-          本班尚无教师知识点评价证据，<b>无法判断掌握情况</b>；证据不足不等于未掌握。
-        </p>
-        <section v-if="priorityPoints.length" class="analytics-priority" aria-label="优先需要巩固的知识点">
-          <h3>优先需要巩固</h3>
-          <ul>
-            <li v-for="entry in priorityPoints" :key="entry.item.knowledgePointId">
-              <b>{{ entry.item.title }}</b>
-              <span class="meta">需练习 {{ entry.ratio }}<template v-if="entry.insufficient > 0"> · 证据不足 {{ entry.insufficient }} / {{ entry.item.studentCount }} 人（全班）</template></span>
-            </li>
-          </ul>
-          <p class="analytics-note">
-            需练习 = 该知识点需要练习人数 / 该知识点已有教师评价证据人数；需练习人数是学生人数，不是错误发生次数。
-            证据不足 = 该知识点证据不足人数 / 全班学生数。已有评价的学生也可能处于证据不足状态。
-          </p>
-        </section>
-        <p class="analytics-note">
-          基本掌握率 = 基本掌握的学生与知识点组合数 / 全部学生与知识点组合数；评价覆盖 = 有知识点评价证据的学生数 / 全班学生数。
-          不同分母的统计值分别计算，不合并。
-        </p>
-        <p class="analytics-note">班级级共性错误统计当前接口未提供，本页不做推断。</p>
-        <div v-if="masteryEmpty" class="analytics-empty">
+      <div v-if="masteryEmpty" class="analytics-empty" role="status">
         <h3>{{ masteryEmpty.title }}</h3>
+        <p v-if="noAssessment">本班尚无教师知识点评价证据，无法判断掌握情况。证据不足不等于未掌握。</p>
         <p>{{ masteryEmpty.description }}</p>
       </div>
       <template v-else>
+        <section v-if="priorityPoints.length" class="analytics-priority" aria-label="优先需要巩固的知识点">
+          <h3>优先需要巩固</h3>
+          <p class="analytics-note">按需要练习的人数从多到少排列，最多显示 5 个知识点。</p>
+          <ul>
+            <li v-for="entry in priorityPoints" :key="entry.item.knowledgePointId">
+              <div>
+                <strong>{{ entry.item.title }}</strong>
+                <span>需练习 {{ entry.ratio }}</span>
+                <span v-if="entry.insufficient">证据不足 {{ entry.insufficient }} / {{ entry.item.studentCount }} 人（全班）</span>
+              </div>
+              <PracticeStudentToggle v-model="selectedPoint" placement="priority" :offering-id="id"
+                :point-id="entry.item.knowledgePointId" :title="entry.item.title" />
+            </li>
+          </ul>
+        </section>
+        <h3>掌握分布</h3>
+        <p class="analytics-note">每位学生在每个知识点上各计一次，共 {{ masteryData.summary.assessmentCount }} 项。掌握情况仅依据教师评价，不代表考试成绩。</p>
         <ul class="mastery-legend" aria-label="掌握状态分布">
           <li v-for="segment in masterySegments" :key="segment.state">
             <i :data-state="segment.state" aria-hidden="true"></i>{{ segment.label }}<b>{{ segment.count }}</b>
           </li>
         </ul>
-        <p class="analytics-summary">{{ masterySummary }}</p>
-        <UiChart :option="masteryOption" :label="masteryLabel" :height="masteryHeight" />
+        <div class="mastery-chart">
+          <UiChart :option="masteryOption" :label="masteryLabel" :height="masteryHeight" />
+        </div>
         <details class="mastery-details" @toggle="closePracticeStudents">
           <summary>各知识点明细（{{ masteryItems.length }} 个）</summary>
           <ul>
             <li v-for="item in masteryItems" :key="item.knowledgePointId">
-              <strong>{{ item.title }}</strong>
-              <span v-for="segment in MASTERY_ORDER" :key="segment">
-                {{ MASTERY_LABELS[segment] }} {{ item.distribution[DISTRIBUTION_FIELDS[segment]] }}
-              </span>
-              <template v-if="item.distribution.needsPractice > 0">
-                <button type="button" class="button secondary" :aria-expanded="selectedPoint === item.knowledgePointId"
-                  :aria-label="`${item.title}：${selectedPoint === item.knowledgePointId ? '收起学生列表' : '查看需要练习的学生'}`"
-                  @click="togglePracticeStudents(item.knowledgePointId)">
-                  {{ selectedPoint === item.knowledgePointId ? '收起学生列表' : '查看需要练习的学生' }}
-                </button>
-                <KnowledgePracticeStudents v-if="selectedPoint === item.knowledgePointId" :key="id + item.knowledgePointId"
-                  :offering-id="id" :knowledge-point-id="item.knowledgePointId" :title="item.title" />
-              </template>
+              <div>
+                <strong>{{ item.title }}</strong>
+                <span v-for="segment in MASTERY_ORDER" :key="segment">
+                  {{ MASTERY_LABELS[segment] }} {{ item.distribution[DISTRIBUTION_FIELDS[segment]] }} 人
+                </span>
+              </div>
+              <PracticeStudentToggle v-if="item.distribution.needsPractice > 0" v-model="selectedPoint"
+                placement="details" :offering-id="id" :point-id="item.knowledgePointId" :title="item.title" />
             </li>
           </ul>
         </details>
-        <p class="analytics-note">掌握判断只依据已批阅作业里的知识点评价，不代表考试成绩；基本掌握率仅用于展示，不是成绩。</p>
       </template>
+      <details class="analytics-guide">
+        <summary>这些数字怎么算？</summary>
+        <p>评价覆盖指已有知识点评价的学生数占全班人数的比例。基本掌握率按全部学生与知识点组合计算，包含证据不足的组合。</p>
+        <p>需练习人数按学生计数，不能推断错误次数或班级共性错误。需练习占比以该知识点已评价学生为分母，证据不足占比以全班学生为分母。已有评价也可能证据不足。</p>
+        <p>评价规则 {{ masteryData.ruleVersion }}</p>
+      </details>
     </template>
   </section>
 </template>
 
 <style scoped>
 .analytics-section {
-  padding: 22px 26px;
-  margin-bottom: 20px;
+  container-type: inline-size;
+  min-width: 0;
+  padding: clamp(var(--space-4), 2vw, var(--space-5));
+  margin-bottom: var(--space-5);
+  font-variant-numeric: tabular-nums;
 }
 .analytics-heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 14px;
+  gap: var(--space-1) var(--space-3);
+  margin-bottom: var(--space-4);
 }
-.analytics-heading h2 {
-  font-size: 18px;
+.analytics-heading h2 { margin: 0; font-size: var(--fs-h3); }
+h3 { margin: 0; font-size: var(--fs-body); }
+.analytics-meta, .analytics-empty p, .analytics-guide p, .analytics-note {
   margin: 0;
-}
-.analytics-heading p {
-  margin: 4px 0 0;
-  font-size: 12px;
+  font-size: var(--fs-meta);
+  line-height: var(--lh-body);
   color: var(--muted);
 }
-.analytics-note {
-    margin: 8px 0;
-    font-size: 12px;
-    color: var(--muted);
-  }
-  .analytics-priority ul { margin: 8px 0; padding-left: 18px; }
-  .analytics-priority li { margin: 6px 0; }
-  .analytics-priority .meta { margin-left: 8px; font-size: 12px; color: var(--muted); }
-  .analytics-meta {
-  font-size: 12px;
-  color: var(--muted);
-  white-space: nowrap;
-}
+.analytics-note, .analytics-empty p { margin-top: var(--space-1); }
 .analytics-stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px 20px;
-  margin: 0 0 16px;
-  padding: 14px 0;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
+  gap: var(--space-3) var(--space-4);
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3) 0;
+  border-block: 1px solid var(--line);
 }
-.analytics-stats div {
-  min-width: 0;
-}
-.analytics-stats dt {
-  font-size: 12px;
-  color: var(--muted);
-}
+.analytics-stats dt { font-size: var(--fs-meta); color: var(--muted); }
 .analytics-stats dd {
-  margin: 4px 0 0;
-  font-size: 24px;
+  margin: var(--space-1) 0 0;
+  font-size: var(--fs-h2);
   font-weight: 600;
-  line-height: 1.2;
-  font-variant-numeric: tabular-nums;
+  line-height: var(--lh-tight);
+  overflow-wrap: anywhere;
 }
-.analytics-stats dd small {
-  margin-left: 3px;
-  font-size: 12px;
-  font-weight: 400;
+.analytics-stats small { margin-left: var(--space-1); font-size: var(--fs-meta); font-weight: 400; color: var(--muted); }
+.analytics-empty, .analytics-priority { margin-bottom: var(--space-4); }
+.analytics-priority ul, .mastery-details ul, .mastery-legend {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
   color: var(--muted);
+  font-size: var(--fs-meta);
 }
-.analytics-summary {
-  margin: 0 0 6px;
-  font-size: 14px;
-  line-height: 1.7;
+.analytics-priority li, .mastery-details li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--line);
 }
-.analytics-note {
-  margin: 14px 0 0;
-  font-size: 12px;
-  line-height: 1.7;
-  color: var(--muted);
+.analytics-priority li:last-child { border-bottom: 1px solid var(--line); }
+li > div {
+  display: flex;
+  flex: 1 1 16rem;
+  min-width: 0;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  overflow-wrap: anywhere;
 }
-.analytics-empty {
-  padding: 26px 0 10px;
-}.analytics-empty h3 {
-  margin: 0 0 4px;
-  font-size: 15px;
-}
-.analytics-empty p {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.7;
-  color: var(--muted);
-}
+li strong { flex: 1 1 12rem; color: var(--ink); font-size: var(--fs-control); }
+.analytics-priority strong + span { font-weight: 600; color: var(--blue-text); }
 .mastery-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 18px;
-  margin: 0 0 10px;
-  padding: 0;
-  list-style: none;
-  font-size: 12px;
-  color: var(--muted);
+  gap: var(--space-2) var(--space-4);
+  margin: var(--space-4) 0 var(--space-2);
 }
 .mastery-legend li {
   display: flex;
@@ -453,44 +406,17 @@ const masteryOption = computed<EChartsCoreOption>(() => {
 .mastery-legend i[data-state='learning'] { background: var(--mastery-3); }
 .mastery-legend i[data-state='needs_practice'] { background: var(--mastery-2); }
 .mastery-legend i[data-state='insufficient_evidence'] { background: var(--mastery-1); }
-.mastery-details {
-  margin-top: 10px;
-  border-top: 1px solid var(--line);
-}
-.mastery-details summary {
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  font-size: 13px;
-  color: var(--blue-text);
-  cursor: pointer;
-}
-.mastery-details ul {
-  list-style: none;
-  margin: 0;
-  padding: 0 0 6px;
-}
-.mastery-details li {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-  padding: 8px 0;
-  border-top: 1px solid var(--line);
-  font-size: 12px;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-.mastery-details strong {
-  flex: 1 1 160px;
-  min-width: 0;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ink);
-  overflow-wrap: anywhere;
-}
-@media (max-width: 650px) {
-  .analytics-section { padding: 18px; }
-  .analytics-heading { flex-wrap: wrap; gap: 4px; }
-  .analytics-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.mastery-chart { max-height: 440px; overflow: auto; }
+.mastery-details, .analytics-guide { border-top: 1px solid var(--line); }
+.mastery-details { margin-top: var(--space-3); }
+summary { min-height: var(--min-touch); line-height: var(--min-touch); font-size: var(--fs-meta); color: var(--blue-text); cursor: pointer; }
+summary:hover { text-decoration: underline; text-underline-offset: 3px; }
+summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.analytics-guide p + p { margin-top: var(--space-2); }
+@container (max-width: 560px) {
+  .analytics-stats, .mastery-legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  li strong { flex-basis: 100%; }
+  .analytics-priority li > div { flex-basis: 100%; }
+  .analytics-priority span { flex-basis: 100%; }
 }
 </style>

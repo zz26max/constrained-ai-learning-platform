@@ -21,7 +21,6 @@ useAiScope(() => valid.value ? { scopeRef: { scopeType: 'teacherOfferingAnalytic
     <header class="workspace-heading">
       <div>
         <h1 tabindex="-1">学习分析</h1>
-        <p>最近 14 天的学习行为与全班知识点掌握分布。结论只依据平台内已发生的行为和已批阅评价。</p>
       </div>
       <RouterLink v-if="valid" class="button secondary" :to="{ name: 'teacher-assignments', params: { offeringId: id } }">作业管理</RouterLink>
     </header>
